@@ -1,5 +1,5 @@
 // The row of things to do, and the panel that opens for each of them
-import { el, isSmall, svg } from '../utils/Dom.js';
+import { el, isSmall, svg, UPRIGHT } from '../utils/Dom.js';
 
 // Outlines on a grid of 24 by 24
 const ICONS = {
@@ -10,7 +10,8 @@ const ICONS = {
     point: ['M8 3h8a1.500 1.500 0 0 1 1.500 1.500v15A1.500 1.500 0 0 1 16 21H8a1.500 1.500 0 0 1-1.500-1.500v-15A1.500 1.500 0 0 1 8 3Z', 'm12 8 1 2.800 2.800 1-2.800 1-1 2.800-1-2.800-2.800-1 2.800-1Z'],
     sound: ['M4 9.500h3.500L12 5.500v13L7.500 14.500H4Z', 'M15 9.500a3.500 3.500 0 0 1 0 5M17.500 7a7 7 0 0 1 0 10'],
     photo: ['M4 8h3l1.500-2.500h7L17 8h3v11H4Z', 'M12 16.500a3.250 3.250 0 1 0 0-6.500 3.250 3.250 0 0 0 0 6.500Z'],
-    share: ['M12 15V4M8 7.500 12 3.500l4 4', 'M6 11v9h12v-9']
+    share: ['M12 15V4M8 7.500 12 3.500l4 4', 'M6 11v9h12v-9'],
+    help: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17Z', 'M9.700 9.700a2.350 2.350 0 1 1 3.500 2.050c-.8.450-1.200.950-1.200 1.750M12 16.500v.010']
 };
 export const icon = name => svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, ...ICONS[name].map(d => ['path', { d }]));
 
@@ -29,20 +30,30 @@ export class Explore {
             el('header', {}, this.title, el('button.close', { 'aria-label': 'Close', click: () => this.close(), text: '×' })), this.body);
         document.body.append(this.sheet);
         this.placeRow();
-        window.matchMedia?.('(max-width: 768px)').addEventListener?.('change', () => this.placeRow());
+        window.matchMedia?.(UPRIGHT).addEventListener?.('change', () => this.placeRow());
+        this.measureControls();
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.current && !this.map.isHelpOpen) {
+            if (event.key === 'Escape' && this.current && !this.map.help.isOpen) {
                 this.close();
                 event.stopPropagation();
             }
         }, true);
     }
 
-    /** At the top on large screens, on top of the time controls on phones */
+    /** At the top on large screens, on top of the time controls on phones that are held upright */
     placeRow() {
         const controls = document.querySelector('.time-controls');
-        if (isSmall() && controls) controls.prepend(this.row);
+        if (controls && window.matchMedia?.(UPRIGHT).matches) controls.prepend(this.row);
         else document.body.append(this.row);
+    }
+
+    /** On phones other things stand above the time controls, so main.css needs to know how high these are */
+    measureControls() {
+        const controls = document.querySelector('.time-controls');
+        if (!controls || !window.ResizeObserver) return;
+        new ResizeObserver(() => {
+            document.body.style.setProperty('--time-height', `${controls.offsetHeight}px`);
+        }).observe(controls);
     }
 
     /**

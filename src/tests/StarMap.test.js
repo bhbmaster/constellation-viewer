@@ -414,7 +414,7 @@ describe('StarMap', () => {
 
     describe('panels to explore', () => {
         let explore;
-        const press = (text, within = document) => [...within.querySelectorAll('button')].find(button => button.textContent.includes(text)).click();
+        const press = (text, within = document.querySelector('.explore')) => [...within.querySelectorAll('button')].find(button => button.textContent.includes(text)).click();
         beforeEach(() => {
             document.querySelectorAll('.explore, .sheet, .player').forEach(element => element.remove());
             explore = new Explore(starMap);

@@ -28,5 +28,9 @@ export function svg(tag, attributes = {}, ...children) {
     return element;
 }
 
-/** Whether the window is as small as a phone */
-export const isSmall = () => window.matchMedia?.('(max-width: 768px)')?.matches ?? false;
+/** Windows as small as a phone, and those of them that are held upright (the same as in main.css) */
+export const SMALL = '(max-width: 768px), (max-height: 500px)';
+export const UPRIGHT = '(max-width: 768px) and (min-height: 501px)';
+
+/** Whether the window is as small as a phone, upright or on its side */
+export const isSmall = () => window.matchMedia?.(SMALL)?.matches ?? false;

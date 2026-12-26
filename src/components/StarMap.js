@@ -6,6 +6,7 @@ import { MathUtils } from '../utils/MathUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
 import { SkyRenderer } from '../graphics/SkyRenderer.js';
 import { objectRadius } from '../graphics/sizes.js';
+import { Help } from './Help.js';
 import { formatPlace, loadHomeBase } from './HomeBase.js';
 import { MapGlide } from './MapGlide.js';
 import { ObjectSearch } from './ObjectSearch.js';
@@ -390,9 +391,9 @@ export class StarMap {
             if (e.key === 'Meta') this.stopKeys(); // a Mac does not report letting go of keys while Command is down
             const key = readKey(e);
             if (e.ctrlKey || e.metaKey || belongsToPage(e.target, key)) return;
-            if (this.isHelpOpen) {
+            if (this.help.isOpen) {
                 // The other keys scroll the text
-                if (key === 'escape' || key === '?') this.toggleHelp(false);
+                if (key === 'escape' || key === '?') this.help.toggle(false);
                 return;
             }
 
@@ -412,7 +413,7 @@ export class StarMap {
                     this.unfollowObject();
                     break;
                 case '?':
-                    this.toggleHelp();
+                    this.help.toggle(true);
                     break;
                 case 'escape':
                     this.unfollowObject();
@@ -422,7 +423,7 @@ export class StarMap {
                     this.glide.zoomBy(1.35);
                     break;
                 case '0':
-                    this.glide.zoomTo(1);
+                    if (!this.space.active) this.glide.zoomTo(1);
                     break;
                 case 'z':
                     this.zoomToObject();
@@ -492,11 +493,7 @@ export class StarMap {
         document.getElementById('spaceButton')?.addEventListener('click', () => this.toggleSpace());
         this.updateSpaceControls();
 
-        document.getElementById('helpButton')?.addEventListener('click', () => this.toggleHelp());
-        document.getElementById('closeHelp')?.addEventListener('click', () => this.toggleHelp(false));
-        document.getElementById('helpModal')?.addEventListener('click', (e) => {
-            if (e.target.id === 'helpModal') this.toggleHelp(false);
-        });
+        this.help = new Help(this);
     }
 
     /**
@@ -705,26 +702,6 @@ export class StarMap {
         if (!button) return;
         button.textContent = this.isPlaying ? '⏸' : '▶';
         button.setAttribute('aria-label', this.isPlaying ? 'Pause' : 'Play');
-    }
-
-    /**
-     * Show or hide the help window
-     * @param {boolean} [show] - Leave out to toggle
-     * @returns {boolean} Whether anything changed
-     */
-    toggleHelp(show) {
-        const helpModal = document.getElementById('helpModal');
-        if (!helpModal) return false;
-        this.stopKeys();
-        const visible = !helpModal.hidden;
-        const next = show ?? !visible;
-        helpModal.hidden = !next;
-        if (next) document.getElementById('closeHelp')?.focus({ preventScroll: true });
-        return next !== visible;
-    }
-
-    get isHelpOpen() {
-        return document.getElementById('helpModal')?.hidden === false;
     }
 
     // ---------------------------------------------------------------- Objects
