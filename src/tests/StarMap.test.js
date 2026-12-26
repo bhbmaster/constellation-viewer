@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { jest } from '@jest/globals';
 import { StarMap } from '../components/StarMap.js';
+import { Explore } from '../components/Explore.js';
+import { openLink, setupShare } from '../components/Share.js';
+import { setupTonight } from '../components/Tonight.js';
 import { loadHomeBase, setupHomeBase } from '../components/HomeBase.js';
 import { PLACES, setupPlaces } from '../components/Places.js';
 import { setupSearch } from '../components/SearchBox.js';
@@ -452,11 +455,70 @@ describe('StarMap', () => {
         });
     });
 
+    describe('panels to explore', () => {
+        let explore;
+        const press = (text, within = document) => [...within.querySelectorAll('button')].find(button => button.textContent.includes(text)).click();
+        beforeEach(() => {
+            document.querySelectorAll('.explore, .sheet').forEach(element => element.remove());
+            explore = new Explore(starMap);
+        });
+
+        test('Tonight lists what to see and shows it above the horizon', () => {
+            setupTonight(starMap, explore);
+            starMap.setDate(new Date('2026-12-26T03:00:00Z'));
+            starMap.homeBase = { name: 'Denver', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            press('Tonight');
+            const sheet = document.querySelector('.sheet');
+            expect(sheet.hidden).toBe(false);
+            expect(sheet.textContent).toContain('Sunset 4:41 PM');
+            expect(sheet.textContent).toContain('Best hour');
+            press('Jupiter', sheet);
+            expect(starMap.selectedObject.name).toBe('Jupiter');
+            expect(starMap.showHorizon).toBe(true);
+            expect(starMap.currentDate.getTime()).toBeGreaterThan(Date.parse('2026-12-26T05:00:00Z'));
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            expect(sheet.hidden).toBe(true);
+        });
+
+        test('Share writes a link that opens the same view', () => {
+            setupShare(starMap, explore);
+            starMap.setDate(new Date('2024-04-08T18:42:00Z'));
+            starMap.viewCenter = { ra: 1.2, dec: 7.5 };
+            starMap.zoom = 4;
+            starMap.setOption('showGrid', false);
+            starMap.selectObject({ name: 'Venus', type: 'planet' });
+            press('Share');
+            const link = new URL(document.querySelector('.sheet input').value);
+
+            starMap.setDate(new Date());
+            starMap.viewCenter = { ra: 20, dec: 0 };
+            starMap.zoom = 1;
+            starMap.setOption('showGrid', true);
+            starMap.selectObject(null);
+            expect(openLink(starMap, link.hash)).toBe(true);
+            expect(starMap.currentDate.toISOString()).toBe('2024-04-08T18:42:00.000Z');
+            expect(starMap.viewCenter).toEqual({ ra: 1.2, dec: 7.5 });
+            expect(starMap.zoom).toBe(4);
+            expect(starMap.showGrid).toBe(false);
+            expect(starMap.selectedObject.name).toBe('Venus');
+        });
+
+        test('H hides the panels and brings them back', () => {
+            setupShare(starMap, explore);
+            const press_ = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH' }));
+            press_();
+            expect(document.body.classList.contains('no-panels')).toBe(true);
+            press_();
+            expect(document.body.classList.contains('no-panels')).toBe(false);
+        });
+    });
+
     describe('home base', () => {
         test('the menu shows the sky above the chosen city and remembers it', () => {
             setupHomeBase(starMap);
             change('homeSelect', 'Sydney');
-            expect(starMap.viewCenter.dec).toBeCloseTo(-33.87, 1);
+            // Not exactly the latitude, because the pole of the sky has moved a little since 2000
+            expect(Math.abs(starMap.viewCenter.dec + 33.87)).toBeLessThan(0.2);
             expect($('showHorizon').checked).toBe(true);
             starMap.render();
             expect(drawnText(starMap)).toContain('N');

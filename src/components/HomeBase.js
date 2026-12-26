@@ -49,8 +49,9 @@ export function setupHomeBase(starMap) {
         custom.textContent = listed ? '' : place.name;
         menu.value = listed ? place.name : CUSTOM;
     };
-    starMap.onHomeBase = (place) => {
+    starMap.onHomeBase = (place, isKept = true) => {
         show(place);
+        if (!isKept) return;
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(place));
         } catch {

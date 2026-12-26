@@ -51,6 +51,11 @@ export class SurfaceMaps {
         return entry.texture ? { texture: entry.texture, strength: Math.min(1, (now - entry.arrived) / FADE) } : null;
     }
 
+    /** Whether any map is on its way */
+    get isLoading() {
+        return [...this.maps.values()].some(({ loading }) => loading);
+    }
+
     async load(name, entry, width) {
         entry.loading = width;
         try {

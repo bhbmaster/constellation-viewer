@@ -1,8 +1,11 @@
 // Main entry point for the Interactive Star Map
 import { StarMap } from './components/StarMap.js';
 import { setupHomeBase } from './components/HomeBase.js';
+import { Explore } from './components/Explore.js';
 import { setupPlaces } from './components/Places.js';
 import { setupSearch } from './components/SearchBox.js';
+import { setupShare } from './components/Share.js';
+import { setupTonight } from './components/Tonight.js';
 import { setupWeapons } from './components/WeaponPanel.js';
 
 function showError(message) {
@@ -26,6 +29,9 @@ try {
     setupPlaces(starMap);
     setupHomeBase(starMap);
     setupWeapons(starMap);
+    const explore = new Explore(starMap);
+    setupTonight(starMap, explore);
+    setupShare(starMap, explore);
     window.starMap = starMap; // handy in the browser console
 } catch (error) {
     console.error('Failed to initialize star map:', error);

@@ -238,7 +238,8 @@ export class SkyRenderer {
     /** Match the canvas and off-screen images to the window */
     resize(size, ratio) {
         const { gl } = this;
-        const pixelRatio = Math.min(ratio, 2) * this.quality;
+        // Pictures get every pixel that was asked for, the screen only as many as it can show and the hardware can fill
+        const pixelRatio = this.isExact ? ratio : Math.min(ratio, 2) * this.quality;
         const width = Math.max(1, Math.round(size.width * pixelRatio));
         const height = Math.max(1, Math.round(size.height * pixelRatio));
         if (this.scene?.width === width && this.scene.height === height) return pixelRatio;
@@ -399,7 +400,7 @@ export class SkyRenderer {
         const place = position => intoAxes(scale(subtract(position, planet.position), 1 / planet.radius), axes)
             .map((value, i) => (i === 2 ? value + CAMERA_DISTANCE : value));
         const family = view.system.filter(body => body === planet ||
-            (body.parent === planet.name && radius > MOONS_FROM * ratio));
+            (planet.type !== 'sun' && body.parent === planet.name && radius > MOONS_FROM * ratio));
         const sun = place([0, 0, 0]);
         const bodies = family.map(body => ({
             ...body, center: place(body.position), radius: body.radius / planet.radius,
@@ -531,6 +532,25 @@ export class SkyRenderer {
     }
 
     /** Lower the resolution on slow graphics hardware. Returns false at the lowest setting. */
+    /** Whether the graphics hardware has reset itself */
+    get isLost() {
+        return this.gl.isContextLost();
+    }
+
+    /** Longest side of a picture that the graphics hardware can draw */
+    largestPicture() {
+        if (!this.available) return 4096;
+        const { gl } = this;
+        return Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+    }
+
+    /** Wait until all maps of planets have arrived, but not longer than `patience` ms */
+    async whenLoaded(patience) {
+        const end = performance.now() + patience;
+        while (this.bodies?.maps.isLoading && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 50));
+        await new Promise(resolve => setTimeout(resolve, this.bodies ? 650 : 0)); // new maps fade in
+    }
+
     reduceQuality() {
         if (this.quality <= 0.5) return false;
         this.quality = Math.max(0.5, this.quality * 0.8);

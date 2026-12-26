@@ -16,6 +16,7 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 | `zoomToObject()` | Fly up close to the selected object and follow it |
 | `flyTo({ ra, dec }, zoom)` | Glide to a view. Jumps when animation is off |
 | `visit(object)` | Fly to an object through space |
+| `lookFromHome(object, time, zoom)` | Show an object above the horizon of the home base |
 | `toggleSpace()` | Take off from the home base, or return to the map |
 | `setHomeBase({ name, latitude, longitude })` | Change where we are on Earth, in degrees |
 | `selectObject(object)` | Show details of an object, or clear them with `null` |
@@ -43,7 +44,21 @@ starMap.followObject({ name: 'Mars', type: 'planet' });
 | `getSystem(date)` | Sun, planets and moons in 3D: `{ name, type, parent, position, radius, flat, axes, color }`, in AU from the Sun |
 | `getOrbit(name, date)` | Points of an orbit in AU, around the Sun or the planet of a moon |
 
-Planets use the JPL elements for 1800 to 2050. Accuracy drops outside those years.
+Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions and the planets within half an arcminute. Accuracy drops slowly outside those years.
+
+`getMoonVector(days)` and `getEarth(days)` give positions as vectors, for days since J2000. `src/utils/Ephemeris.js` calculates them: an ellipse for each planet (`Orbits.js`) plus corrections from `src/data/EphemerisTerms.js`, which `scripts/build-planets.mjs` fits to NASA JPL Horizons for 1800 to 2100. `deltaT(year)` is the difference between uniform time and the clocks of the turning Earth.
+
+## The sky above a place (`src/utils/Horizon.js`)
+
+`standOn(place, date)` gives the directions up, north and east for a `{ latitude, longitude }`, and `sightLine(solarSystem, name, date, stand)` the way from there to a body. `altitudeOf`, `azimuthOf`, `crossings` (rise and set times) and `litPart` work with them. `planNight(solarSystem, place, date)` in `src/components/NightPlan.js` puts them together for a whole night.
+
+## Panels (`src/components/Explore.js`)
+
+`explore.add({ id, label, title, hint, render(body), onClose })` adds a button and its panel. `render` fills the panel each time it opens and on `explore.refresh()`. `starMap.onChange(listener)` is called when the time or the home base changes.
+
+## Links and pictures (`src/components/Share.js`)
+
+`describeView(starMap)` collects what is on the screen, `writeView` and `readView` in `src/utils/ViewLink.js` turn it into the end of an address and back, and `openLink(starMap, hash)` shows it. `starMap.takePicture({ width, height, names, lines })` returns a canvas.
 
 ## ObjectSearch (`src/components/ObjectSearch.js`)
 
