@@ -284,7 +284,7 @@ export class Arsenal {
             this.made++;
             shot.cloud = {
                 name: isNebula ? `Your supernova ${this.made}` : `Your cluster ${this.made}`,
-                type: isNebula ? 'nebula' : 'open', kind: isNebula ? 'shell' : 'open', note: 'Made by you',
+                type: isNebula ? 'nebula' : 'open', kind: isNebula ? 'shell' : 'open', note: 'Made by you', seed,
                 ...this.inSky(center), position: center, ...this.tie(center, carrier), radius: radius * 0.85, mag: 3, fade: 0,
                 size: this.sizeOnMap(center, radius * 0.85)
             };

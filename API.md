@@ -129,6 +129,10 @@ Results can be passed to `starMap.followObject()`.
 
 `GalaxyRenderer` draws the Milky Way from outside and from within. `insideGalaxy(position)` is 1 in the disk near the Sun and 0 outside, and `inGalaxy(position)` gives the place in the galaxy in thousands of light years from its center.
 
+## Nebulae (`src/graphics/NebulaRenderer.js`)
+
+`NebulaRenderer` draws nebulae in space as clouds with depth. It follows each line of sight through the gas, in axes that stay with the nebula (`axesOfNebula(object)`), so every side looks different. The gas is drawn at half resolution, and `boxOf(center, radius, focal)` limits the work to the part of the screen that a nebula covers. How each one looks is set in `nebulaLook(object)` in `src/graphics/deepSkyShapes.js`: its form (`gas`, `shell`, `remnant` or `dark`), size along each axis, dust and colors. The sky map still shows nebulae as flat pictures, because it only ever shows them from Earth.
+
 ## Space (`src/space/`)
 
 `starMap.space` is a `SpaceView`. `visit(object)`, `takeOff()` and `leave()` travel; `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.

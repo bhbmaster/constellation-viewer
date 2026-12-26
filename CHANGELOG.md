@@ -5,6 +5,17 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9.0] - 2026-12-26
+
+### Changed
+- Nebulae are real clouds with depth. They look different from every side when you circle them, dust hides what is behind it, and you can fly through them. They used to be flat pictures that turned with the camera
+- Each kind has its own build: glowing gas lit by young stars, shells of dying stars, torn threads of exploded stars, and dark dust. The Rosette Nebula has its hole and the Crab Nebula its blue glow
+- The nebula that a supernova torpedo leaves behind is made of such threads too
+- Young stars stand at their own depths inside the gas
+
+### Fixed
+- The nebula of a supernova torpedo no longer changes its pattern while the planet it hit moves on
+
 ## [3.8.0] - 2026-12-26
 
 ### Added

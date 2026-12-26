@@ -5,7 +5,8 @@ import { AIR_FRAGMENT, DIM_FRAGMENT, ECLIPSE_FRAGMENT } from './airShaders.js';
 import { SPACE_BACKGROUND, SPACE_HOLE, WARP_FRAGMENT } from './bodyShaders.js';
 import { intoAxes } from './BodyRenderer.js';
 import { GALAXY_CENTER, GALAXY_POLE, GalaxyRenderer, inGalaxy, insideGalaxy } from './GalaxyRenderer.js';
-import { DEEP_SKY_KINDS, SHAPES } from './deepSkyShapes.js';
+import { NebulaRenderer } from './NebulaRenderer.js';
+import { DEEP_SKY_KINDS, SHAPES, seedOf, shapeOf } from './deepSkyShapes.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { dot, length, scale, smoothstep, subtract } from '../utils/Vector.js';
 
@@ -36,6 +37,7 @@ export class SpaceRenderer {
             eclipse: program(ECLIPSE_FRAGMENT)
         };
         this.galaxy = new GalaxyRenderer(sky);
+        this.nebulae = new NebulaRenderer(sky, this.galaxy.clouds);
         this.holeTarget = null;
     }
 
@@ -182,9 +184,10 @@ export class SpaceRenderer {
     drawDeepSky(view, common, toCamera, ratio) {
         const items = view.deepSky
             .map(object => ({ object, center: toCamera(object.position) }))
-            .filter(({ center }) => center[2] > 0)
             .sort((a, b) => b.center[2] - a.center[2]);
+        const isNebula = ({ object }) => object.type === 'nebula' || object.type === 'dark';
         for (const { object, center } of items) {
+            if (isNebula({ object }) || center[2] <= 0) continue;
             const distance = length(center);
             const radius = object.radius / distance * common.u_focal;
             const at = [0, 1].map(i => center[i] / center[2] * common.u_focal);
@@ -193,15 +196,15 @@ export class SpaceRenderer {
             // The picture is flat, so let it dissolve before we pass through it
             const fade = smoothstep(0.25, 0.9, distance / object.radius) * (object.fade ?? 1);
             if (fade <= 0) continue;
-            const shape = SHAPES[object.name.match(/^(M\d+|NGC \d+)/)?.[0]] ?? {};
+            const shape = shapeOf(SHAPES, object);
             const north = intoAxes([0, 0, 1], view.axes);
             this.sky.drawSprite(this.sky.programs.deepSky, {
                 ...common, u_position: at, u_radius: radius, u_extent: 1.9, u_fade: fade,
-                u_kind: DEEP_SKY_KINDS[object.kind ?? shape.kind ?? object.type],
-                u_seed: (object.ra * 7.3 + object.dec * 1.7 + 200) % 50,
+                u_kind: DEEP_SKY_KINDS[object.kind ?? shape.kind ?? object.type], u_seed: seedOf(object),
                 u_flat: shape.flat ?? 0.6, u_angle: (shape.angle ?? 0) + Math.atan2(north[0], north[1])
             });
         }
+        this.nebulae.draw(items.filter(isNebula), common, view.axes, ratio);
     }
 
     drawHole({ position, radius, axes, seed }, toCamera, common, ratio) {
