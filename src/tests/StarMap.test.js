@@ -429,7 +429,14 @@ describe('StarMap', () => {
             expect(sheet.hidden).toBe(false);
             expect(sheet.textContent).toContain('Sunset 4:41 PM');
             expect(sheet.textContent).toContain('Best hour');
-            press('Jupiter', sheet);
+            // The list follows the time that a button leads to
+            const moon = () => [...sheet.querySelectorAll('.target')].find(({ textContent }) => textContent.startsWith('Moon'));
+            expect(moon().textContent).toContain('Up now, 11° high in the east. Highest at 2:20 AM');
+            press('Show at 2:20 AM', moon());
+            expect(moon().textContent).toContain('Up now, 69° high in the south. It sinks from now on.');
+            sheet.querySelector('button.name[title="Show where it is now"] strong').click();
+            expect(starMap.selectedObject.name).toBe('Moon');
+            [...sheet.querySelectorAll('button.name')].find(({ textContent }) => textContent.startsWith('Jupiter')).click();
             expect(starMap.selectedObject.name).toBe('Jupiter');
             expect(starMap.showHorizon).toBe(true);
             expect(starMap.currentDate.getTime()).toBeGreaterThan(Date.parse('2026-12-26T05:00:00Z'));

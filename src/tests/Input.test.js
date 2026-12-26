@@ -197,6 +197,22 @@ describe('fingers and buttons', () => {
         expect(starMap.selectedObject).toBe(selected);
     });
 
+    test('Safari on a phone reports a pinch twice, but it counts once', () => {
+        const gesture = (type, scale) => $('starCanvas').dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale, rotation: 0, clientX: 800, clientY: 600 }));
+        pointer('pointerdown', 700, 600, 1);
+        pointer('pointerdown', 900, 600, 2);
+        gesture('gesturestart', 1);
+        pointer('pointermove', 1000, 600, 2);
+        gesture('gesturechange', 1.5);
+        expect(starMap.zoom).toBeCloseTo(1.5);
+        pointer('pointerup', 700, 600, 1);
+        pointer('pointerup', 1000, 600, 2);
+        // On a trackpad no finger is on the screen
+        gesture('gesturestart', 1);
+        gesture('gesturechange', 2);
+        expect(starMap.zoom).toBeCloseTo(3);
+    });
+
     describe('in space', () => {
         beforeEach(() => {
             addGraphics(starMap);

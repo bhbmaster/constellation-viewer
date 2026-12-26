@@ -6,7 +6,8 @@ import { nameOfPhase, planNight } from './NightPlan.js';
 
 const WIDTH = 100;
 const HEIGHT = 24;
-const MAX_SPEED = 40000; // seconds per second up to which the list follows running time
+const MAX_SPEED = 40000; // seconds per second up to which the list follows from night to night
+const PATIENCE = 300000; // ms after which 'up now' and the marks for the time are too old
 
 /** Write clock times for a place. Falls back to the clock of the map where the time zone is unknown. */
 export function clockOf(starMap) {
@@ -80,6 +81,7 @@ function describe({ isUp, altitude, azimuth, rise, set, best }, plan, clock, now
 export function setupTonight(starMap, explore) {
     let plan = null;
     let shown = '';
+    let shownAt = 0;
 
     const show = (object, time) => {
         starMap.lookFromHome(object, time);
@@ -91,6 +93,7 @@ export function setupTonight(starMap, explore) {
         const now = starMap.currentDate.getTime();
         plan = planNight(starMap.solarSystem, homeBase, starMap.currentDate);
         shown = `${homeBase.name} ${plan.from}`;
+        shownAt = now;
         const clock = clockOf(starMap);
 
         body.append(el('p.lead', {}, el('strong', { text: homeBase.name }), `, ${plan.isNow ? 'night of ' : ''}${clock.day(plan.from)}`));
@@ -143,15 +146,16 @@ export function setupTonight(starMap, explore) {
     };
     explore.add(feature);
 
-    // The list follows the home base and the night, but not every second
+    // The list follows the home base, the night and the time, but not every second
     starMap.onChange(() => {
         if (explore.current !== feature) return;
         const now = starMap.currentDate.getTime();
         const isHere = shown.startsWith(starMap.homeBase.name);
-        const isSame = isHere && now > (plan.sun === 'sets' ? plan.from : 0) - 43200000 && now < plan.to;
-        if (isSame) return;
-        // Above some speed the nights rush by faster than anyone can read
-        if (isHere && starMap.isPlaying && starMap.playbackSpeed > MAX_SPEED) explore.refreshLater();
+        const isSameNight = isHere && now > (plan.sun === 'sets' ? plan.from : 0) - 43200000 && now < plan.to;
+        if (isSameNight && Math.abs(now - shownAt) < PATIENCE) return;
+        // The work takes longer than a picture may, so while time runs fast it has to wait
+        const isFast = starMap.playbackSpeed > (isSameNight ? 60 : MAX_SPEED);
+        if (isHere && starMap.isPlaying && isFast) explore.refreshLater();
         else explore.refresh();
     });
 }

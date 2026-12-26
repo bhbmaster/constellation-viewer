@@ -23,7 +23,11 @@ Motions and parallaxes of the stars in `src/data/SkyCatalog.js` and `src/data/fa
 
 ## NASA JPL Horizons
 
-`src/data/MoonOrbits.js` and `src/data/EphemerisTerms.js` are fitted to positions from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/).
+`src/data/MoonOrbits.js` and `src/data/EphemerisTerms.js` are fitted to positions from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/). The orbits of the planets in `src/utils/Orbits.js` come from [Approximate Positions of the Planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html) by E. M. Standish and J. G. Williams, tables 1 and 2.
+
+## Time zones
+
+The places in `src/data/Zones.js` come from `zone.tab` in the [IANA time zone database](https://www.iana.org/time-zones), which is in the public domain.
 
 ## Maps of the Sun, planets and moons
 

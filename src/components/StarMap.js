@@ -369,6 +369,7 @@ export class StarMap {
             }
         }, { passive: false });
         listenForGestures(this.canvas, ({ zoom, turn, x, y }) => {
+            if (pointers.size || this.space.pointers.size) return; // fingers on a screen, which count already
             if (this.space.active) this.space.pinch(zoom, turn);
             else this.zoomAt(zoom, x, y);
         });

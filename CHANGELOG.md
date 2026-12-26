@@ -5,6 +5,34 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0] - 2026-12-26
+
+### Added
+- **Help** with four pages: all keys and gestures, the four game modes with a button to start each, a guide to every feature, and who made this, with links to GitHub. It opens with the last button at the top, with ?, and next to the legend on phones
+- A layout for phones held on their side, with more sky and every button in reach
+- The first home base is a city in your own time zone, for every time zone. It used to be London for most countries
+
+### Changed
+- Planets keep to their orbits before 1800 and after 2100. Uranus was up to 26 degrees off in some centuries, now all planets are within about half a degree until the year 3000
+- Pinching on a trackpad zooms as far as your fingers move, not four times as far
+- Panels make room for each other in narrow windows
+- Tonight follows the hour you pick: heights, times and marks no longer stay at the old time
+
+### Fixed
+- Blowing up the star you circle, or one you are flying to, no longer throws you to another star
+- Stars keep their identity when time runs for thousands of years, and when two share a name
+- Weapons hit moons, planets and space stations that move while the shot is on its way
+- The view next to small black holes no longer shakes
+- Keys work after a click on a slider or a button, one press of G or X counts once, and Space on a focused button no longer pauses and plays at the same time
+- Small moons next to a planet can be clicked, and stars in front of a nebula too
+- A pinch on an iPhone no longer counts twice
+- Tours and films no longer run at double speed when one follows another
+- The sky no longer stutters while time runs with Tonight or Events open
+- The horizon stands right in every century, and its letters no longer vanish when you look straight up
+- "Try again" for satellites works right after the connection is back
+- On phones held on their side the list of weapons reached beyond the top of the screen, and the flight buttons stood under the info panel
+- Letting go of the mouse or a key while you enter or leave space no longer keeps the view moving, and the finger that is left after a pinch moves the map as usual
+
 ## [3.6.0] - 2026-12-26
 
 ### Added
