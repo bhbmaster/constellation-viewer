@@ -105,7 +105,8 @@ export class BodyRenderer {
         }
 
         const toBody = vector => scale(vector, 1 / radius);
-        const light = body.sun ? normalize(subtract(body.sun, center)) : [0, 0, -1];
+        // Without the Sun, the light comes from behind, so that we see the night side
+        const light = body.dark ? normalize(center) : body.sun ? normalize(subtract(body.sun, center)) : [0, 0, -1];
         const uniforms = {
             ...camera, u_kind: isSun ? 0 : KINDS[name] ?? PLAIN_MOON, u_center: toBody(center), u_radius: radius,
             u_axisX: axes[0], u_axisY: axes[1], u_axisZ: axes[2], u_flat: flat, u_light: light, u_tint: tint,
@@ -122,7 +123,7 @@ export class BodyRenderer {
 
         gl.depthMask(false);
         if (name === 'Saturn') this.sky.drawSprite(this.programs.ring, uniforms);
-        if (around) {
+        if (around && !body.dark) {
             gl.blendFunc(gl.ONE, gl.ONE);
             this.sky.drawSprite(this.programs.halo, {
                 ...uniforms, u_extent: around, u_thickness: AIR[name]?.[1] ?? 1, u_glare: glare, u_tint: isSun ? tint : AIR[name][0]

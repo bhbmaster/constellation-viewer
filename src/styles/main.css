@@ -270,6 +270,60 @@ button:active {
     }
 }
 
+/* Weapons */
+.weapons {
+    left: 10px;
+    bottom: 10px;
+    width: 240px;
+}
+
+#weaponList {
+    display: grid;
+    gap: 4px;
+}
+
+#weaponList button {
+    text-align: left;
+}
+
+#weaponList button[aria-pressed="true"] {
+    background: rgba(255, 140, 70, 0.28);
+    border-color: rgba(255, 170, 110, 0.7);
+}
+
+#weaponNote {
+    margin: 6px 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.weapons label {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+
+.weapons input[type="range"] {
+    width: 100%;
+    margin: 2px 0 6px;
+    accent-color: #ff9a55;
+}
+
+#fireWeapon {
+    background: linear-gradient(120deg, rgba(255, 90, 40, 0.55), rgba(190, 50, 255, 0.45));
+}
+
+#restoreSky {
+    width: 100%;
+    margin-top: 6px;
+}
+
+button:disabled,
+input:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 /* Search results */
 #searchResults {
     max-height: 220px;
@@ -350,13 +404,35 @@ button:active {
     }
 
     .legend {
-        top: 50px;
+        top: 94px;
         bottom: auto;
         left: 6px;
         right: auto;
     }
 
-    .controls[open] ~ .legend {
+    .weapons {
+        top: 50px;
+        bottom: auto;
+        left: 6px;
+        width: 210px;
+    }
+
+    #weaponList {
+        grid-template-columns: repeat(5, 1fr);
+    }
+
+    #weaponList button {
+        padding: 6px 0;
+        text-align: center;
+    }
+
+    #weaponList span {
+        display: none;
+    }
+
+    .controls[open] ~ .weapons,
+    .controls[open] ~ .legend,
+    .weapons[open] ~ .legend {
         display: none;
     }
 

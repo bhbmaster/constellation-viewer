@@ -6,6 +6,7 @@ import { StarMap } from '../components/StarMap.js';
 import { loadHomeBase, setupHomeBase } from '../components/HomeBase.js';
 import { PLACES, setupPlaces } from '../components/Places.js';
 import { setupSearch } from '../components/SearchBox.js';
+import { setupWeapons } from '../components/WeaponPanel.js';
 import { SolarSystem } from '../components/SolarSystem.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
@@ -55,6 +56,7 @@ describe('StarMap', () => {
     afterEach(() => {
         starMap.stopPlayback();
         removeListeners();
+        document.body.innerHTML = '';
         jest.restoreAllMocks();
         jest.useRealTimers();
     });
@@ -364,6 +366,89 @@ describe('StarMap', () => {
             starMap.followObject({ name: 'Titan', type: 'moon' });
             expect(starMap.space.active).toBe(false);
             expect(starMap.followingObject.name).toBe('Saturn');
+        });
+    });
+
+    describe('weapons', () => {
+        const orion = { ra: 5.6, dec: -1 };
+        beforeEach(() => {
+            setupWeapons(starMap);
+            starMap.animated = false; // everything happens at once
+            starMap.viewCenter = orion;
+            starMap.render();
+        });
+        const near = () => starMap.objects.stars.filter(star => CoordinateUtils.angularSeparation(star, orion) < 7).length;
+
+        test('the Skyeater leaves empty sky, and the sky can be restored', () => {
+            const before = near();
+            expect(before).toBeGreaterThan(10);
+            starMap.arsenal.range = 63241 * 5; // five light years: every star is behind it
+            press('x');
+            starMap.render();
+            expect(near()).toBe(0);
+            expect(starMap.objects.stars.length).toBeGreaterThan(1500);
+            click('restoreSky');
+            starMap.render();
+            expect(near()).toBe(before);
+            expect($('restoreSky').disabled).toBe(true);
+        });
+
+        test('the selected planet is the target, and it is gone afterwards', () => {
+            const position = starMap.solarSystem.getPosition('Saturn', starMap.currentDate);
+            starMap.viewCenter = { ra: position.ra, dec: position.dec };
+            starMap.followObject({ name: 'Saturn', type: 'planet' });
+            starMap.render();
+            click('fireWeapon');
+            expect($('notice').textContent).toMatch(/Ate .*Saturn/);
+            expect(starMap.selectedObject).toBeNull();
+            expect(starMap.followingObject).toBeNull();
+            starMap.ctx.fillText.mockClear();
+            starMap.render();
+            expect(drawnText(starMap)).not.toContain('Saturn');
+        });
+
+        test('the twister moves stars and destroys none', () => {
+            const before = starMap.objects.stars.map(({ ra, dec }) => ({ ra, dec }));
+            starMap.arsenal.weapon = 'twister';
+            click('fireWeapon');
+            starMap.render();
+            const { stars } = starMap.objects;
+            expect(stars).toHaveLength(before.length);
+            const moved = stars.map((star, i) => CoordinateUtils.angularSeparation(star, before[i]));
+            expect(Math.max(...moved)).toBeGreaterThan(3);
+            stars.forEach((star, i) => {
+                if (CoordinateUtils.angularSeparation(before[i], orion) > 20) expect(moved[i]).toBeLessThan(0.1);
+            });
+        });
+
+        test('supernova and genesis leave something new to look at', () => {
+            for (const weapon of ['supernova', 'genesis']) {
+                starMap.arsenal.weapon = weapon;
+                click('fireWeapon');
+            }
+            starMap.render();
+            expect(starMap.objects.deepSky.filter(({ note }) => note === 'Made by you')).toHaveLength(2);
+        });
+
+        test('sliders set distance and size, and number keys choose a weapon', () => {
+            $('weaponPanel').open = true;
+            $('weaponRange').value = 1000;
+            $('weaponRange').dispatchEvent(new Event('input'));
+            expect($('weaponRangeText').textContent).toBe('Distance: 100,000 light years');
+            press('3');
+            expect(starMap.arsenal.weapon).toBe('slicer');
+        });
+
+        test('an animated shot flies, lands and finishes', () => {
+            starMap.animated = true;
+            starMap.arsenal.fire();
+            starMap.arsenal.step(1000);
+            expect(starMap.arsenal.isDamaged).toBe(false);
+            starMap.arsenal.step(2500);
+            expect(starMap.arsenal.isDamaged).toBe(true);
+            starMap.arsenal.step(9000);
+            expect(starMap.arsenal.shots).toHaveLength(0);
+            expect(starMap.arsenal.voids[0].radius).toBe(starMap.arsenal.voids[0].full);
         });
     });
 
