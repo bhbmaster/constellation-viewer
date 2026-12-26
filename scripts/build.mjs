@@ -32,7 +32,7 @@ if (token && !/^[a-f0-9]{32}$/i.test(token)) {
     throw new Error('CF_WEB_ANALYTICS_TOKEN must be a 32-character hexadecimal Web Analytics site token');
 }
 const analytics = token
-    ? `    <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>\n`
+    ? `    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>\n`
     : '';
 
 await rm(dist, { recursive: true, force: true });
