@@ -287,6 +287,9 @@ vec3 surface(vec3 n) {
         return mix(c, vec3(0.80, 0.26, 0.12), red * 0.9);
     }
     if (u_kind == 6) { // Saturn
+        // Same axis as the rings below: leaning sideways and toward us
+        n = turn(n, -0.35, 0.0);
+        n.yz = vec2(n.y * 0.9075 + n.z * 0.42, n.z * 0.9075 - n.y * 0.42);
         n = turn(n, 0.0, spin * 2.0);
         float y = n.y + (fbm(vec3(n.x * 2.0, n.y * 8.0, n.z * 2.0), 4) - 0.5) * 0.05;
         return mix(vec3(0.60, 0.40, 0.19), vec3(0.98, 0.78, 0.48), 0.5 + 0.5 * sin(y * 24.0));
@@ -552,7 +555,7 @@ void main() {
         float twinkle = step(0.90, hash(id + 1.9)) * exp(-dot(grid - id - star, grid - id - star) * 90.0) * 1.6;
         light += through * window * (skyColor(d) + twinkle * mix(vec3(0.6, 0.75, 1.0), vec3(1.0, 0.8, 0.6), star.x));
         // Photon ring: light that circled the hole before reaching us
-        light += through * vec3(1.0, 0.80, 0.55) * 0.55 * exp(-sq((closest - 1.53) * 6.5));
+        light += through * vec3(1.0, 0.80, 0.55) * 0.75 * smoothstep(1.50, 1.66, closest) * exp(-sq(max(closest - 1.62, 0.0) * 6.0));
     }
     float solid = max(window, 1.0 - through) * (1.0 - smoothstep(0.93, 1.0, edge));
     color = vec4(light * (1.0 - smoothstep(0.90, 1.0, edge)), solid);
