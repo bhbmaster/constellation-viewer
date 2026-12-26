@@ -26,6 +26,14 @@ function commit() {
 
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const build = `${version}-${commit()}`;
+// Public Web Analytics site token only. An unset variable keeps the site analytics-free.
+const token = process.env.CF_WEB_ANALYTICS_TOKEN?.trim();
+if (token && !/^[a-f0-9]{32}$/i.test(token)) {
+    throw new Error('CF_WEB_ANALYTICS_TOKEN must be a 32-character hexadecimal Web Analytics site token');
+}
+const analytics = token
+    ? `    <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>\n`
+    : '';
 
 await rm(dist, { recursive: true, force: true });
 await cp(src, dist, {
@@ -59,6 +67,7 @@ const html = (await readFile(page, 'utf8'))
     // A page kept from before the last release asks for a folder that is gone, so it gets the new page once
     .replace('src="main.js"', `src="${build}/main.js" onerror="${"if (!/fresh/.test(location.search)) location.replace('?fresh=' + Date.now() + location.hash)"}"`)
     .replace('</head>', `${preloads}</head>`)
+    .replace('</body>', `${analytics}</body>`)
     .replace('<div id="appVersion">development</div>', `<div id="appVersion">v${version} (${commit()})</div>`);
 if (html.split(build).length !== 3 + preloads.split(build).length - 1 || !preloads || !html.includes(`v${version} (`)) {
     throw new Error('index.html no longer matches what scripts/build.mjs expects');
