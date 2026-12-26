@@ -82,6 +82,18 @@ Sound is off until you turn it on. All of it is computed in the browser, there a
 | The life of a star | 8, from a birthplace of stars to a black hole |
 | How far is far? | 8, from Earth to a black hole of 40 billion Suns |
 
+### Visit the Space Station
+
+![The International Space Station above the clouds](docs/images/station.jpg)
+
+**Satellites** shows where the International Space Station, Tiangong and Hubble are right now. Fly there and circle around them, with solar wings that follow the Sun, sunrises every 90 minutes and Earth racing past below.
+
+It also lists **when they pass over your home base** in the next ten days: at what time, how bright, and from where to where. Press *Watch* to see the whole pass in advance, or *Through a telescope* to follow the station up close.
+
+![Thousands of Starlink satellites around Earth](docs/images/satellites.jpg)
+
+Show the 150 brightest satellites, more than 10,000 Starlinks, GPS, or the ring of TV satellites that stand still in the sky. Click one to see its name and orbit, or to fly there.
+
 ### Point your phone at the sky
 
 <img src="docs/images/point.jpg" alt="A phone that faces south, with Sirius in the middle" width="260">
@@ -130,10 +142,13 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 4. **Listen to a black hole.** Turn the sound on, pick *Sagittarius A\** under *Places to visit* and move closer.
 5. **Leave the galaxy.** Pick *Milky Way* under *Places to visit*, then move closer until you are inside it.
 6. **Turn off the Sun.** Fly to it, press X, then look at what is left of Earth.
+7. **Wave at the Space Station.** Open *Satellites*, watch the next pass, then go outside at that time.
 
 ## How real is it?
 
 Star positions, distances and motions come from the Hipparcos satellite. The Moon, the planets and their moons are fitted to the Horizons system of NASA's Jet Propulsion Laboratory. Sizes and distances in space are true to scale.
+
+Satellites follow orbits that [CelesTrak](https://celestrak.org) publishes, calculated with the standard SGP4 model. Your browser asks for them when you open the Satellites panel, and keeps them for some hours. They are good for a few weeks. The stations are models, close to the real ones in size and layout.
 
 Some things are drawn for beauty. The map shows planets, galaxies and nebulae much larger than they look from Earth. The outside of the Milky Way, the smaller moons and places no probe has photographed come from formulas. Distances of many faint stars are only roughly known.
 

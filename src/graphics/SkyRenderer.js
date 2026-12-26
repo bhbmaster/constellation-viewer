@@ -7,6 +7,7 @@ import { FAINT_STARS_URL } from './assets.js';
 import { DEEP_SKY_KINDS, SHAPES } from './deepSkyShapes.js';
 import * as shaders from './shaders.js';
 import { BOLT_FRAGMENT, BURST_FRAGMENT, LENS_FRAGMENT } from './weaponShaders.js';
+import { StationRenderer } from './StationRenderer.js';
 import { BodyRenderer, intoAxes } from './BodyRenderer.js';
 import { SpaceRenderer } from './SpaceRenderer.js';
 import { motionVectors } from '../data/StarMotion.js';
@@ -171,6 +172,7 @@ export class SkyRenderer {
         };
         this.emptyArray = gl.createVertexArray();
         this.bodies = new BodyRenderer(this);
+        this.stations = new StationRenderer(this);
         this.space = null; // made on the first flight
         this.scene = null;
         this.copy = null;

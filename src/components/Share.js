@@ -1,4 +1,5 @@
 // Pictures of the sky in high resolution, and links to the exact view
+import { STATIONS } from '../space/Satellites.js';
 import { el } from '../utils/Dom.js';
 import { CONSTANTS } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
@@ -28,7 +29,9 @@ export function describeView(starMap) {
         view.selected = object ?? selectedObject;
     } else if (space.active) {
         const { position, rotation } = space.camera;
-        const anchor = space.anchor && space.body(space.anchor);
+        const carrier = space.anchor && space.body(space.anchor);
+        // Only the stations can be found again by their name
+        const anchor = carrier?.type === 'satellite' && !STATIONS.some(({ name }) => name === carrier.name) ? space.body('Earth') : carrier;
         view.space = { rotation, anchor: anchor?.name, position: position.map((value, i) => value - (anchor?.position[i] ?? 0)) };
     } else {
         view.map = { ...starMap.viewCenter, zoom: starMap.zoom };
@@ -38,22 +41,28 @@ export function describeView(starMap) {
 }
 
 /** Show the view of a link. Returns whether there was one. */
-export function openLink(starMap, hash) {
+export function openLink(starMap, hash, hasOrbits = false) {
     const view = readView(hash);
     if (!view) return false;
+    if (!hasOrbits && (view.selected?.type === 'satellite' || STATIONS.some(({ name }) => name === view.space?.anchor))) {
+        starMap.satellites.start().then(() => openLink(starMap, hash, true));
+        return true;
+    }
     starMap.stopPlayback();
     if (view.date) starMap.setDate(view.date);
     for (const [name, value] of Object.entries(view.options ?? {})) starMap.setOption(name, value);
     // The home base of a link is only for this visit and does not replace the own one
     if (view.home) starMap.visitHomeBase(view.home);
     const selected = view.selected && starMap.findObject(view.selected);
+    const isKnown = view.selected?.type !== 'satellite' || starMap.system().some(({ name }) => name === view.selected.name);
+    if (!isKnown) starMap.showNotice('This link shows a satellite whose orbit is not known for that day.', 9000);
     starMap.flight = null;
     starMap.followingObject = null;
     if (view.watch && (selected || view.watch.aim) && starMap.sky.available) {
         const { place, field, turned, aim } = view.watch;
         starMap.space.watch(place, aim ? null : selected, field, aim);
         starMap.space.telescope.turned = turned;
-    } else if (view.space && starMap.sky.available) {
+    } else if (view.space && starMap.sky.available && !(view.selected?.type === 'satellite' && !isKnown)) {
         starMap.space.jumpTo(view.space, selected);
     } else {
         starMap.space.leave();
@@ -62,7 +71,7 @@ export function openLink(starMap, hash) {
             starMap.zoom = MathUtils.clamp(view.map.zoom, CONSTANTS.INTERACTION.ZOOM_MIN, CONSTANTS.INTERACTION.ZOOM_MAX);
         }
     }
-    starMap.selectObject(selected ?? null);
+    starMap.selectObject(isKnown ? selected ?? null : null);
     starMap.updateDisplay();
     return true;
 }

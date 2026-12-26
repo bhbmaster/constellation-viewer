@@ -581,6 +581,27 @@ button.small {
     border-color: rgba(160, 190, 255, 0.6);
 }
 
+.filters.wrap {
+    flex-wrap: wrap;
+}
+
+.filters.wrap button {
+    flex: 1 1 auto;
+    padding: 5px 9px;
+    white-space: nowrap;
+}
+
+.pass {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+}
+
+.pass .lead {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 .event {
     margin-top: 6px;
 }

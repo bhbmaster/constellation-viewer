@@ -61,9 +61,9 @@ export class BodyRenderer {
      * @param {Array} bodies - {name, type, parent, center, radius, flat, axes, color, sun}. Vectors are in
      *   camera axes (right, up, forward). sun: position of the Sun, or null when the body has its own light.
      * @param {Array} lines - {points: [[x, y, z, brightness], ...], color, width}
-     * @param {Object} options - {time, ratio, haloSize: reach of the Sun's glow in radii}
+     * @param {Object} options - {time, ratio, haloSize: reach of the Sun's glow in radii, swarm: see StationRenderer.drawSwarm}
      */
-    draw(camera, bodies, lines, { time, ratio, haloSize = 6 }) {
+    draw(camera, bodies, lines, { time, ratio, haloSize = 6, swarm = null }) {
         const { gl } = this.sky;
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
@@ -77,11 +77,13 @@ export class BodyRenderer {
             .map(body => ({ ...body, distance: length(body.center) }))
             .sort((a, b) => b.distance - a.distance);
         for (const body of byDistance) {
-            if (!body.isUnderfoot) this.drawBody(body, bodies, camera, { time, ratio, haloSize });
+            if (body.type === 'satellite') this.sky.stations.draw(body, camera, ratio);
+            else if (!body.isUnderfoot) this.drawBody(body, bodies, camera, { time, ratio, haloSize });
         }
 
         gl.depthMask(false);
         for (const line of lines) this.drawLine(line, camera, ratio);
+        if (swarm) this.sky.stations.drawSwarm(swarm, camera, ratio);
         gl.disable(gl.DEPTH_TEST);
     }
 
@@ -165,7 +167,7 @@ export class BodyRenderer {
     findShades(body, bodies) {
         if (!body.sun) return [];
         return bodies
-            .filter(other => other !== body && other.type !== 'sun' && (
+            .filter(other => other !== body && other.type !== 'sun' && other.type !== 'satellite' && (
                 other.name === body.parent || other.parent === body.name ||
                 (body.type === 'moon' && other.parent === body.parent)))
             .sort((a, b) => b.radius - a.radius)

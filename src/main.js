@@ -6,6 +6,7 @@ import { setupEvents } from './components/Events.js';
 import { Player } from './components/Player.js';
 import { setupPointing } from './components/PointPhone.js';
 import { setupPlaces } from './components/Places.js';
+import { setupSatellites } from './components/SatellitePanel.js';
 import { setupSearch } from './components/SearchBox.js';
 import { setupShare } from './components/Share.js';
 import { setupSound } from './audio/Sound.js';
@@ -39,6 +40,7 @@ try {
     setupTonight(starMap, explore);
     setupEvents(starMap, explore, player);
     setupTours(starMap, explore, player);
+    setupSatellites(starMap, explore, player);
     setupPointing(starMap, explore);
     setupShare(starMap, explore);
     starMap.sound = setupSound(starMap, explore, player);

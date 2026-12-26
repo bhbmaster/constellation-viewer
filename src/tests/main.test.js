@@ -9,7 +9,7 @@ test('the app starts and offers all of its features', async () => {
     await import('../main.js');
     expect(complain.mock.calls.filter(([text]) => /Failed/.test(String(text)))).toEqual([]);
     expect(document.querySelector('.error-message')).toBeNull();
-    expect([...document.querySelectorAll('.explore button')].map(button => button.textContent)).toEqual(['Tonight', 'Events', 'Tours', 'Point', 'Share']);
+    expect([...document.querySelectorAll('.explore button')].map(button => button.textContent)).toEqual(['Tonight', 'Events', 'Tours', 'Satellites', 'Point', 'Share']);
     complain.mockRestore();
 });
 

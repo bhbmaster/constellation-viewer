@@ -1,5 +1,6 @@
 // Object search functionality
 import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
+import { STATIONS } from '../space/Satellites.js';
 import { BODIES, MOONS } from './SolarSystem.js';
 
 /** Lower case without accents, so 'bootes' finds 'Boötes' */
@@ -24,13 +25,14 @@ export class ObjectSearch {
             ...STARS.filter(star => star.name).map(({ name, designation, constellation, ra, dec, mag }) => (
                 { name, designation, type: 'star', constellation, ra, dec, magnitude: mag }
             )),
+            ...STATIONS.map(({ name, designation, type, note, bright }) => ({ name, designation, type, note, magnitude: bright })),
             ...BLACK_HOLES,
             ...DEEP_SKY_OBJECTS.map(({ name, type, ra, dec, mag }) => ({ name, type, ra, dec, magnitude: mag }))
         ];
         return items.map(item => ({
             item,
             names: [item.name, item.designation].filter(Boolean).map(normalize),
-            other: [item.constellation, item.parent, item.type === 'blackhole' ? 'black hole' : item.type].filter(Boolean).map(normalize)
+            other: [item.constellation, item.parent, item.type === 'blackhole' ? 'black hole' : item.type === 'satellite' ? 'satellite space station' : item.type].filter(Boolean).map(normalize)
         }));
     }
 
