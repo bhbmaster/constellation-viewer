@@ -26,9 +26,9 @@ export const CONSTANTS = {
         J2000_JD: 2451545.0,
         UNIX_EPOCH_JD: 2440587.5,
         MS_PER_DAY: 86400000,
-        // Range that the date input can show
+        // The upper end is far enough to see the constellations change shape
         MIN: Date.UTC(1000, 0, 2),
-        MAX: Date.UTC(9999, 11, 30)
+        MAX: Date.UTC(200000, 11, 30)
     },
     COLORS: {
         DEEP_SKY: {

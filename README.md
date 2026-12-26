@@ -22,7 +22,11 @@ A modern, high-performance web application for exploring the night sky with real
 - **Deep Sky Objects** including galaxies, nebulae, and star clusters from the Messier catalog
 - **Black Holes** that bend the light around them as in the film Interstellar. Search for "black hole" to visit one
 - **Interactive Navigation** with smooth panning, zooming, and object following
-- **Time Controls** with playback speeds from 1 second/second to 1 year/second
+- **Flight through Space** in every direction, from your home base on Earth past planets, 20 moons and black holes to the outside of our galaxy
+- **Orbits** of the planets and their moons, on the map and in space
+- **Moving Stars**: play thousands of years per second and watch the constellations change shape (proper motion)
+- **Home Base**: choose a city, your location or any spot on Earth to take off from, and see its horizon
+- **Time Controls** with playback speeds from 1 second/second to 10,000 years/second
 - **Search Functionality** to quickly find stars, planets, and deep sky objects
 
 ### 🚀 Performance Optimizations
@@ -97,14 +101,25 @@ constellation-viewer/
 │   │   ├── StarMap.js     # Main rendering engine
 │   │   ├── SolarSystem.js # Solar system calculations
 │   │   ├── ObjectSearch.js # Search functionality
-│   │   └── SearchBox.js   # Search box behavior
+│   │   ├── SearchBox.js   # Search box behavior
+│   │   ├── Places.js      # Menu of places to visit
+│   │   └── HomeBase.js    # Home base on Earth
+│   ├── space/             # Flight through space
+│   │   ├── SpaceView.js   # Controls, travel and labels
+│   │   └── SpaceCamera.js # Free camera
 │   ├── data/              # Astronomical data
 │   │   ├── ConstellationData.js # Stars and deep sky objects
 │   │   ├── SkyCatalog.js  # Generated star catalog
-│   │   └── faint-stars.bin # Generated faint stars
+│   │   ├── faint-stars.bin # Generated faint stars
+│   │   ├── StarMotion.js  # Movement of the stars
+│   │   ├── MoonOrbits.js  # Generated moon orbits
+│   │   ├── Distances.js   # Distances of deep sky objects
+│   │   └── Earth.js       # Coastlines and cities
 │   ├── graphics/          # WebGL drawing
 │   │   ├── SkyRenderer.js # Draws the sky
-│   │   ├── shaders.js     # GPU programs
+│   │   ├── SpaceRenderer.js # Draws the view in space
+│   │   ├── BodyRenderer.js # Draws planets, moons and orbits
+│   │   ├── shaders.js, bodyShaders.js # GPU programs
 │   │   ├── sizes.js       # Object sizes on screen
 │   │   └── assets.js      # Addresses of fetched files
 │   ├── utils/             # Utility functions
@@ -164,7 +179,7 @@ To publish `main` again without a change, open the "Deploy to GitHub Pages" work
 ### Customization
 - **Constants**: Modify `src/utils/Constants.js` for configuration
 - **Styling**: Update `src/styles/main.css` for visual changes
-- **Data**: Add deep sky objects in `src/data/ConstellationData.js`. Change the star limit in `scripts/build-catalog.mjs` and run `node scripts/build-catalog.mjs`
+- **Data**: Add deep sky objects in `src/data/ConstellationData.js`. Change the star limit in `scripts/build-catalog.mjs` and run `node scripts/build-catalog.mjs`. `node scripts/build-moons.mjs` fits the moon orbits again
 
 ## 🌍 Browser Support
 
@@ -193,7 +208,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 🙏 Acknowledgments
 
 - **[d3-celestial](https://github.com/ofrohn/d3-celestial)** by Olaf Frohn for star and constellation data based on the Hipparcos Catalog ([license](THIRD_PARTY_NOTICES.md))
-- **NASA JPL** for planetary orbits
+- **ESA Hipparcos mission**, new reduction by Floor van Leeuwen (2007), for the motions and distances of the stars
+- **NASA JPL** for planetary orbits, and Horizons for the moons
 - **Messier Catalog** for deep sky object data
 - **Astronomical Algorithms** by Jean Meeus
 - **Open source community** for inspiration and tools
@@ -206,7 +222,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🗺 Roadmap
 
-- [ ] Local horizon for the viewer's location
 - [ ] Offline support
 - [ ] Plugin system
 - [ ] Internationalization

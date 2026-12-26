@@ -1,5 +1,7 @@
 // Main entry point for the Interactive Star Map
 import { StarMap } from './components/StarMap.js';
+import { setupHomeBase } from './components/HomeBase.js';
+import { setupPlaces } from './components/Places.js';
 import { setupSearch } from './components/SearchBox.js';
 
 function showError(message) {
@@ -17,6 +19,8 @@ try {
     }
     const starMap = new StarMap();
     setupSearch(starMap);
+    setupPlaces(starMap);
+    setupHomeBase(starMap);
     window.starMap = starMap; // handy in the browser console
 } catch (error) {
     console.error('Failed to initialize star map:', error);

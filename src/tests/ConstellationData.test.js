@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
+import { moveStars } from '../data/StarMotion.js';
+import { PLACED_DEEP_SKY } from '../data/Distances.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 
 describe('ConstellationData', () => {
@@ -29,11 +31,29 @@ describe('ConstellationData', () => {
         expect(CoordinateUtils.angularSeparation(star, { ra, dec })).toBeLessThan(0.01);
     });
 
+    test('stars and figures drift with the years, and return', () => {
+        const sirius = STARS.find(star => star.name === 'Sirius');
+        const orion = CONSTELLATIONS.find(({ name }) => name === 'Orion');
+        const before = { ...sirius };
+        const [ra, dec] = orion.lines[0][0];
+        moveStars(10000);
+        // Sirius moves 1.34 arcseconds a year
+        expect(CoordinateUtils.angularSeparation(sirius, before)).toBeCloseTo(3.72, 1);
+        moveStars(0);
+        expect(CoordinateUtils.angularSeparation(sirius, before)).toBeLessThan(0.001);
+        expect(orion.lines[0][0][0]).toBeCloseTo(ra, 2);
+        expect(orion.lines[0][0][1]).toBeCloseTo(dec, 2);
+    });
+
+    test('every deep sky object has a distance and a size', () => {
+        for (const { lightYears, span } of PLACED_DEEP_SKY) expect(lightYears > span && span > 0).toBe(true);
+    });
+
     test('the faint star file holds stars between magnitude 5 and 8, brightest first', () => {
         const file = readFileSync(path.join(__dirname, '../data/faint-stars.bin'));
-        expect(file.length % 6).toBe(0);
-        expect(file.length / 6).toBeGreaterThan(39000);
-        const magnitudes = Array.from({ length: file.length / 6 }, (_, i) => file[i * 6 + 4]);
+        expect(file.length % 12).toBe(0);
+        expect(file.length / 12).toBeGreaterThan(39000);
+        const magnitudes = Array.from({ length: file.length / 12 }, (_, i) => file[i * 12 + 4]);
         expect(magnitudes.every((value, i) => i === 0 || value >= magnitudes[i - 1])).toBe(true);
         expect(magnitudes.at(-1) / 60 + 5).toBeCloseTo(8, 1);
     });

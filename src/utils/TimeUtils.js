@@ -93,7 +93,7 @@ export class TimeUtils {
      * @returns {Date|null} The instant, or null when a field is empty or incomplete
      */
     static fromInputValues(dateValue, timeValue, timezone = 'local') {
-        const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+        const d = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(dateValue);
         const t = /^(\d{2}):(\d{2})(?::(\d{2}))?/.exec(timeValue);
         if (!d || !t) return null;
         return this.clamp(this.fromZonedParts({
@@ -128,7 +128,7 @@ export class TimeUtils {
     }
 
     /**
-     * Keep a date inside the range the date input can show
+     * Keep a date inside the supported range
      * @param {Date} date - Date object
      * @returns {Date} Date within range
      */

@@ -20,14 +20,14 @@ function spellOutBayer(bayer, constellation) {
 }
 
 /** Every star down to magnitude 5, brightest first */
-export const STARS = STAR_ROWS.map(([ra, dec, mag, bv, name, bayer, abbr]) => {
+export const STARS = STAR_ROWS.map(([ra, dec, mag, bv, name, bayer, abbr, motionRa, motionDec, parallax]) => {
     const constellation = constellationsByAbbr.get(abbr);
     const designation = spellOutBayer(bayer, constellation);
     return {
         name: name || designation,
         designation,
         constellation: constellation?.name ?? '',
-        ra, dec, mag, bv
+        ra, dec, mag, bv, motionRa, motionDec, parallax
     };
 });
 
@@ -90,14 +90,14 @@ export const DEEP_SKY_OBJECTS = [
 ];
 
 // Black holes with well measured positions. They are far too small and dark to see:
-// the map draws them enlarged, the way a nearby camera would see them.
+// the map draws them enlarged, the way a nearby camera would see them. suns: mass in Suns.
 export const BLACK_HOLES = [
-    { name: 'Sagittarius A*', type: 'blackhole', ra: 17.7611, dec: -29.0078, size: 5, note: 'Center of the Milky Way, 4.3 million Suns' },
-    { name: 'M87*', type: 'blackhole', ra: 12.5137, dec: 12.3911, size: 5, note: 'First black hole photographed, 6.5 billion Suns' },
-    { name: 'TON 618', type: 'blackhole', ra: 12.4736, dec: 31.4771, size: 5, note: 'Quasar, one of the heaviest black holes known' },
-    { name: 'Cygnus X-1', type: 'blackhole', ra: 19.9727, dec: 35.2016, size: 4, note: 'First widely accepted black hole, 21 Suns' },
-    { name: 'V404 Cygni', type: 'blackhole', ra: 20.4011, dec: 33.8672, size: 4, note: 'Pulls gas from a companion star, 9 Suns' },
-    { name: 'A0620-00', type: 'blackhole', ra: 6.3790, dec: -0.3456, size: 4, note: 'Nearest known until 2022, 3,300 light years away' },
-    { name: 'Gaia BH1', type: 'blackhole', ra: 17.4781, dec: -0.5810, size: 4, note: 'Nearest known from 2022 to 2026, 1,560 light years away' },
-    { name: 'Gaia BH27', type: 'blackhole', ra: 17.6190, dec: 24.3398, size: 4, note: 'Nearest known since December 2026, 421 light years away' }
+    { name: 'Sagittarius A*', type: 'blackhole', lightYears: 26700, suns: 4.3e6, ra: 17.7611, dec: -29.0078, size: 5, note: 'Center of the Milky Way, 4.3 million Suns' },
+    { name: 'M87*', type: 'blackhole', lightYears: 5.3e7, suns: 6.5e9, ra: 12.5137, dec: 12.3911, size: 5, note: 'First black hole photographed, 6.5 billion Suns' },
+    { name: 'TON 618', type: 'blackhole', lightYears: 1.82e10, suns: 4.07e10, ra: 12.4736, dec: 31.4771, size: 5, note: 'Quasar, one of the heaviest black holes known' },
+    { name: 'Cygnus X-1', type: 'blackhole', lightYears: 7000, suns: 21.2, ra: 19.9727, dec: 35.2016, size: 4, note: 'First widely accepted black hole, 21 Suns' },
+    { name: 'V404 Cygni', type: 'blackhole', lightYears: 7800, suns: 9, ra: 20.4011, dec: 33.8672, size: 4, note: 'Pulls gas from a companion star, 9 Suns' },
+    { name: 'A0620-00', type: 'blackhole', lightYears: 3300, suns: 6, ra: 6.3790, dec: -0.3456, size: 4, note: 'Nearest known until 2022, 3,300 light years away' },
+    { name: 'Gaia BH1', type: 'blackhole', lightYears: 1560, suns: 9.6, ra: 17.4781, dec: -0.5810, size: 4, note: 'Nearest known from 2022 to 2026, 1,560 light years away' },
+    { name: 'Gaia BH27', type: 'blackhole', lightYears: 421, suns: 8.9, ra: 17.6190, dec: 24.3398, size: 4, note: 'Nearest known since December 2026, 421 light years away' }
 ];

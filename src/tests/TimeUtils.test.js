@@ -49,9 +49,9 @@ describe('TimeUtils', () => {
         expect(shift('2026-12-31T23:00:00Z', 'hour', -24)).toBe('2026-12-30T23:00:00Z');
     });
 
-    test('shift stays inside the range of the date input', () => {
-        const late = new Date(Date.UTC(9999, 6, 1));
-        expect(TimeUtils.shift(late, 'year', 5, 'UTC').getUTCFullYear()).toBe(9999);
+    test('shift stays inside the supported range', () => {
+        const late = new Date(Date.UTC(200000, 6, 1));
+        expect(TimeUtils.shift(late, 'year', 5, 'UTC').getUTCFullYear()).toBe(200000);
     });
 
     test('formatTime converts to the chosen timezone', () => {

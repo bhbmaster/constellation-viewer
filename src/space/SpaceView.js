@@ -1,0 +1,772 @@
+// Flight through space: input, movement, travel to objects, and labels. The picture itself comes from
+// SpaceRenderer. StarMap owns the date, the display options and the selected object.
+import { SpaceCamera } from './SpaceCamera.js';
+import { BLACK_HOLES, STARS } from '../data/ConstellationData.js';
+import { PLACED_DEEP_SKY } from '../data/Distances.js';
+import { FIGURES, MOVING_STARS, starPosition } from '../data/StarMotion.js';
+import { CoordinateUtils } from '../utils/CoordinateUtils.js';
+import { CONSTANTS } from '../utils/Constants.js';
+import { MathUtils } from '../utils/MathUtils.js';
+import { TimeUtils } from '../utils/TimeUtils.js';
+import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
+import {
+    add, cross, direction, dot, length, lookRotation, normalize, scale, subtract, toSky
+} from '../utils/Vector.js';
+import { intoAxes } from '../graphics/BodyRenderer.js';
+import { GALAXY_RADIUS, outsideGalaxy } from '../graphics/SpaceRenderer.js';
+import { trail } from '../graphics/SkyRenderer.js';
+
+const FONT = '"Avenir Next", "Segoe UI", Inter, system-ui, sans-serif';
+const VIEW_SHARE = 0.95; // focal length as a share of the shorter side of the window: about 55 degrees
+const AMBIENT_INTERVAL = 1000 / 31;
+const HOLE_HORIZON = 2.953 * KM; // radius of a black hole for each Sun of mass
+const KEYS = {
+    w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back', a: 'left', arrowleft: 'left',
+    d: 'right', arrowright: 'right', r: 'up', f: 'down', q: 'rollLeft', e: 'rollRight', shift: 'boost'
+};
+const MOVES = ['forward', 'back', 'left', 'right', 'up', 'down'];
+
+/** Our galaxy as a place to look at from outside */
+export const MILKY_WAY = {
+    name: 'Milky Way', type: 'galaxy', ra: 17.7611, dec: -29.0078, note: 'Our home galaxy, seen from outside'
+};
+
+// Black holes and deep sky objects do not move here, so place them once
+const HOLES = BLACK_HOLES.map((hole) => {
+    const toward = direction(hole.ra, hole.dec);
+    // Tilt the disk so that a visitor from Earth arrives slightly above it
+    const side = normalize(cross(toward, [0.3, 0.2, 1]));
+    const axis = normalize(add(cross(side, toward), scale(toward, -0.15)));
+    const x = normalize(cross(axis, [1, 0, 0]));
+    return {
+        name: hole.name, type: hole.type, note: hole.note, ra: hole.ra, dec: hole.dec,
+        position: scale(toward, hole.lightYears * LIGHT_YEAR), radius: hole.suns * HOLE_HORIZON,
+        axes: [x, cross(axis, x), axis], seed: hole.ra * 3.1
+    };
+});
+const CLOUDS = PLACED_DEEP_SKY.map(object => ({
+    ...object, position: scale(direction(object.ra, object.dec), object.lightYears * LIGHT_YEAR),
+    radius: object.span * LIGHT_YEAR
+}));
+
+const RAD = Math.PI / 180;
+
+/** Direction from the centre of a body to a place on it. axes: axes of the turning body. */
+export function placeOnBody({ latitude, longitude }, axes) {
+    const [x, y, z] = [
+        Math.cos(latitude * RAD) * Math.cos(longitude * RAD), Math.cos(latitude * RAD) * Math.sin(longitude * RAD), Math.sin(latitude * RAD)
+    ];
+    return add(add(scale(axes[0], x), scale(axes[1], y)), scale(axes[2], z));
+}
+
+/** Rough size (AU), and true brightness of a star, from its colour and distance */
+function describeStar({ mag, bv }, distance) {
+    const absolute = mag - 5 * Math.log10(distance / PARSEC / 10);
+    const temperature = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+    const suns = Math.sqrt(Math.pow(10, -0.4 * (absolute - 4.83))) * Math.pow(5772 / temperature, 2);
+    return { absolute, radius: Math.min(1500, Math.max(0.1, suns)) * 695700 * KM };
+}
+
+export class SpaceView {
+    /** @param {StarMap} starMap */
+    constructor(starMap) {
+        this.map = starMap;
+        this.camera = new SpaceCamera();
+        this.active = false;
+        this.target = null; // object we circle around, or null when flying freely
+        this.anchor = null; // name of the body that carries us along
+        this.pressed = new Set();
+        this.velocity = [0, 0, 0]; // smoothed movement along right, up and forward, from -1 to 1
+        this.speed = 0;
+        this.warp = 0;
+        this.marks = [];
+        this.setupInput();
+    }
+
+    // ---------------------------------------------------------------- Entering and leaving
+
+    /** Leave the sky map and stand at the home base on Earth */
+    enter() {
+        if (this.active || !this.map.sky.available) return;
+        const { viewCenter } = this.map;
+        this.active = true;
+        document.body.classList.add('in-space');
+        this.system = null;
+        this.updateWorld();
+        const earth = this.body('Earth');
+        this.camera.flight = null;
+        const home = placeOnBody(this.map.homeBase, earth.axes);
+        this.camera.position = add(earth.position, scale(home, earth.radius * 1.006));
+        // Look over the horizon toward the part of the sky that the map showed
+        const wanted = direction(viewCenter.ra, viewCenter.dec);
+        const flat = subtract(wanted, scale(home, dot(wanted, home)));
+        this.camera.rotation = lookRotation(add(length(flat) > 0.05 ? normalize(flat) : earth.axes[2], scale(home, 0.02)), home);
+        this.anchor = 'Earth';
+        this.map.flight = null;
+        this.map.followingObject = null;
+        this.map.updateSpaceControls();
+        this.previous = null;
+        this.fade();
+        cancelAnimationFrame(this.loop);
+        this.loop = requestAnimationFrame(now => this.animate(now));
+    }
+
+    /** Go back to the sky as seen from Earth, looking the same way */
+    leave() {
+        if (!this.active) return;
+        this.active = false;
+        cancelAnimationFrame(this.loop);
+        document.body.classList.remove('in-space');
+        this.pressed.clear();
+        this.target = null;
+        const { ra, dec } = toSky(this.camera.axes.forward);
+        this.map.viewCenter = { ra, dec: CoordinateUtils.clampDec(dec) };
+        this.map.followingObject = null;
+        // The map has no place for Earth itself, moons of other planets or our galaxy
+        if (this.map.selectedObject && !this.map.isOnMap(this.map.selectedObject)) this.map.selectedObject = null;
+        this.map.updateSpaceControls();
+        this.fade();
+        this.map.updateDisplay();
+    }
+
+    /** Soften the cut between the map and space */
+    fade() {
+        if (!this.map.animated) return;
+        this.map.sky.canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+    }
+
+    // ---------------------------------------------------------------- The world around us
+
+    /** Bring the positions of all bodies up to the shown date and move along with the nearest one */
+    updateWorld() {
+        const time = this.map.currentDate.getTime();
+        if (this.system && this.time === time) return;
+        const before = this.anchor && this.system && this.body(this.anchor)?.position;
+        this.time = time;
+        this.system = this.map.system();
+        this.years = TimeUtils.getDaysSinceJ2000(this.map.currentDate) / 365.25;
+        if (before) {
+            const shift = subtract(this.body(this.anchor).position, before);
+            this.camera.position = add(this.camera.position, shift);
+            if (this.camera.flight) this.camera.flight.start = add(this.camera.flight.start, shift);
+        }
+        if (this.starYears === undefined || Math.abs(this.years - this.starYears) > 1) {
+            this.starYears = this.years;
+            const place = star => scale(starPosition(star, this.years), PARSEC);
+            this.stars = MOVING_STARS.map(entry => ({ star: entry.star, position: place(entry) }));
+            this.lines = FIGURES.flatMap(({ lines }) => lines.flatMap(line =>
+                line.slice(1).map((point, i) => ({ from: place(line[i]), to: place(point) }))));
+        }
+    }
+
+    body(name) {
+        return this.system.find(body => body.name === name);
+    }
+
+    /**
+     * Position and size of any object the map knows
+     * @returns {Object} {position, radius} in AU
+     */
+    locate(object) {
+        const found = this.body(object.name) ?? [...HOLES, ...CLOUDS].find(item => item.name === object.name);
+        if (found) return found;
+        if (object.name === MILKY_WAY.name) {
+            return { position: scale(direction(object.ra, object.dec), 26700 * LIGHT_YEAR), radius: GALAXY_RADIUS };
+        }
+        if (object.type === 'star') {
+            let best = this.stars[0];
+            const toward = direction(object.ra, object.dec);
+            let closest = -1;
+            for (const entry of this.stars) {
+                const match = entry.star.name && entry.star.name === object.name ? 2 : dot(normalize(entry.position), toward);
+                if (match > closest) {
+                    closest = match;
+                    best = entry;
+                }
+            }
+            return { position: best.position, radius: describeStar(best.star, length(best.position)).radius };
+        }
+        // A constellation: a point in the middle of its stars
+        return { position: scale(direction(object.ra, object.dec), 100 * LIGHT_YEAR), radius: 10 * LIGHT_YEAR };
+    }
+
+    /** The nearest thing and the free space up to its surface (AU). Sets how fast we move. */
+    findNearest(position = this.camera.position) {
+        let best = { name: '', distance: Infinity };
+        const consider = (name, center, radius, type) => {
+            const distance = Math.max(length(subtract(position, center)) - radius, radius * 0.02);
+            if (distance < best.distance) best = { name, distance, type, center, radius };
+        };
+        for (const { name, position: at, radius, type } of this.system) consider(name, at, radius, type);
+        for (const { name, position: at, radius, type } of HOLES) consider(name, at, radius * 1.5, type);
+        for (const { name, position: at, radius, type } of CLOUDS) {
+            const distance = Math.max(length(subtract(position, at)) - radius * 0.5, radius * 0.3);
+            if (distance < best.distance) best = { name, distance, type, center: at, radius };
+        }
+        if (outsideGalaxy(position) < 1) {
+            for (const { star, position: at } of this.stars) {
+                const dx = at[0] - position[0];
+                const dy = at[1] - position[1];
+                const dz = at[2] - position[2];
+                const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (distance < best.distance) {
+                    best = { name: star.name || 'a star', distance, type: 'star', center: at, radius: 0, star };
+                }
+            }
+            if (best.star) {
+                best.radius = describeStar(best.star, length(best.center)).radius;
+                best.distance = Math.max(best.distance - best.radius, best.radius * 0.02);
+            }
+        }
+        return best;
+    }
+
+    /** Name of the body that carries us along: the target, or the one that looks largest from here */
+    findAnchor() {
+        if (this.target && this.body(this.target.name)) return this.target.name;
+        const size = body => body.radius / length(subtract(body.position, this.camera.position));
+        const largest = this.system.reduce((a, b) => (size(b) > size(a) ? b : a));
+        return size(largest) > 1 / 400 ? largest.name : null;
+    }
+
+    /** Keep the camera out of planets, stars and black holes */
+    avoidCollision() {
+        const { nearest, camera } = this;
+        if (!nearest.center || !['sun', 'moon', 'planet', 'star', 'blackhole'].includes(nearest.type)) return;
+        const offset = subtract(camera.position, nearest.center);
+        const closest = nearest.radius * (nearest.type === 'moon' || nearest.type === 'planet' ? 1.004 : 1.15);
+        if (length(offset) < closest) camera.position = add(nearest.center, scale(normalize(offset), closest));
+    }
+
+    // ---------------------------------------------------------------- Travel
+
+    /** Rise from the home base until the whole Earth is in view */
+    takeOff() {
+        if (this.active) this.leave();
+        this.enter();
+        if (!this.active) return;
+        const above = () => {
+            const { axes, position, radius } = this.body('Earth');
+            const reach = this.map.size.width < this.map.size.height ? 4.6 : 3.5;
+            // Swing toward the day side, so that Earth is not only a dark disc when we leave at night
+            const home = placeOnBody(this.map.homeBase, axes);
+            const side = normalize(add(add(home, scale(normalize(position), -0.6)), scale(axes[2], 0.2)));
+            return add(position, scale(side, radius * reach));
+        };
+        const { radius } = this.body('Earth');
+        this.target = { name: 'Earth', type: 'planet' };
+        this.map.selectedObject = this.target;
+        const trip = {
+            getGoal: above, getTarget: () => this.body('Earth').position, up: this.body('Earth').axes[2],
+            room: radius * 0.006, goalRoom: radius * 1.5, holdLook: 0.35
+        };
+        if (this.map.animated) {
+            this.camera.flyTo(trip);
+            this.camera.flight.duration = 6.5;
+        } else {
+            this.camera.position = above();
+            this.camera.rotation = lookRotation(subtract(trip.getTarget(), this.camera.position), trip.up);
+        }
+        this.map.updateDisplay();
+    }
+
+    /** Fly to an object and circle around it */
+    visit(object) {
+        const wasActive = this.active;
+        this.enter();
+        if (!this.active) return;
+        this.updateWorld();
+        const { camera } = this;
+        const place = this.locate(object);
+        const { radius } = place;
+        if (!wasActive) {
+            // Start high above the home base, on the side of Earth from which the way is free,
+            // with a last look back
+            const earth = this.body('Earth');
+            const home = placeOnBody(this.map.homeBase, earth.axes);
+            const way = normalize(subtract(place.position, earth.position));
+            const side = object.name === 'Earth' ? home : normalize(add(way, scale(home, 0.6)));
+            camera.position = add(earth.position, scale(side, earth.radius * 2.9));
+            camera.rotation = lookRotation(scale(side, -1), earth.axes[2]);
+        }
+        const isBody = Boolean(this.body(object.name));
+        const fromHere = normalize(subtract(camera.position, place.position));
+
+        let side = fromHere;
+        let share = 3.4;
+        let up = camera.axes.up;
+        if (isBody && object.name !== 'Sun') {
+            // Arrive over the day side, slightly to the north, with part of the night in view
+            const pole = place.axes[2];
+            const north = pole[2] < 0 ? scale(pole, -1) : pole;
+            const sun = normalize(scale(place.position, -1));
+            side = normalize(add(add(scale(sun, 0.85), scale(cross(north, sun), 0.55)), scale(north, 0.28)));
+            share = object.name === 'Saturn' ? 5.6 : 3.4;
+            up = north;
+        } else if (object.type === 'blackhole') {
+            share = 24;
+            up = place.axes[2];
+        } else if (object.name === MILKY_WAY.name) {
+            const pole = direction(12.857, 27.13);
+            side = normalize(add(scale(pole, 0.75), scale(fromHere, 0.8)));
+            share = 1.9;
+            up = pole;
+        } else if (CLOUDS.includes(place)) {
+            share = 2.6;
+        } else if (object.type === 'constellation') {
+            share = 0.1;
+        }
+        const narrow = this.map.size.width < this.map.size.height ? 1.35 : 1; // narrow screens need more room
+        const offset = scale(side, radius * share * narrow);
+        const target = () => this.locate(object).position;
+
+        this.target = object;
+        this.map.selectedObject = object;
+        this.stopDrifting();
+        const distance = length(subtract(camera.position, place.position));
+        // A name for the body that carries us only makes sense inside the solar system
+        const trip = {
+            getGoal: () => add(target(), offset), getTarget: target, up,
+            room: Math.max(this.findNearest().distance, radius * 0.01, 1e-7), goalRoom: radius * share
+        };
+        if (this.map.animated && distance > 0) camera.flyTo(trip);
+        else {
+            camera.position = trip.getGoal();
+            camera.rotation = lookRotation(subtract(target(), camera.position), up);
+            this.anchor = isBody ? object.name : null;
+        }
+        if (!wasActive) this.map.selectedObject = object;
+        this.map.updateDisplay();
+    }
+
+    stopDrifting() {
+        this.velocity = [0, 0, 0];
+        this.camera.flight = null;
+    }
+
+    /** Fly freely instead of circling around the target */
+    release() {
+        this.target = null;
+        this.camera.flight = null;
+        this.map.updateObjectInfo();
+    }
+
+    // ---------------------------------------------------------------- Input
+
+    setupInput() {
+        const { canvas } = this.map;
+        const pointers = new Map();
+        let moved = false;
+        let lastTap = null;
+        const active = handler => (event) => {
+            if (this.active) handler(event);
+        };
+        const pair = () => {
+            const [a, b] = [...pointers.values()];
+            return {
+                distance: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x),
+                x: (a.x + b.x) / 2, y: (a.y + b.y) / 2
+            };
+        };
+
+        canvas.addEventListener('pointerdown', active((e) => {
+            canvas.setPointerCapture?.(e.pointerId);
+            document.activeElement?.blur?.();
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+            moved = pointers.size > 1;
+        }));
+        canvas.addEventListener('pointermove', active((e) => {
+            const pointer = pointers.get(e.pointerId);
+            if (!pointer) return;
+            if (!moved && Math.hypot(e.clientX - pointer.startX, e.clientY - pointer.startY) < CONSTANTS.INTERACTION.DRAG_THRESHOLD) return;
+            moved = true;
+            const before = pointers.size === 2 && pair();
+            const [dx, dy] = [e.clientX - pointer.x, e.clientY - pointer.y];
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+            if (pointers.size === 1) this.drag(dx, dy, e.buttons === 2);
+            else if (before) {
+                const after = pair();
+                this.dolly(Math.log(after.distance / Math.max(before.distance, 1)) * 1.6);
+                this.camera.turn(0, 0, after.angle - before.angle);
+                const step = this.nearest.distance / this.focal();
+                this.camera.move(-(after.x - before.x) * step, (after.y - before.y) * step, 0);
+            }
+        }));
+        const end = active((e) => {
+            const wasTap = pointers.delete(e.pointerId) && !moved && e.type === 'pointerup' && e.button === 0;
+            if (!wasTap) return;
+            const tap = { x: e.clientX, y: e.clientY, time: Date.now() };
+            const object = this.findObjectAt(tap.x, tap.y);
+            const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
+            const isDouble = lastTap && tap.time - lastTap.time < DOUBLE_CLICK_TIME &&
+                CoordinateUtils.distance(lastTap, tap) < MAX_CLICK_DISTANCE;
+            lastTap = isDouble ? null : tap;
+            if (isDouble && object) {
+                this.visit(object);
+                return;
+            }
+            this.map.selectObject(object);
+            this.map.offerHomeBase(object?.name === 'Earth' ? this.findPlace(tap.x, tap.y) : null);
+        });
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+        canvas.addEventListener('contextmenu', active(e => e.preventDefault()));
+        canvas.addEventListener('wheel', active((e) => {
+            e.preventDefault();
+            this.dolly(MathUtils.clamp(-e.deltaY, -120, 120) * 0.0022);
+        }), { passive: false });
+
+        document.addEventListener('keyup', e => this.pressed.delete(KEYS[e.key.toLowerCase()]));
+        window.addEventListener('blur', () => this.pressed.clear());
+
+        for (const button of document.querySelectorAll('[data-move]')) {
+            const { move } = button.dataset;
+            button.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                button.setPointerCapture?.(e.pointerId);
+                this.press(move);
+            });
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+                button.addEventListener(type, () => this.pressed.delete(move));
+            }
+        }
+    }
+
+    /** Handle a key. Returns whether it belongs to the flight. */
+    keyDown(key) {
+        const action = KEYS[key.toLowerCase()];
+        if (!action) return false;
+        this.press(action);
+        return true;
+    }
+
+    press(action) {
+        this.pressed.add(action);
+        if (MOVES.includes(action)) this.release();
+    }
+
+    /** Circle around the target, or look around when flying freely */
+    drag(dx, dy, look) {
+        if (this.camera.flight) this.camera.flight = null;
+        if (this.target && !look) this.camera.circle(this.locate(this.target).position, -dx * 0.005, -dy * 0.005);
+        else this.camera.turn(dx / this.focal(), dy / this.focal());
+        this.map.requestRender();
+    }
+
+    /** Move toward what is in front, or away from it, by a share of the distance to it */
+    dolly(amount) {
+        if (this.camera.flight) this.camera.flight = null;
+        if (this.target) {
+            const { position, radius } = this.locate(this.target);
+            const offset = subtract(this.camera.position, position);
+            const distance = length(offset);
+            const surface = radius * (this.target.type === 'blackhole' ? 1.6 : 1.004);
+            const gap = Math.max(distance - surface, radius * 0.001) * Math.exp(-amount);
+            this.camera.position = add(position, scale(offset, (surface + gap) / distance));
+        } else {
+            this.camera.move(0, 0, this.nearest.distance * MathUtils.clamp(amount, -0.6, 0.6));
+        }
+        this.map.requestRender();
+    }
+
+    /** Move and turn according to the pressed keys. Returns whether anything moved. */
+    applyKeys(seconds) {
+        const has = name => (this.pressed.has(name) ? 1 : 0);
+        const roll = has('rollRight') - has('rollLeft');
+        if (roll) this.camera.turn(0, 0, roll * seconds * 1.1);
+        const wanted = [has('right') - has('left'), has('up') - has('down'), has('forward') - has('back')];
+        const follow = 1 - Math.exp(-seconds * 5);
+        this.velocity = this.velocity.map((value, i) => value + (wanted[i] - value) * follow);
+        const amount = length(this.velocity);
+        if (amount < 0.002) {
+            this.velocity = [0, 0, 0];
+            return roll !== 0;
+        }
+        const speed = this.nearest.distance * 1.1 * (has('boost') ? 4 : 1);
+        this.camera.move(...scale(this.velocity, speed * seconds));
+        return true;
+    }
+
+    // ---------------------------------------------------------------- Animation
+
+    animate(now) {
+        if (!this.active) return;
+        this.loop = requestAnimationFrame(next => this.animate(next));
+        const seconds = Math.min(0.1, (now - (this.previous ?? now)) / 1000);
+        this.previous = now;
+        if (!this.map.sky.available) {
+            this.leave();
+            return;
+        }
+
+        const before = this.camera.position;
+        const rush = this.camera.stepFlight(seconds);
+        const moved = this.applyKeys(seconds) || rush > 0;
+        if (moved) {
+            this.nearest = this.findNearest();
+            this.avoidCollision();
+        }
+        const travelled = length(subtract(this.camera.position, before));
+        this.speed = seconds > 0 ? travelled / seconds : 0;
+        // Light trails show once we outrun light by a wide margin, on the way between stars
+        const fast = this.nearest && this.speed > this.nearest.distance * 0.3 && this.nearest.distance > 200 ? 1 : 0;
+        this.warp += (fast * Math.min(1, 0.35 + rush) - this.warp) * Math.min(1, seconds * 4);
+        if (moved || this.warp > 0.01 || (this.map.animated && now - this.lastDraw > AMBIENT_INTERVAL - 4)) {
+            this.map.render(now);
+        }
+        this.map.watchSpeed(moved ? seconds * 1000 : 0);
+    }
+
+    // ---------------------------------------------------------------- Drawing
+
+    focal() {
+        return Math.min(this.map.size.width, this.map.size.height) * VIEW_SHARE;
+    }
+
+    /** Draw the picture and collect labels in the map's list */
+    render(now = performance.now()) {
+        this.lastDraw = now;
+        this.updateWorld();
+        const { map, camera } = this;
+        const { sky, size } = map;
+        this.nearest = this.findNearest();
+        const { nearest } = this;
+        this.anchor = this.findAnchor();
+
+        const { axes, position } = camera;
+        const focal = this.focal();
+        this.marks = [];
+        const project = (point) => {
+            const [x, y, z] = intoAxes(subtract(point, position), axes);
+            if (z <= 0) return null;
+            return { x: size.width / 2 + x / z * focal, y: size.height / 2 - y / z * focal, z };
+        };
+
+        const sunDistance = length(position);
+        const magnitude = distance => 4.83 + 5 * Math.log10(distance / PARSEC / 10);
+        const bodies = this.system
+            .filter(body => body.type === 'sun' || sunDistance < 5000)
+            .map(body => (body.type === 'sun' ? { ...body, magnitude: magnitude(sunDistance) } : body));
+        if (nearest.star) {
+            // A star close by turns from a point into a sphere
+            const { absolute, radius } = describeStar(nearest.star, length(nearest.center));
+            const distance = length(subtract(position, nearest.center));
+            if (distance < 0.021 * PARSEC) {
+                bodies.push({
+                    name: nearest.name, type: 'sun', parent: null, position: nearest.center, radius, flat: 0,
+                    axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], color: MathUtils.getStarColor(nearest.star.bv),
+                    magnitude: absolute + 5 * Math.log10(distance / PARSEC / 10)
+                });
+            }
+        }
+
+        const orbits = map.showOrbits && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
+        const strength = map.showConstellations ? 0.16 / (1 + sunDistance / LIGHT_YEAR / 400) : 0;
+        const figures = strength > 0.01
+            ? this.lines.map(({ from, to }) => ({ from, to, light: strength }))
+            : [];
+        const heading = camera.flight
+            ? project(camera.flight.getTarget())
+            : { x: size.width / 2, y: size.height / 2 };
+        sky.drawSpace({
+            size, ratio: window.devicePixelRatio || 1, focal, position, axes, years: this.years,
+            bodies, orbits, figures, deepSky: map.showDeepSky ? CLOUDS : [], holes: map.showDeepSky ? HOLES : [],
+            warp: map.animated ? this.warp * 0.8 : 0,
+            warpFocus: heading ? [heading.x - size.width / 2, size.height / 2 - heading.y] : [0, 0],
+            sunVisible: !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
+        }, map.animated ? now / 1000 : 20);
+
+        this.labelEverything(bodies, project, focal);
+        this.markHomeBase(project, focal);
+        this.drawSelection(project, focal);
+        this.updateStatus();
+    }
+
+    describeOrbits(bodies, focal) {
+        const lines = [];
+        for (const { name, type, parent, color } of bodies) {
+            if (type === 'sun') continue;
+            const origin = type === 'moon' ? this.body(parent).position : [0, 0, 0];
+            const points = this.map.orbit(name);
+            const reach = length(points[0]);
+            const distance = length(subtract(this.camera.position, origin));
+            // Orbits of moons fade in once their planet is near enough to tell them apart
+            const pixels = reach / distance * focal;
+            const strength = Math.min(1, (pixels - 5) / 40) * (type === 'moon' ? 0.75 : 1);
+            if (strength <= 0) continue;
+            const last = points.length - 1;
+            const tint = [1, 3, 5].map(i => 0.25 + 0.75 * parseInt(color.slice(i, i + 2), 16) / 255);
+            lines.push({
+                origin, strength, color: type === 'moon' ? [0.35, 0.6, 1] : tint.map(v => v * v),
+                points: points.map((at, i) => ({ at, light: 0.05 + 0.34 * trail(i / last) }))
+            });
+        }
+        return lines;
+    }
+
+    /** Whether a large body covers a point in space */
+    isHidden(point, bodies) {
+        const offset = subtract(point, this.camera.position);
+        const distance = length(offset);
+        const ray = scale(offset, 1 / distance);
+        return bodies.some(({ position, radius }) => {
+            const center = subtract(position, this.camera.position);
+            const along = dot(center, ray);
+            // Not hidden by itself: the point must lie beyond the middle of the body
+            return along > 0 && distance > along + radius * 0.5 && length(subtract(center, scale(ray, along))) < radius;
+        });
+    }
+
+    labelEverything(bodies, project, focal) {
+        const { map } = this;
+        const { size } = map;
+        const large = bodies.filter(({ position, radius }) =>
+            radius / length(subtract(position, this.camera.position)) * focal > 6);
+        const place = (object, point, radius, label) => {
+            const at = project(point);
+            if (!at || at.x < -40 || at.y < -40 || at.x > size.width + 40 || at.y > size.height + 40) return;
+            if (this.isHidden(point, large)) return;
+            // Up close we see less than half of a ball, and its edge looks wider
+            const pixels = radius / Math.sqrt(Math.max(at.z * at.z - radius * radius, at.z * at.z * 0.02)) * focal;
+            this.marks.push({ object, x: at.x, y: at.y, pixels });
+            // Something that fills the window needs no name on it
+            if (!label || pixels > size.height * 0.45) return;
+            map.addLabel(object.name, at.x, at.y - Math.max(pixels, 3) - 8, {
+                align: 'center', fallbackY: at.y + Math.max(pixels, 3) + 18, ...label
+            });
+        };
+
+        for (const body of bodies) {
+            const { name, type, parent, color, position, radius } = body;
+            const isMoon = type === 'moon';
+            if (isMoon) {
+                const reach = length(subtract(position, this.body(parent).position)) /
+                    length(subtract(position, this.camera.position)) * focal;
+                if (reach < 26) continue;
+            }
+            place({ name, type: name === 'Sun' ? 'sun' : body.star ? 'star' : type }, position, radius, {
+                font: `600 ${isMoon ? 12 : 14}px ${FONT}`, color: isMoon ? '#C9D6F2' : color,
+                priority: isMoon ? 1 - radius : 0
+            });
+        }
+        const outside = outsideGalaxy(this.camera.position);
+        if (map.showDeepSky) {
+            const colors = CONSTANTS.COLORS.DEEP_SKY;
+            for (const hole of HOLES) {
+                place(hole, hole.position, hole.radius * 9, {
+                    font: `600 12px ${FONT}`, color: colors.BLACKHOLE ?? '#ffb060', priority: 1.5
+                });
+            }
+            for (const cloud of CLOUDS) {
+                const pixels = cloud.radius / length(subtract(cloud.position, this.camera.position)) * focal;
+                if (pixels < 1) continue;
+                place(cloud, cloud.position, cloud.radius * 0.7, (pixels > 6 || outside > 0.5) && {
+                    font: `11px ${FONT}`, color: colors[cloud.type.toUpperCase()] ?? '#CCCCCC', priority: 3
+                });
+            }
+        }
+        if (outside > 0.6) {
+            const galaxy = this.locate(MILKY_WAY);
+            place(MILKY_WAY, galaxy.position, GALAXY_RADIUS * 0.4, { font: `600 14px ${FONT}`, color: '#CFE0FF', priority: 0.5 });
+        }
+        if (outside < 1) this.labelStars(place);
+    }
+
+    labelStars(place) {
+        const [x, y, z] = this.camera.position;
+        for (let i = 0; i < this.stars.length; i++) {
+            const { star, position } = this.stars[i];
+            const distance = Math.hypot(position[0] - x, position[1] - y, position[2] - z);
+            const fromSun = Math.hypot(...position);
+            const seen = star.mag + 5 * Math.log10(distance / fromSun);
+            if (seen > 4.5 || distance < 0.021 * PARSEC) continue;
+            place({ ...STARS[i], type: 'star' }, position, 0, this.map.showStarNames && star.name && seen < 2 && {
+                font: `500 12px ${FONT}`, color: CONSTANTS.COLORS.UI.STAR_NAME, priority: 2 + seen / 10
+            });
+        }
+    }
+
+    /** Ring around the selected object */
+    drawSelection(project, focal) {
+        const object = this.map.selectedObject;
+        if (!object || object.type === 'constellation') return;
+        const { position, radius } = this.locate(object);
+        const at = project(position);
+        if (!at) return;
+        const pixels = radius / at.z * focal;
+        if (pixels > 30) return;
+        const { ctx } = this.map;
+        ctx.strokeStyle = 'rgba(140, 225, 255, 0.75)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, Math.max(12, pixels * 1.3 + 6), 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    /** The place on Earth under a screen point, or null when the point misses Earth */
+    findPlace(x, y) {
+        const { size } = this.map;
+        const { axes, position } = this.camera;
+        const { axes: [ax, ay, az], position: center, radius } = this.body('Earth');
+        const ray = normalize(add(add(scale(axes.right, (x - size.width / 2) / this.focal()),
+            scale(axes.up, (size.height / 2 - y) / this.focal())), axes.forward));
+        const offset = subtract(position, center);
+        const along = dot(ray, offset);
+        const square = along * along - dot(offset, offset) + radius * radius;
+        if (square < 0) return null;
+        const point = normalize(add(offset, scale(ray, -along - Math.sqrt(square))));
+        return {
+            latitude: Math.asin(MathUtils.clamp(dot(point, az), -1, 1)) / RAD,
+            longitude: Math.atan2(dot(point, ay), dot(point, ax)) / RAD
+        };
+    }
+
+    /** Pin and name of the home base while Earth is close */
+    markHomeBase(project, focal) {
+        const earth = this.body('Earth');
+        const home = placeOnBody(this.map.homeBase, earth.axes);
+        const offset = subtract(this.camera.position, earth.position);
+        const pixels = earth.radius / length(offset) * focal;
+        // Only from the side that can see it
+        if (pixels < 40 || dot(offset, home) < earth.radius * 1.01) return;
+        const at = project(add(earth.position, scale(home, earth.radius)));
+        if (!at) return;
+        const { ctx } = this.map;
+        ctx.strokeStyle = '#8fd8ff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, 6, 0, Math.PI * 2);
+        ctx.stroke();
+        this.map.fillCircle(at.x, at.y, 2.2, '#ffffff');
+        this.map.addLabel(this.map.homeBase.name, at.x + 11, at.y + 4, {
+            font: `600 12px ${FONT}`, color: '#CFEFFF', priority: -1
+        });
+    }
+
+    /** The marked object closest to a screen point */
+    findObjectAt(x, y) {
+        let best = null;
+        let closest = CONSTANTS.INTERACTION.MAX_CLICK_DISTANCE;
+        for (const mark of this.marks) {
+            const score = Math.hypot(mark.x - x, mark.y - y) - mark.pixels;
+            if (score < closest) {
+                closest = score;
+                best = mark.object;
+            }
+        }
+        return best;
+    }
+
+    updateStatus() {
+        const lines = [];
+        const object = this.map.selectedObject;
+        const distanceTo = place => Math.max(0, length(subtract(place.position, this.camera.position)) - place.radius);
+        if (object && object.type !== 'constellation') lines.push(`Distance: ${formatDistance(distanceTo(this.locate(object)))}`);
+        if (this.nearest.name && this.nearest.name !== object?.name) {
+            lines.push(`Nearest: ${this.nearest.name}, ${formatDistance(this.nearest.distance)}`);
+        }
+        if (this.speed > this.nearest.distance * 1e-4) lines.push(`Speed: ${formatSpeed(this.speed)}`);
+        this.map.showSpaceStatus(lines.join('\n'));
+    }
+}

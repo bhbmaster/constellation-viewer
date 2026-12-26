@@ -5,6 +5,23 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-25
+
+### Added
+- **Flight through space**: press "Fly into space" or G to take off from Earth and move freely in all directions, with mouse, keyboard or touch. Speed adapts to what is near, from skimming a moon to crossing galaxies
+- **Places to visit**: a menu that flies to black holes, planets, moons, nebulae, galaxies, clusters and stars
+- **Moons**: 19 moons of Mars, Jupiter, Saturn, Uranus and Neptune besides our own, placed from NASA JPL data. They also appear on the map when you zoom in on a planet
+- **Orbits** of planets and moons, on the map and in space, with an option to hide them
+- **Moving stars**: stars and constellations drift with their real proper motion. New speeds of 100, 1,000 and 10,000 years per second, and dates up to the year 200,000
+- **Home base**: take off from a city, your location, or any spot you click on Earth. "Horizon at home base" shows which part of the sky is up there
+- **Earth** with continents, clouds and city lights, and our galaxy seen from outside
+- Eclipses and shadows, thin air around planets, sunlit rings, a solar corona and lens reflections
+- Black holes in space bend the real stars behind them, from any side
+
+### Changed
+- Planets and moons are real spheres with the right tilt, rotation and flattening
+- The catalog includes the motion and distance of each star
+
 ## [2.2.1] - 2026-12-25
 
 ### Fixed

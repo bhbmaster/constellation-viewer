@@ -3,10 +3,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { jest } from '@jest/globals';
 import { StarMap } from '../components/StarMap.js';
+import { loadHomeBase, setupHomeBase } from '../components/HomeBase.js';
+import { PLACES, setupPlaces } from '../components/Places.js';
 import { setupSearch } from '../components/SearchBox.js';
 import { SolarSystem } from '../components/SolarSystem.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
+import { dot, length, normalize, subtract } from '../utils/Vector.js';
 
 const page = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const body = page.slice(page.indexOf('<body>') + 6, page.indexOf('<script type="module"'));
@@ -241,7 +244,7 @@ describe('StarMap', () => {
         });
 
         test('with WebGL the camera glides there, and dragging stops it', () => {
-            starMap.sky = { available: true, draw: jest.fn(), reduceQuality: jest.fn() };
+            starMap.sky = { available: true, moonMarks: [], draw: jest.fn(), reduceQuality: jest.fn() };
             starMap.followObject(BLACK_HOLES[0]);
             jest.advanceTimersByTime(500);
             const early = starMap.zoom;
@@ -256,6 +259,131 @@ describe('StarMap', () => {
             starMap.panBy(5, 5);
             expect(starMap.flight).toBeNull();
         });
+    });
+
+    describe('space', () => {
+        const EARTH_RADIUS = 6378.1 / 149597870.7;
+        const distanceTo = name => length(subtract(starMap.space.camera.position, starMap.space.body(name).position));
+
+        beforeEach(() => {
+            starMap.sky = {
+                available: true, moonMarks: [], canvas: $('skyCanvas'),
+                draw: jest.fn(), drawSpace: jest.fn(), reduceQuality: jest.fn()
+            };
+            starMap.animated = true;
+            starMap.updateSpaceControls();
+        });
+
+        test('takes off from the home base until Earth is in view, and returns to the map', () => {
+            starMap.setHomeBase({ name: 'Quito', latitude: -0.2, longitude: -78.5 });
+            click('spaceButton');
+            jest.advanceTimersByTime(200);
+            expect(distanceTo('Earth') / EARTH_RADIUS).toBeLessThan(1.1);
+            jest.advanceTimersByTime(8000);
+            expect(distanceTo('Earth') / EARTH_RADIUS).toBeCloseTo(3.5, 1);
+            const { camera } = starMap.space;
+            const toEarth = normalize(subtract(starMap.space.body('Earth').position, camera.position));
+            expect(dot(camera.axes.forward, toEarth)).toBeGreaterThan(0.999);
+            expect(drawnText(starMap)).toContain('Quito');
+            expect($('spaceStatus').textContent).toMatch(/Distance: 15,9\d\d km/);
+
+            click('spaceButton');
+            expect(starMap.space.active).toBe(false);
+            expect(starMap.selectedObject).toBeNull(); // Earth is not on the map
+            starMap.render();
+        });
+
+        test('a click on Earth offers a new home base', () => {
+            click('spaceButton');
+            jest.advanceTimersByTime(8000);
+            const { latitude, longitude } = starMap.space.findPlace(800, 600);
+            expect(starMap.space.findPlace(5, 5)).toBeNull();
+            pointer('pointerdown', 800, 600);
+            pointer('pointerup', 800, 600);
+            expect($('setHomeBase').hidden).toBe(false);
+            click('setHomeBase');
+            expect(starMap.homeBase.latitude).toBeCloseTo(latitude, 1);
+            expect(starMap.homeBase.longitude).toBeCloseTo(longitude, 1);
+        });
+
+        test('flies to places of every kind and looks at them', () => {
+            setupPlaces(starMap);
+            const options = [...$('placesSelect').querySelectorAll('option')];
+            for (const name of ['Io', 'Sagittarius A*', 'Milky Way', 'M42 (Orion Nebula)', 'Sirius', 'Saturn']) {
+                change('placesSelect', options.find(option => option.textContent === name).value);
+                jest.advanceTimersByTime(10000);
+                const { camera, target } = starMap.space;
+                const place = starMap.space.locate(target);
+                const offset = subtract(place.position, camera.position);
+                expect(target.name).toBe(name);
+                expect(dot(camera.axes.forward, normalize(offset))).toBeGreaterThan(0.999);
+                expect(length(offset) / place.radius).toBeLessThan(26);
+            }
+        });
+
+        test('keys move and roll freely, and planets are solid', () => {
+            starMap.visit({ name: 'Mars', type: 'planet' });
+            jest.advanceTimersByTime(10000);
+            const before = distanceTo('Mars');
+            const { up } = starMap.space.camera.axes;
+            press('e');
+            jest.advanceTimersByTime(500);
+            document.dispatchEvent(new KeyboardEvent('keyup', { key: 'e' }));
+            expect(dot(up, starMap.space.camera.axes.up)).toBeLessThan(0.95);
+
+            press('w');
+            jest.advanceTimersByTime(1000);
+            expect(distanceTo('Mars')).toBeLessThan(before);
+            expect(starMap.space.target).toBeNull();
+            jest.advanceTimersByTime(20000);
+            expect(distanceTo('Mars')).toBeGreaterThanOrEqual(starMap.space.body('Mars').radius);
+        });
+
+        test('dragging circles around the target and keeps the distance', () => {
+            starMap.visit({ name: 'Jupiter', type: 'planet' });
+            jest.advanceTimersByTime(10000);
+            const before = { position: starMap.space.camera.position, distance: distanceTo('Jupiter') };
+            pointer('pointerdown', 800, 600);
+            pointer('pointermove', 1000, 650);
+            pointer('pointerup', 1000, 650);
+            expect(distanceTo('Jupiter')).toBeCloseTo(before.distance, 9);
+            expect(length(subtract(starMap.space.camera.position, before.position))).toBeGreaterThan(before.distance * 0.5);
+        });
+
+        test('time carries the camera along with the planet', () => {
+            starMap.visit({ name: 'Saturn', type: 'planet' });
+            jest.advanceTimersByTime(10000);
+            const before = distanceTo('Saturn');
+            click('nextYear');
+            jest.advanceTimersByTime(100);
+            expect(distanceTo('Saturn')).toBeCloseTo(before, 6);
+        });
+
+        test('without WebGL, moons lead to their planet on the map', () => {
+            starMap.sky.available = false;
+            starMap.followObject({ name: 'Titan', type: 'moon' });
+            expect(starMap.space.active).toBe(false);
+            expect(starMap.followingObject.name).toBe('Saturn');
+        });
+    });
+
+    describe('home base', () => {
+        test('the menu shows the sky above the chosen city and remembers it', () => {
+            setupHomeBase(starMap);
+            change('homeSelect', 'Sydney');
+            expect(starMap.viewCenter.dec).toBeCloseTo(-33.87, 1);
+            expect($('showHorizon').checked).toBe(true);
+            starMap.render();
+            expect(drawnText(starMap)).toContain('N');
+            expect(loadHomeBase().name).toBe('Sydney');
+            localStorage.setItem('homeBase', '{"latitude":"x"}');
+            expect(loadHomeBase().name).toEqual(expect.any(String));
+            localStorage.clear();
+        });
+    });
+
+    test('every place in the menu exists', () => {
+        for (const place of Object.values(PLACES).flat()) expect(place?.name).toEqual(expect.any(String));
     });
 
     describe('time', () => {
@@ -300,7 +428,7 @@ describe('StarMap', () => {
         });
 
         test('playback stops at the end of the supported range', () => {
-            starMap.setDate(new Date(Date.UTC(9999, 11, 29)));
+            starMap.setDate(new Date(Date.UTC(200000, 11, 29)));
             change('speedSelect', '31556952');
             click('playPause');
             jest.advanceTimersByTime(1000);

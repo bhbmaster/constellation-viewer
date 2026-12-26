@@ -4,30 +4,20 @@
 import { STARS } from '../data/ConstellationData.js';
 import { objectRadius } from './sizes.js';
 import { FAINT_STARS_URL } from './assets.js';
+import { DEEP_SKY_KINDS, SHAPES } from './deepSkyShapes.js';
 import * as shaders from './shaders.js';
+import { BodyRenderer, intoAxes } from './BodyRenderer.js';
+import { SpaceRenderer } from './SpaceRenderer.js';
+import { motionVectors } from '../data/StarMotion.js';
+import { direction, length, scale, subtract } from '../utils/Vector.js';
 
 const RAD = Math.PI / 180;
-const BODY_KINDS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
-const DEEP_SKY_KINDS = { galaxy: 0, nebula: 1, shell: 2, globular: 3, open: 4, dark: 5 };
-
-// Shape of objects that differ from the default: flat is height/width, angle in radians
-const SHAPES = {
-    M31: { flat: 0.32, angle: -0.9 }, M33: { flat: 0.7, angle: 0.4 }, M81: { flat: 0.55, angle: 1.0 },
-    M82: { flat: 0.2, angle: -0.4 }, M51: { flat: 0.9, angle: 0.3 }, M104: { flat: 0.17, angle: 0.05 },
-    M57: { kind: 'shell' }, M27: { kind: 'shell', angle: 0.5 }, M97: { kind: 'shell' },
-    M76: { kind: 'shell', angle: 0.9 }, 'NGC 7293': { kind: 'shell' }
-};
-
 const BLOOM_LEVELS = 6;
 const HOLE_TEXTURE_FROM = 90; // px radius above which a black hole is drawn at limited resolution
 const HOLE_TEXTURE_SIZE = 900;
-
-const direction = (ra, dec) => {
-    const a = ra * 15 * RAD;
-    const d = dec * RAD;
-    return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
-};
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const CAMERA_DISTANCE = 1000; // planets on the map are seen from this many radii away
+const MOONS_FROM = 9; // px radius of a planet above which its moons show
+const STAR_VALUES = 9; // numbers stored for each star
 
 /** Unit vectors toward a position, and toward east and north from there */
 function frameAt(ra, dec) {
@@ -39,6 +29,9 @@ function frameAt(ra, dec) {
         north: [-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)]
     };
 }
+
+/** Brightness along an orbit whose middle is the body: a trail behind it, faint ahead of it */
+export const trail = t => (t <= 0.5 ? Math.pow(t * 2, 3) : 0);
 
 export class SkyRenderer {
     /**
@@ -52,6 +45,7 @@ export class SkyRenderer {
         this.available = false;
         this.quality = 1;
         this.faintStars = null;
+        this.moonMarks = []; // where moons were drawn last, for labels: {name, x, y} in CSS pixels
 
         this.gl = canvas?.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
         if (!this.gl) {
@@ -120,7 +114,7 @@ export class SkyRenderer {
             else if (type === gl.INT || type === gl.SAMPLER_2D) gl.uniform1i(location, value);
             else if (type === gl.FLOAT_VEC2) gl.uniform2fv(location, value);
             else if (type === gl.FLOAT_VEC3) gl.uniform3fv(location, value);
-            else gl.uniform4fv(location, value);
+            else gl.uniform4fv(location, value); // also takes a list of vectors
         }
     }
 
@@ -158,7 +152,6 @@ export class SkyRenderer {
             milkyWay: program(shaders.FULLSCREEN_VERTEX, shaders.MILKY_WAY),
             background: program(shaders.FULLSCREEN_VERTEX, shaders.BACKGROUND),
             stars: program(shaders.STAR_VERTEX, shaders.STAR_FRAGMENT),
-            body: program(shaders.SPRITE_VERTEX, shaders.BODY),
             deepSky: program(shaders.SPRITE_VERTEX, shaders.DEEP_SKY),
             blackHole: program(shaders.SPRITE_VERTEX, shaders.BLACK_HOLE),
             texturedSprite: program(shaders.SPRITE_VERTEX, shaders.TEXTURED_SPRITE),
@@ -167,6 +160,8 @@ export class SkyRenderer {
             composite: program(shaders.FULLSCREEN_VERTEX, shaders.COMPOSITE)
         };
         this.emptyArray = gl.createVertexArray();
+        this.bodies = new BodyRenderer(this);
+        this.space = null; // made on the first flight
         this.scene = null;
         this.bloom = [];
         this.holeTarget = null;
@@ -185,19 +180,20 @@ export class SkyRenderer {
 
     createStarBuffer(count, get) {
         const { gl } = this;
-        const data = new Float32Array(count * 5);
+        const data = new Float32Array(count * STAR_VALUES);
         for (let i = 0; i < count; i++) {
-            const { ra, dec, mag, bv } = get(i);
-            data.set([...direction(ra, dec), mag, bv], i * 5);
+            const star = get(i);
+            const { start, change, closeness } = motionVectors(star);
+            data.set([...start, star.mag, star.bv, ...change, closeness], i * STAR_VALUES);
         }
         const array = gl.createVertexArray();
         gl.bindVertexArray(array);
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
-        gl.enableVertexAttribArray(1);
-        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+        [[3, 0], [2, 3], [4, 5]].forEach(([size, offset], slot) => {
+            gl.enableVertexAttribArray(slot);
+            gl.vertexAttribPointer(slot, size, gl.FLOAT, false, STAR_VALUES * 4, offset * 4);
+        });
         gl.bindVertexArray(null);
         return { array, count };
     }
@@ -208,11 +204,14 @@ export class SkyRenderer {
             const response = await fetch(FAINT_STARS_URL);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const view = new DataView(await response.arrayBuffer());
-            this.faintStars = Array.from({ length: view.byteLength / 6 }, (_, i) => ({
-                ra: view.getUint16(i * 6, true) / 65535 * 24,
-                dec: view.getUint16(i * 6 + 2, true) / 65535 * 180 - 90,
-                mag: view.getUint8(i * 6 + 4) / 60 + 5,
-                bv: view.getUint8(i * 6 + 5) / 100 - 0.5
+            this.faintStars = Array.from({ length: view.byteLength / 12 }, (_, i) => ({
+                ra: view.getUint16(i * 12, true) / 65535 * 24,
+                dec: view.getUint16(i * 12 + 2, true) / 65535 * 180 - 90,
+                mag: view.getUint8(i * 12 + 4) / 60 + 5,
+                bv: view.getUint8(i * 12 + 5) / 100 - 0.5,
+                motionRa: view.getInt16(i * 12 + 6, true),
+                motionDec: view.getInt16(i * 12 + 8, true),
+                parallax: view.getUint16(i * 12 + 10, true) / 50
             }));
             if (this.available) {
                 this.faintBuffer = this.createStarBuffer(this.faintStars.length, i => this.faintStars[i]);
@@ -236,7 +235,12 @@ export class SkyRenderer {
         this.canvas.width = width;
         this.canvas.height = height;
         [this.scene, ...this.bloom].forEach(target => this.deleteTarget(target));
+        gl.deleteRenderbuffer(this.depth);
         this.scene = this.createTarget(width, height);
+        this.depth = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
         this.bloom = Array.from({ length: BLOOM_LEVELS }, (_, i) => this.createTarget(
             Math.max(2, width >> (i + 1)), Math.max(2, height >> (i + 1))
         ));
@@ -271,7 +275,7 @@ export class SkyRenderer {
     /**
      * Draw one picture
      * @param {Object} view - {viewCenter, zoom, size, scale (CSS px), project, bodies, deepSky,
-     *   blackHoles, ratio, twinkle, meteor}
+     *   blackHoles, ratio, twinkle, meteor, years (since 2000), system (from SolarSystem.getSystem), orbitOf}
      * @param {number} time - Animation time in seconds
      */
     draw(view, time) {
@@ -283,7 +287,8 @@ export class SkyRenderer {
             u_resolution: [this.scene.width, this.scene.height],
             u_scale: view.scale * ratio, u_ratio: ratio, u_time: time, u_zoom: view.zoom,
             u_center: frame.center, u_east: frame.east, u_north: frame.north,
-            u_twinkle: view.twinkle ? 1 : 0, u_milkyWay: 0, u_image: 1
+            u_twinkle: view.twinkle ? 1 : 0, u_milkyWay: 0, u_image: 1,
+            u_years: view.years, u_camera: [0, 0, 0]
         };
         const sprite = object => this.placeSprite(object, view, ratio);
         const holes = view.blackHoles.map(sprite).filter(Boolean);
@@ -305,7 +310,7 @@ export class SkyRenderer {
             const { object } = item;
             const shape = SHAPES[object.name.match(/^(M\d+|NGC \d+)/)?.[0]] ?? {};
             this.drawSprite(programs.deepSky, {
-                ...common, ...item.uniforms, u_extent: 1.9,
+                ...common, ...item.uniforms, u_extent: 1.9, u_fade: 1,
                 u_kind: DEEP_SKY_KINDS[shape.kind ?? object.type],
                 u_seed: (object.ra * 7.3 + object.dec * 1.7 + 200) % 50,
                 u_flat: shape.flat ?? 0.6,
@@ -329,18 +334,59 @@ export class SkyRenderer {
             }
         }
 
-        for (const item of view.bodies.map(sprite).filter(Boolean)) {
-            const { object, right, up, toward } = item;
-            const light = object.light ?? [0, 0, 1];
-            this.drawSprite(programs.body, {
-                ...common, ...item.uniforms, u_extent: object.type === 'sun' ? 6 : 2.5,
-                u_kind: BODY_KINDS.indexOf(object.name),
-                u_light: [dot(light, right), dot(light, up), dot(light, toward) + 1e-4],
-                u_tint: [1, 3, 5].map(i => Math.pow(parseInt(object.color.slice(i, i + 2), 16) / 255, 2.2))
-            });
-        }
+        this.moonMarks = [];
+        for (const item of view.bodies.map(sprite).filter(Boolean)) this.drawBody(item, view, ratio, time);
 
         this.finish(common);
+    }
+
+    /** Draw a body of the solar system from far away, together with its moons when it is large enough */
+    drawBody({ object, radius, right, up, center, uniforms }, view, ratio, time) {
+        const { gl } = this;
+        const planet = view.system.find(body => body.name === object.name);
+        const axes = { right, up, forward: center };
+        // Everything is measured in radii of the planet, seen from a fixed distance
+        const place = position => intoAxes(scale(subtract(position, planet.position), 1 / planet.radius), axes)
+            .map((value, i) => (i === 2 ? value + CAMERA_DISTANCE : value));
+        const family = view.system.filter(body => body === planet ||
+            (body.parent === planet.name && radius > MOONS_FROM * ratio));
+        const sun = place([0, 0, 0]);
+        const bodies = family.map(body => ({
+            ...body, center: place(body.position), radius: body.radius / planet.radius,
+            axes: body.axes.map(axis => intoAxes(axis, axes)), sun: body.type === 'sun' ? null : sun
+        }));
+        const camera = {
+            u_resolution: [this.scene.width, this.scene.height], u_focal: radius * CAMERA_DISTANCE,
+            u_offset: uniforms.u_position
+        };
+        const lines = view.orbitOf ? family.filter(body => body !== planet).map(moon => ({
+            color: [0.35, 0.6, 1],
+            points: view.orbitOf(moon.name).map((point, i, all) => [
+                ...place([0, 1, 2].map(k => point[k] + planet.position[k])), 0.10 + 0.55 * trail(i / (all.length - 1))
+            ])
+        })) : [];
+        this.bodies.draw(camera, bodies, lines, { time, ratio });
+        gl.enable(gl.BLEND);
+
+        const onScreen = value => value / ratio;
+        for (const moon of bodies) {
+            if (moon.name === planet.name) continue;
+            const [x, y, z] = moon.center;
+            const hidden = z > CAMERA_DISTANCE && length([x, y, 0]) < 1;
+            if (hidden) continue;
+            this.moonMarks.push({
+                name: moon.name, size: moon.radius * onScreen(radius),
+                x: view.size.width / 2 + onScreen(uniforms.u_position[0] + x / z * camera.u_focal),
+                y: view.size.height / 2 - onScreen(uniforms.u_position[1] + y / z * camera.u_focal)
+            });
+        }
+    }
+
+    /** Draw the flight through space. See SpaceRenderer. */
+    drawSpace(view, time) {
+        if (!this.available) return;
+        this.space ??= new SpaceRenderer(this);
+        this.space.draw(view, time);
     }
 
     /** Where and how large an object is, and how its part of the sky is turned on screen */
