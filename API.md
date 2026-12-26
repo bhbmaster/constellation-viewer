@@ -26,6 +26,8 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 | `requestRender()` | Draw on the next frame. Use this after changing state |
 | `render()` | Draw immediately |
 
+`setupSettings(starMap)` in `src/components/Settings.js` connects the modal window and loads browser preferences. Only explicit changes in the controls persist. Use `setOption(name, value)` for temporary layer changes. Night mode and Show FPS are local display choices and stay out of shared URLs. The optional `recordFrame` callback counts distinct render frames, skipping picture exports.
+
 Display options are the boolean properties `showConstellations`, `showPlanets`, `showMoon`, `showStarNames`, `showGrid`, `showDeepSky` (also black holes), `showOrbits`, `showHorizon` and `animated`.
 
 ```javascript

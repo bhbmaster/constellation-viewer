@@ -15,17 +15,15 @@ import { MILKY_WAY, SpaceView, placeOnBody } from '../space/SpaceView.js';
 import { Satellites } from '../space/Satellites.js';
 import { Arsenal } from '../space/Arsenal.js';
 import { FIGURES, MOVING_STARS, findMovingStar, moveStars, starPosition } from '../data/StarMotion.js';
-import { standOn } from '../utils/Horizon.js';
+import { setupSettings } from './Settings.js';
+import { LINK_OPTIONS } from '../utils/ViewLink.js';
+import { altitudeOf, azimuthOf, nameOfWind, sightLine, standOn } from '../utils/Horizon.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
 import { dragThreshold, listenForGestures, pick, readKey, readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { add, direction, dot, length, mix, scale, subtract, toSky } from '../utils/Vector.js';
 import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
 
-const DISPLAY_OPTIONS = [
-    'showConstellations', 'showPlanets', 'showMoon', 'showStarNames', 'showGrid', 'showDeepSky',
-    'showOrbits', 'showHorizon'
-];
 const TIME_UNITS = ['Year', 'Month', 'Day', 'Hour', 'Minute', 'Second'];
 const MOVING_TYPES = ['sun', 'moon', 'planet'];
 const TYPE_NAMES = {
@@ -59,15 +57,6 @@ function releaseFocus() {
     document.addEventListener('change', release('select'));
 }
 
-const SCROLLING_KEY = 'constellation-viewer.scrolling';
-function loadScrolling() {
-    try {
-        return localStorage.getItem(SCROLLING_KEY) ?? 'auto';
-    } catch {
-        return 'auto'; // storage is switched off
-    }
-}
-
 const setText = (id, text) => {
     const element = document.getElementById(id);
     if (element) element.textContent = text;
@@ -85,10 +74,14 @@ export class StarMap {
             throw new Error('2D context not supported');
         }
 
-        this.sky = new SkyRenderer(document.getElementById('skyCanvas'), () => this.requestRender());
+        this.sky = new SkyRenderer(document.getElementById('skyCanvas'), () => {
+            const button = document.getElementById('spaceButton');
+            if (button) button.hidden = !this.sky.available;
+            this.requestRender();
+        });
         this.solarSystem = new SolarSystem();
         this.glide = new MapGlide(this);
-        this.scrolling = loadScrolling(); // what a wheel or a swipe does: 'auto', 'zoom' or 'move'
+        this.scrolling = 'auto'; // what a wheel or a swipe does: 'auto', 'zoom' or 'move'
         this.orbits = new Map(); // shapes of orbits by name: {time, points}
 
         // View
@@ -111,7 +104,7 @@ export class StarMap {
         this.followingObject = null;
         this.selectedObject = null;
 
-        for (const option of DISPLAY_OPTIONS) this[option] = option !== 'showHorizon';
+        for (const option of LINK_OPTIONS) this[option] = option !== 'showHorizon';
         this.homeBase = loadHomeBase(); // {name, latitude, longitude}
         this.offeredPlace = null; // clicked place on Earth that can become the home base
 
@@ -336,7 +329,7 @@ export class StarMap {
         this.canvas.addEventListener('pointerup', (e) => {
             if (!release(e) || this.space.active) return;
             const click = { x: e.clientX, y: e.clientY, time: Date.now() };
-            if (this.onTap?.(click)) return;
+            if (this.revealPanels() || this.onTap?.(click)) return;
             const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
             const object = this.findObjectAt(click.x, click.y);
             if (lastClick && click.time - lastClick.time < DOUBLE_CLICK_TIME &&
@@ -376,6 +369,13 @@ export class StarMap {
         });
     }
 
+    /** A tap that brings the controls back must not also change the selection. */
+    revealPanels() {
+        if (!document.body.classList.contains('no-panels')) return false;
+        document.body.classList.remove('no-panels');
+        return true;
+    }
+
     /**
      * Show the sky position under the pointer
      */
@@ -390,6 +390,7 @@ export class StarMap {
     setupKeyboardEvents() {
         releaseFocus();
         document.addEventListener('keydown', (e) => {
+            if (document.getElementById('settings')?.open) return;
             if (e.key === 'Meta') this.stopKeys(); // a Mac does not report letting go of keys while Command is down
             const key = readKey(e);
             if (e.ctrlKey || e.metaKey || belongsToPage(e.target, key)) return;
@@ -408,6 +409,12 @@ export class StarMap {
 
             if (this.onKeys.some(listener => listener(key))) return;
             switch (key) {
+                case ',':
+                    document.getElementById('settingsButton')?.click();
+                    break;
+                case 'l':
+                    document.getElementById('nightMode')?.click();
+                    break;
                 case 'g':
                     this.toggleSpace();
                     break;
@@ -457,38 +464,7 @@ export class StarMap {
      * Setup control panel events
      */
     setupControlEvents() {
-        for (const option of DISPLAY_OPTIONS) {
-            document.getElementById(option)?.addEventListener('change', (e) => {
-                this[option] = e.target.checked;
-                this.requestRender();
-            });
-        }
-
-        const scrolling = document.getElementById('scrollingSelect');
-        if (scrolling) {
-            scrolling.value = this.scrolling;
-            scrolling.addEventListener('change', () => {
-                this.scrolling = scrolling.value;
-                try {
-                    localStorage.setItem(SCROLLING_KEY, scrolling.value);
-                } catch {
-                    // storage is switched off, so the choice lasts until the page closes
-                }
-            });
-        }
-        document.getElementById('timezoneSelect')?.addEventListener('change', (e) => {
-            this.selectedTimezone = e.target.value;
-            this.updateDisplay();
-        });
-
-        const effects = document.getElementById('showEffects');
-        if (effects) {
-            effects.checked = this.animated;
-            effects.addEventListener('change', () => {
-                this.animated = effects.checked;
-                this.requestRender();
-            });
-        }
+        setupSettings(this);
         document.getElementById('zoomToObject')?.addEventListener('click', () => this.zoomToObject());
 
         document.getElementById('setHomeBase')?.addEventListener('click', () => this.setHomeBase(this.offeredPlace));
@@ -667,8 +643,9 @@ export class StarMap {
         this.onUpdate?.();
         const object = this.selectedObject;
         let details = '';
+        const position = object && !this.space.active && object.name !== 'Earth' && this.locate(object);
+        this.updateBearing(position);
         if (object) {
-            const position = object.name !== 'Earth' && this.locate(object);
             const magnitude = object.magnitude ?? object.mag;
             details = [
                 object.name || 'Unnamed star',
@@ -676,7 +653,7 @@ export class StarMap {
                     .filter(Boolean).join(' '),
                 object.note,
                 magnitude !== undefined && !MOVING_TYPES.includes(object.type) && `Magnitude ${magnitude.toFixed(1)}`,
-                position && !this.space.active && CoordinateUtils.format(position.ra, position.dec)
+                position && CoordinateUtils.format(position.ra, position.dec)
             ].filter(Boolean).join('\n');
         }
         setText('selectedObject', details);
@@ -686,6 +663,27 @@ export class StarMap {
             zoomButton.textContent = this.space.active ? 'Fly there' : 'Zoom in';
         }
         setText('followingObject', this.followingObject ? `Following: ${this.followingObject.name || 'star'}` : '');
+    }
+
+    /** True bearing and geometric height from home, including the Moon's near-field parallax. */
+    updateBearing(position) {
+        const dial = document.getElementById('bearing');
+        if (!dial) return;
+        dial.hidden = !position || !Number.isFinite(position.ra) || !Number.isFinite(position.dec);
+        if (dial.hidden) return;
+        const stand = standOn(this.homeBase, this.currentDate);
+        const { name } = this.selectedObject;
+        const way = BODIES[name] ? sightLine(this.solarSystem, name, this.currentDate, stand) : direction(position.ra, position.dec);
+        const azimuth = azimuthOf(way, stand);
+        const altitude = altitudeOf(way, stand);
+        const vertical = Math.abs(altitude) > 89.95;
+        const needle = document.getElementById('needle');
+        needle.style.visibility = vertical ? 'hidden' : 'visible';
+        needle.setAttribute('transform', `rotate(${azimuth} 20 20)`);
+        setText('bearingPlace', this.homeBase.name);
+        setText('bearingDirection', vertical ? (altitude > 0 ? 'Straight up' : 'Straight down')
+            : `${Math.round(azimuth) % 360}° ${nameOfWind(azimuth)}`);
+        setText('bearingAltitude', `${Math.abs(altitude).toFixed(1)}° ${altitude < 0 ? 'below' : 'above'} horizon`);
     }
 
     /**
@@ -757,9 +755,19 @@ export class StarMap {
         return pick(seen, x, y)?.object ?? null;
     }
 
+    /** Positions and phases are shared by picking, labels and the GPU, even while panning. */
+    mapBodies() {
+        const time = this.currentDate.getTime();
+        if (time !== this.mapTime) {
+            this.bodies2D = this.solarSystem.getAllObjects(this.currentDate);
+            this.mapTime = time;
+        }
+        return this.bodies2D;
+    }
+
     /** Solar system objects that the display options allow. The Sun counts as a planet here. */
     visibleBodies() {
-        return this.solarSystem.getAllObjects(this.currentDate)
+        return this.mapBodies()
             .filter(({ name, type }) => (type === 'moon' ? this.showMoon : this.showPlanets) && !this.arsenal.eaten.has(name));
     }
 
@@ -778,7 +786,7 @@ export class StarMap {
      */
     followObject(object) {
         // Moons of other planets, Earth and our galaxy are only worth seeing up close
-        if (this.space.active || (this.sky.available && !this.isOnMap(object))) {
+        if (this.space.active || (!this.isOnMap(object) && (this.sky.available || !MOONS[object.name]))) {
             this.visit(object);
             return;
         }
@@ -799,13 +807,13 @@ export class StarMap {
 
     /** Fly to a place from the menu: through space where possible, otherwise on the map */
     visit(object) {
-        if (object.type === 'satellite') this.visitSatellite(object);
+        if (this.sky.available && object.type === 'satellite') this.visitSatellite(object);
         else if (this.sky.available) {
             this.space.visit(object);
         } else if (this.isOnMap(object) || MOONS[object.name]) {
             this.followObject(object);
             this.zoomToObject();
-        }
+        } else this.showNotice('Visiting this object requires WebGL 2.');
     }
 
     /** Fly to a satellite, once its orbit is there. Orbits change, so this only works for a few weeks around now. */
@@ -1013,7 +1021,7 @@ export class StarMap {
 
     /** Search results carry no drawing size, so look it up */
     visualSize(object) {
-        return [...DEEP_SKY_OBJECTS, ...BLACK_HOLES, ...this.solarSystem.getAllObjects(this.currentDate)]
+        return [...DEEP_SKY_OBJECTS, ...BLACK_HOLES, ...this.mapBodies()]
             .find(item => item.name === object.name) ?? { ...object, size: 5 };
     }
 
@@ -1098,11 +1106,14 @@ export class StarMap {
         cancelAnimationFrame(this.renderRequest);
         this.renderRequest = null;
 
+        // With effects disabled or WebGL unavailable the ambient loop never advances a pending shot.
+        if ((!this.animated || !this.sky.available) && this.arsenal.shots.length) this.arsenal.step(0, false);
         moveStars(this.years());
         this.labels = [];
         if (this.space.active && this.sky.available) {
             this.ctx.clearRect(0, 0, this.size.width, this.size.height);
             this.space.render(now);
+            if (!this.sky.isExact) this.recordFrame?.();
             this.drawLabels();
             this.drawAim(now);
             return;
@@ -1117,6 +1128,7 @@ export class StarMap {
             this.drawSky();
             this.ctx.clearRect(0, 0, this.size.width, this.size.height);
         } else {
+            if (!this.sky.isExact) this.recordFrame?.();
             this.ctx.fillStyle = CONSTANTS.CANVAS.BACKGROUND_COLOR;
             this.ctx.fillRect(0, 0, this.size.width, this.size.height);
         }
@@ -1202,6 +1214,7 @@ export class StarMap {
     }
 
     drawSky(now = performance.now()) {
+        if (!this.sky.isExact) this.recordFrame?.();
         this.lastSkyDraw = now;
         this.sky.draw({ ...this.scene, twinkle: this.animated, meteor: this.meteor }, this.animated ? now / 1000 : 20);
     }
@@ -1603,6 +1616,8 @@ export class StarMap {
     drawLabels() {
         const { ctx } = this;
         const placed = [];
+        const compact = Math.min(this.size.width, this.size.height) < 540;
+        const gap = compact ? 6 : 2;
         if (this.withoutNames) return;
         const holes = this.arsenal.effects().filter(({ type, core }) => type === 'lens' && core > 0.1);
         this.labels.sort((a, b) => a.priority - b.priority);
@@ -1615,10 +1630,11 @@ export class StarMap {
             const width = ctx.measureText(label.text).width;
             const height = parseInt(label.font.match(/(\d+)px/)[1], 10);
             const left = label.align === 'center' ? label.x - width / 2 : label.x;
+            if (left < 2 || left + width > this.size.width - 2) continue;
             const boxAt = y => ({ left, right: left + width, top: y - height, bottom: y + 2 });
-            const isFree = box => !placed.some(other =>
-                box.left < other.right && box.right > other.left &&
-                box.top < other.bottom && box.bottom > other.top);
+            const isFree = box => box.top >= 0 && box.bottom <= this.size.height && !placed.some(other =>
+                box.left < other.right + gap && box.right > other.left - gap &&
+                box.top < other.bottom + gap && box.bottom > other.top - gap);
 
             const y = [label.y, label.fallbackY].find(option => option !== undefined && isFree(boxAt(option)));
             if (y === undefined) continue;

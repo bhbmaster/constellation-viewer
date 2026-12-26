@@ -239,14 +239,14 @@ export class Arsenal {
     }
 
     /** Advance all shots. Returns whether something is going on. */
-    step(now) {
-        if (!this.shots.length) return this.armed && this.weapon === 'slicer' && this.map.animated; // its line turns
+    step(now, animated = this.map.animated) {
+        if (!this.shots.length) return this.armed && this.weapon === 'slicer' && animated; // its line turns
         this.map.space.updateWorld();
         for (const shot of this.shots) {
             if (!shot.landed) shot.center = shot.target?.follow?.() ?? shot.center;
             shot.start ??= now;
             // Without animation everything has happened at once
-            shot.time = this.map.animated ? (now - shot.start) / 1000 - shot.flight : Infinity;
+            shot.time = animated ? (now - shot.start) / 1000 - shot.flight : Infinity;
             if (shot.time < 0) continue;
             if (!shot.landed) {
                 shot.landed = true;

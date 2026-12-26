@@ -119,8 +119,18 @@ input[type="checkbox"] {
     top: var(--top);
     right: var(--right);
     max-width: 280px;
+    display: flex;
+    flex-direction: column;
     text-align: right;
     pointer-events: none; /* let drags through to the map */
+}
+
+.info-text {
+    overflow-wrap: anywhere;
+}
+
+#selectedObject::first-line {
+    font-weight: 700;
 }
 
 #currentDateTime {
@@ -130,6 +140,8 @@ input[type="checkbox"] {
 
 #setHomeBase,
 #zoomToObject {
+    flex: none;
+    align-self: flex-end;
     margin-top: 8px;
     pointer-events: auto;
 }
@@ -254,6 +266,208 @@ button:active {
 :focus-visible {
     outline: 2px solid #4a9eff;
     outline-offset: 2px;
+}
+
+/* Night mode affects only the screen, including the settings dialog in the top layer. */
+html.night-mode,
+.night-mode #settings {
+    filter: url("#redLight");
+}
+
+.controls summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+}
+
+.controls summary::-webkit-details-marker {
+    display: none;
+}
+
+.controls summary::before {
+    content: "";
+    border: 5px solid transparent;
+    border-left-color: currentColor;
+    margin-right: -4px;
+}
+
+.controls[open] summary::before {
+    transform: rotate(90deg);
+    transform-origin: 25% 50%;
+}
+
+#settingsButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--accent);
+}
+
+#settings {
+    --room: max(14px, var(--left), var(--right));
+    width: min(630px, 100vw - 2 * var(--room));
+    max-height: calc(100vh - 36px);
+    max-height: calc(100dvh - 2 * max(14px, var(--top), var(--bottom)));
+    padding: 0;
+    border: 1px solid rgba(164, 195, 255, 0.28);
+    border-radius: 20px;
+    background: linear-gradient(140deg, #151f3b, #090e1e 75%);
+    color: var(--text);
+    box-shadow: 0 18px 70px #000a;
+    overflow: hidden;
+    color-scheme: dark;
+}
+
+#settings[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+#settings::backdrop {
+    background: rgba(0, 3, 14, 0.68);
+}
+
+#settings header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+}
+
+#settings h2 {
+    margin: 0;
+    font-size: 21px;
+}
+
+.settings-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    padding: 18px 22px 22px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+#settings section + section {
+    margin-top: 18px;
+}
+
+#settings h3 {
+    margin: 0 0 4px;
+    color: var(--accent);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+}
+
+#settings label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 35px;
+    cursor: pointer;
+}
+
+#settings label span {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+#settings input[type="checkbox"] {
+    flex: none;
+    margin: 0;
+    width: 17px;
+    height: 17px;
+}
+
+#settings select {
+    width: 100%;
+    margin-top: 4px;
+}
+
+#settings .field:has(select) {
+    display: block;
+    margin-top: 8px;
+}
+
+#settings input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent);
+}
+
+#resetLayers {
+    margin-top: 10px;
+}
+
+.status-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+#fps {
+    color: #7fe4d3;
+    font: 600 12px/1.6 ui-monospace, monospace;
+}
+
+#bearing {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+#bearing svg {
+    flex: none;
+    width: 40px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+}
+
+#needle {
+    fill: var(--accent);
+    stroke: none;
+}
+
+#bearingPlace {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+#bearingDirection {
+    color: var(--accent);
+}
+
+@media (pointer: coarse) {
+    #settings label {
+        min-height: 44px;
+    }
+    #settings input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+    }
+}
+
+@media (max-width: 600px) {
+    .settings-body {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 14px 18px 20px;
+    }
 }
 
 /* Flight through space */
@@ -837,7 +1051,8 @@ button.small {
     letter-spacing: 0;
 }
 
-.has-game .info-panel {
+.has-game .info-panel:not(:has(#fps:not([hidden]))),
+.has-game .info-text > :not(.status-line) {
     display: none;
 }
 
@@ -1301,7 +1516,6 @@ kbd {
         padding: 5px 0;
     }
 
-    .controls label:not(.field),
     .weapons label,
     .sheet label {
         padding: 6px 0;
@@ -1348,9 +1562,49 @@ kbd {
         padding: 8px 10px;
     }
 
+    .controls summary {
+        padding-block: 0;
+        gap: 4px;
+        font-size: 13px;
+    }
+
+    #settingsButton {
+        width: 40px;
+        min-height: 36px;
+        padding: 0;
+        margin-block: -3px;
+    }
+
+    #settingsButton span {
+        display: none;
+    }
+
+    #bearing {
+        font-size: 12px;
+        gap: 5px;
+        line-height: 1.3;
+        padding-top: 5px;
+        margin-top: 5px;
+    }
+
+    #bearing svg {
+        width: 30px;
+    }
+
+    #followingObject:not(:empty) {
+        font-size: 11px;
+    }
+
     .controls {
         width: auto;
         max-width: calc(100vw - var(--left) - var(--right));
+    }
+
+    .info-text {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        pointer-events: auto;
     }
 
     .info-panel {
@@ -1498,6 +1752,7 @@ kbd {
 @media (max-width: 768px) and (min-height: 501px) {
     .info-panel {
         max-width: min(55vw, calc(100vw - 174px));
+        max-height: calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - 8px);
     }
 
     .controls[open] {
@@ -1505,19 +1760,6 @@ kbd {
         max-height: calc(100vh - var(--time-height, 120px) - var(--top) - var(--bottom) - 8px);
         max-height: calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - 8px);
         overscroll-behavior: contain;
-    }
-
-    /* Two switches in each line */
-    .controls label:not(.field) {
-        display: inline-flex;
-        align-items: center;
-        width: 49%;
-        line-height: 1.25;
-        vertical-align: middle;
-    }
-
-    .controls input[type="checkbox"] {
-        flex: none;
     }
 
     .controls[open] ~ .info-panel {
@@ -1673,6 +1915,13 @@ kbd {
         transform: none;
     }
 
+    /* A zero basis lets the speed menu take the space left by the four buttons
+       without pushing Date onto its own line on narrow phones. */
+    .time-controls:not(.expanded) #speedSelect {
+        flex: 1 1 0;
+        max-width: 150px;
+    }
+
     .time-controls.expanded .control-row {
         flex: 1 1 100%;
     }
@@ -1715,6 +1964,15 @@ kbd {
     .explore button,
     .has-sheet .explore button {
         font-size: 9px;
+    }
+
+    .time-controls:not(.expanded) #speedSelect {
+        font-size: 13px;
+        padding-inline: 3px;
+    }
+
+    #bearing svg {
+        display: none;
     }
 
     .weapons {
@@ -1864,7 +2122,8 @@ kbd {
 /* Phones on their side with all the bars of the browser: the button to fly there matters more than the time */
 @media (max-height: 380px) {
     .in-space #currentDateTime,
-    .in-space #liveStatus {
+    .in-space #liveStatus,
+    .info-panel:has(#bearing:not([hidden])) :is(#currentDateTime, #liveStatus, #followingObject, #mouseCoords) {
         display: none;
     }
 }

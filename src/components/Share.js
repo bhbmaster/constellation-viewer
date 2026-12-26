@@ -90,6 +90,7 @@ const fileName = (starMap) => {
 export function setupShare(starMap, explore) {
     const choice = { size: 'screen', names: true, lines: true };
     let picture = null; // {url, file}
+    let capture = 0; // closing this sheet discards any pending export
 
     const forget = () => {
         if (picture) URL.revokeObjectURL(picture.url);
@@ -130,12 +131,15 @@ export function setupShare(starMap, explore) {
             el('input', { type: 'checkbox', checked: choice[key], change: (event) => { choice[key] = event.target.checked; } }), text);
         const status = el('p.muted', { role: 'status' });
         const take = el('button.main-button', { text: 'Take the picture', click: async () => {
+            const request = ++capture;
             take.disabled = true;
             status.textContent = 'Loading the sharpest maps and drawing...';
             const [width, height] = SIZES.find(({ id }) => id === choice.size).size();
             try {
                 const canvas = await starMap.takePicture({ width, height, names: choice.names, lines: choice.lines });
+                if (request !== capture) return;
                 const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (request !== capture) return;
                 if (!blob) throw new Error('The picture is empty');
                 forget();
                 const file = new File([blob], fileName(starMap), { type: 'image/png' });
@@ -168,7 +172,10 @@ export function setupShare(starMap, explore) {
                 hidePanels(true);
             } }), el('p.muted', { text: 'Press H or tap the sky to bring them back.' }));
         },
-        onClose: forget
+        onClose: () => {
+            capture++;
+            forget();
+        }
     };
     explore.add(feature);
 
@@ -180,7 +187,6 @@ export function setupShare(starMap, explore) {
         else return false;
         return true;
     });
-    starMap.canvas.addEventListener('click', () => hidePanels(false));
 
     openLink(starMap, location.hash);
     window.addEventListener('hashchange', () => openLink(starMap, location.hash));

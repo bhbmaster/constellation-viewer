@@ -180,7 +180,7 @@ export function setupPointing(starMap, explore) {
         }
         body.append(
             el('p', { text: 'Hold the phone up to the sky. The map turns with it and names what you are facing.' }),
-            el('p', { text: `The sky is that of your home base, ${starMap.homeBase.name}. Choose your own city under View Options if you are somewhere else.` }),
+            el('p', { text: `The sky is that of your home base, ${starMap.homeBase.name}. Choose your own city under Find & fly if you are somewhere else.` }),
             el('button.main-button', {
                 text: 'Start', click: async () => {
                     message = await pointer.open();

@@ -23,6 +23,16 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 - Run time forward or backward, from real time to 10,000 years per second. Each star moves the way it really does, so the constellations slowly fall apart.
 - Set a home base anywhere on Earth and see which part of the sky is above its horizon.
 
+Select an object on the map to see where to look from home. The dial points relative to true north. The angle below the dial's bearing tells you how far above or below the horizon the object is at the time shown.
+
+### Settings
+
+Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take effect immediately and stay in this browser when storage is available.
+
+- **Show FPS** counts the frames the sky draws each second. A still sky can read zero. The app draws fewer frames when only the stars are twinkling.
+- **Night mode** turns the screen dim red. Photos keep their original colors.
+- **Sky layers** lets you show or hide names, constellations, orbits, the horizon and more. Reset sky layers restores the defaults without changing sound or navigation.
+
 ### Plan a night outside
 
 ![Tonight's sky for Denver, with the best hour and height curves](docs/images/tonight.jpg)
@@ -149,12 +159,14 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Z | Fly up close to the selected object |
 | Space | Play or pause time |
 | X, and 1 to 5 | Fire and choose a weapon |
+| , | Open Settings |
+| L | Toggle night mode |
 | M | Sound on or off |
 | N and B | Next and previous stop of a tour |
 | H | Hide all panels |
 | ? | Open or close Help |
 
-On Windows and Linux, use Control in place of Command. If a wheel moves the view when it should zoom, change **Scrolling** under View Options.
+On Windows and Linux, use Control in place of Command. If a wheel moves the view when it should zoom, change **Scrolling** in Settings.
 
 ### Help in the app
 

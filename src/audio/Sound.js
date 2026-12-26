@@ -190,7 +190,7 @@ export function setupSound(starMap, explore, ...hosts) {
     });
 
     const volume = document.getElementById('soundVolume');
-    const boxes = { ambience: document.getElementById('soundAmbience'), effects: document.getElementById('soundEffects') };
+    const boxes = { on: document.getElementById('soundOn'), ambience: document.getElementById('soundAmbience'), effects: document.getElementById('soundEffects') };
     const show = () => {
         const { settings } = sound;
         for (const button of buttons) button.setAttribute('aria-pressed', String(settings.on));

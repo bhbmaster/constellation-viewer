@@ -39,7 +39,7 @@ export class Explore {
             more.setAttribute('aria-expanded', String(isOpen));
         });
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.current && !this.map.help.isOpen) {
+            if (event.key === 'Escape' && !document.getElementById('settings')?.open && this.current && !this.map.help.isOpen) {
                 this.close();
                 event.stopPropagation();
             }
@@ -70,7 +70,7 @@ export class Explore {
      */
     add(feature) {
         const button = el('button', {
-            title: feature.hint, 'aria-expanded': feature.act ? null : 'false',
+            title: feature.hint, 'aria-label': feature.label, 'aria-expanded': feature.act ? null : 'false',
             click: () => {
                 button.blur(); // so that Space plays time instead of pressing this again
                 if (feature.act) feature.act();

@@ -67,6 +67,7 @@ describe('TimeUtils', () => {
 
     test('formatTime converts to the chosen timezone', () => {
         const date = new Date('2023-01-01T12:00:00Z');
+        expect(TimeUtils.formatTime(new Date(Date.UTC(10000, 0, 1, 12, 34, 56)), 'UTC')).toBe('+010000-01-01 12:34:56 UTC');
         expect(TimeUtils.formatTime(date, 'UTC')).toBe('2023-01-01 12:00:00 UTC');
         expect(TimeUtils.formatTime(date, 'America/New_York')).toMatch(/7:00:00.*\(America\/New_York\)/);
         expect(TimeUtils.formatTime(date)).toBe(date.toLocaleString());
