@@ -62,6 +62,8 @@ Results can be passed to `starMap.followObject()`.
 
 `starMap.space` is a `SpaceView`. `visit(object)`, `takeOff()` and `leave()` travel; `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.
 
+`starMap.arsenal` is an `Arsenal`. Set `weapon` (a key of `WEAPONS`), `range` (AU), `size` (blast radius as a share of the range) and `lock` (hit the selected object), then call `fire()`. `restore()` undoes all damage. `hides(position, eye)`, `bend(position)` and `eaten` tell what is left.
+
 ## Utilities (`src/utils/`)
 
 - **Vector**: vectors and rotations. **Units**: distances in space as text

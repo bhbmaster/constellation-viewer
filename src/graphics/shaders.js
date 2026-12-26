@@ -32,6 +32,58 @@ float fbm(vec3 p, int octaves) {
 }
 `;
 
+/**
+ * Damage by the weapons. Arsenal.js does the same in JavaScript. Lengths are in parsecs.
+ * The numbers follow MAX_VOIDS and MAX_TWISTS there.
+ */
+export const WOUNDS = `
+uniform int u_voidCount, u_twistCount;
+uniform vec4 u_voids[40];    // centre as seen from the camera, radius
+uniform vec4 u_voidInfo[40]; // year of the blast, 1 when it blocks light, seed, growth
+uniform vec4 u_twists[4];    // axis, reach as an angle
+uniform vec4 u_twistFrom[4]; // where it was fired, turn
+uniform vec3 u_eye;          // the camera, from the Sun
+float ragged(vec3 q, float seed) { // edge of a void: not quite a circle
+    return 1.0 + 0.07 * sin(q.x * 4.0 + seed) * sin(q.y * 5.0 + seed * 1.7) + 0.04 * sin(q.z * 9.0 + seed * 2.3);
+}
+// Share of the light from a distance in direction d that gets past the voids. rim: glow at their edges.
+float lightPast(vec3 d, float reach, out float rim) {
+    float light = 1.0;
+    rim = 0.0;
+    for (int i = 0; i < u_voidCount; i++) {
+        if (u_voidInfo[i].y == 0.0 || u_voids[i].w <= 0.0) continue;
+        vec3 c = u_voids[i].xyz;
+        float radius = u_voids[i].w, along = dot(c, d);
+        if (along <= 0.0 || along > reach) continue;
+        vec3 q = (d * along - c) / radius;
+        float edge = ragged(q, u_voidInfo[i].z), r = length(q) / edge;
+        float outside = smoothstep(1.0, 1.4, length(c) / radius); // from within we can look out
+        light *= 1.0 - outside * (1.0 - smoothstep(0.88, 1.0, r));
+        rim = max(rim, outside * exp(-sq((r - 1.0) / 0.05)));
+    }
+    rim *= light * light;
+    return light;
+}
+vec3 turnAround(vec3 v, vec3 axis, float angle) {
+    return v * cos(angle) + cross(axis, v) * sin(angle) + axis * dot(axis, v) * (1.0 - cos(angle));
+}
+float twistAt(int i, vec3 v) {
+    float w = clamp(1.0 - acos(clamp(dot(normalize(v), u_twists[i].xyz), -1.0, 1.0)) / u_twists[i].w, 0.0, 1.0);
+    return u_twistFrom[i].w * w * w * (3.0 - 2.0 * w);
+}
+vec3 twisted(vec3 p) { // a place, from the Sun
+    for (int i = 0; i < u_twistCount; i++) {
+        vec3 v = p - u_twistFrom[i].xyz;
+        p = u_twistFrom[i].xyz + turnAround(v, u_twists[i].xyz, twistAt(i, v));
+    }
+    return p;
+}
+vec3 untwisted(vec3 d) { // a direction in the picture, back to where its light belongs
+    for (int i = u_twistCount - 1; i >= 0; i--) d = turnAround(d, u_twists[i].xyz, -twistAt(i, d));
+    return d;
+}
+`;
+
 const SKY_LOOKUP = `
 uniform sampler2D u_milkyWay;
 uniform float u_zoom;
@@ -112,7 +164,7 @@ void main() {
 }`;
 
 /** The sky behind everything: Milky Way inside the visible hemisphere, glowing rim around it */
-export const BACKGROUND = `${HEADER}${SKY_LOOKUP}${NOISE}
+export const BACKGROUND = `${HEADER}${SKY_LOOKUP}${NOISE}${WOUNDS}
 in vec2 v_uv;
 out vec4 color;
 uniform vec2 u_resolution;
@@ -129,10 +181,12 @@ void main() {
     float edge = 1.5 / u_scale;
     float inside = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, r);
 
-    vec3 sky = skyColor(d);
+    vec3 sky = skyColor(untwisted(d));
+    float rimOfVoid, light = lightPast(d, 1e12, rimOfVoid);
     // Finer structure than the map holds, visible once zoomed in
     float detail = smoothstep(2000.0, 8000.0, u_scale);
     if (detail > 0.0) sky *= mix(1.0, 0.55 + 0.9 * fbm(d * 160.0, 4), detail);
+    sky = sky * light + rimOfVoid * vec3(0.05, 0.022, 0.12);
     // Glass sphere shading
     float rim = smoothstep(0.72, 1.0, r) * inside;
     sky *= 1.0 - 0.45 * rim;
@@ -177,7 +231,7 @@ vec3 project(vec3 d) {
 }
 `;
 
-const starVertex = (projection, inSpace) => `${HEADER}${projection}
+const starVertex = (projection, inSpace) => `${HEADER}${projection}${WOUNDS}
 layout(location = 0) in vec3 a_direction;
 layout(location = 1) in vec2 a_light; // magnitude, B-V colour
 layout(location = 2) in vec4 a_motion; // change of direction per year, and 1 / distance (parsecs)
@@ -193,9 +247,24 @@ vec3 temperature(float bv) {
     if (bv < 0.95) return mix(white, yellow, smoothstep(0.35, 0.95, bv));
     return mix(yellow, red, smoothstep(0.95, 1.8, bv));
 }
+bool isEaten() {
+    for (int i = 0; i < u_voidCount; i++) {
+        if (u_voids[i].w <= 0.0) continue;
+        vec3 p = twisted((a_direction + a_motion.xyz * u_voidInfo[i].x) / a_motion.w) - u_eye;
+        vec3 q = (p - u_voids[i].xyz) / u_voids[i].w;
+        if (length(q) < 1.0) return true;
+    }
+    return false;
+}
 void main() {
     vec3 d = a_direction + a_motion.xyz * u_years;
     float mag0 = a_light.x;
+    float past = 1.0, rim;
+    if (u_twistCount > 0) d = twisted(d / a_motion.w) * a_motion.w;
+    if (u_voidCount > 0) {
+        vec3 seen = d / a_motion.w - u_eye;
+        past = isEaten() ? 0.0 : lightPast(normalize(seen), length(seen), rim);
+    }
 ${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; mag0 += 5.0 * log2(max(length(d) * a_motion.w, 1e-4)) / log2(10.0);' : ''}
     vec3 p = project(normalize(d));
     // A small map, as on a phone, would be crowded with faint stars
@@ -204,7 +273,7 @@ ${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; m
     // Zooming in collects more light, like a larger telescope
     float reach = 1.35 * log2(max(u_zoom, 0.5));
     float flux = pow(10.0, -0.4 * (mag - 2.6 - min(reach, 5.0) * 0.62));
-    float edge = ${inSpace ? '1.0' : 'smoothstep(0.0, 0.10, p.z)'};
+    float edge = past * ${inSpace ? '1.0' : 'smoothstep(0.0, 0.10, p.z)'};
     float strength = ${inSpace ? '0.0' : '1.0'} * 0.05 + ${inSpace ? '0.0' : '0.22'} * (1.0 - smoothstep(0.0, 0.8, p.z)); // more air near the edge
     float wave = sin(u_time * (2.0 + 5.0 * seed) + seed * 50.0) * sin(u_time * (1.3 + 3.0 * seed) + seed * 90.0);
     flux *= 1.0 + u_twinkle * strength * 2.2 * wave;
@@ -216,7 +285,7 @@ ${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; m
     v_radius *= 1.0 + 1.3 * v_spikes;
     v_color = temperature(a_light.y) * min(flux, 1.0 + 0.55 * pow(max(flux - 1.0, 0.0), 0.6) + step(flux, 1.0) * flux) * edge * 1.6;
     gl_PointSize = v_radius * 2.0 + 2.0;
-    gl_Position = p.z > 0.0 ? vec4(p.xy * 2.0 / u_resolution, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_Position = p.z > 0.0 && past > 0.01 ? vec4(p.xy * 2.0 / u_resolution, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 export const STAR_VERTEX = starVertex(PROJECT, false);
 export const SPACE_STAR_VERTEX = starVertex(PROJECT_SPACE, true);

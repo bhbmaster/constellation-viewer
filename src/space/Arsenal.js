@@ -1,0 +1,461 @@
+// Weapons for playing with the sky. Nothing here is real, and "Restore the sky" undoes all of it.
+// Damage is kept in three dimensions, so a hole in the sky looks right from the map and from space:
+//   voids  - balls in space in which everything is gone. Most also swallow the light from behind them.
+//   twists - cones of sky, seen from where the shot was fired, in which the stars are swirled
+//   clouds - nebulae and clusters that a weapon left behind
+//   eaten  - names of planets, moons, black holes and deep sky objects that are gone
+import { CLOUDS, HOLES } from './SpaceView.js';
+import { MOVING_STARS, motionVectors, starPosition } from '../data/StarMotion.js';
+import { LIGHT_YEAR, PARSEC, formatDistance } from '../utils/Units.js';
+import {
+    add, cross, direction, dot, length, normalize, rotate, rotation, scale, subtract, toSky
+} from '../utils/Vector.js';
+
+export const WEAPONS = {
+    skyeater: {
+        name: 'Skyeater', icon: '🕳️', duration: 4.4,
+        note: 'Opens a black hole that eats everything around it, collapses, and leaves empty sky.'
+    },
+    supernova: {
+        name: 'Supernova torpedo', icon: '💥', duration: 5,
+        note: 'Blows up what it hits. A glowing nebula stays behind.'
+    },
+    slicer: {
+        name: 'Gamma slicer', icon: '⚡', duration: 2.6, flight: 0.25,
+        note: 'A beam that cuts a long slit into the sky.'
+    },
+    twister: {
+        name: 'Star twister', icon: '🌀', duration: 4,
+        note: 'Swirls stars and constellations around. Destroys nothing.'
+    },
+    genesis: {
+        name: 'Genesis seed', icon: '🌱', duration: 4,
+        note: 'Grows a new star cluster where it lands.'
+    }
+};
+
+export const MAX_VOIDS = 40;
+export const MAX_TWISTS = 4;
+const MAX_SHOTS = 4;
+const FLIGHT = 1.1; // seconds until impact, however far away
+const CUTS = 13; // balls that make up one slit of the slicer
+const SOLID = ['sun', 'moon', 'planet', 'star', 'blackhole'];
+
+const clamp = x => Math.min(1, Math.max(0, x));
+const smooth = (a, b, x) => {
+    const t = clamp((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+};
+
+export class Arsenal {
+    /** @param {StarMap} map */
+    constructor(map) {
+        this.map = map;
+        this.weapon = 'skyeater';
+        this.range = 100 * LIGHT_YEAR;
+        this.size = 0.15; // radius of the blast as a share of the range
+        this.lock = true; // hit the selected object instead of using the range
+        this.armed = false; // show the crosshair
+        this.shots = [];
+        this.made = 0; // clusters and nebulae so far, for their names
+        this.version = 0; // changes with every bit of damage
+        this.clear();
+    }
+
+    clear() {
+        this.voids = [];
+        this.twists = [];
+        this.clouds = [];
+        this.eaten = new Set();
+        this.version++;
+    }
+
+    /** Undo all damage */
+    restore() {
+        this.shots = [];
+        this.clear();
+        this.map.showNotice('The sky is back.');
+        this.map.updateDisplay();
+    }
+
+    get isDamaged() {
+        return this.voids.length + this.twists.length + this.clouds.length + this.eaten.size > 0;
+    }
+
+    // ---------------------------------------------------------------- Firing
+
+    /** Where the next shot goes: {origin, direction, range, radius, target} */
+    aim() {
+        const { map } = this;
+        const { space } = map;
+        const origin = this.eye();
+        let forward = space.active ? space.camera.axes.forward : direction(map.viewCenter.ra, map.viewCenter.dec);
+        let { range } = this;
+        let radius = range * this.size;
+        let target = this.lock ? map.selectedObject : null;
+        if (target && !this.eaten.has(target.name)) {
+            const place = space.locate(target);
+            const offset = subtract(place.position, origin);
+            const seen = length(offset) > 0 && this.project(place.position, 0);
+            if (seen && Math.abs(seen.x) < map.size.width / 2 && Math.abs(seen.y) < map.size.height / 2) {
+                range = length(offset);
+                forward = normalize(offset);
+                radius = range * this.size;
+                if (SOLID.includes(target.type)) radius = Math.max(radius, place.radius * 1.3);
+            } else target = null;
+        } else target = null;
+        return { origin, direction: forward, range, radius, target };
+    }
+
+    /** Where we look from: the camera, or Earth while the map is shown */
+    eye() {
+        const { space } = this.map;
+        if (space.active) return space.camera.position;
+        space.updateWorld();
+        return space.body('Earth').position;
+    }
+
+    /** The first planet, moon or star in the way of a shot */
+    findObstacle({ origin, direction: way, range }) {
+        let first = null;
+        for (const body of this.map.space.system) {
+            if (this.eaten.has(body.name)) continue;
+            const offset = subtract(body.position, origin);
+            const along = dot(offset, way);
+            if (length(offset) < body.radius * 1.02 || along <= 0 || along > (first?.along ?? range)) continue;
+            if (along > body.radius * 500) continue; // too small to be hit by chance
+            if (length(subtract(offset, scale(way, along))) < body.radius) first = { along, body };
+        }
+        return first;
+    }
+
+    fire() {
+        if (this.shots.length >= MAX_SHOTS) return;
+        const shot = this.aim();
+        const obstacle = this.findObstacle(shot);
+        if (obstacle) {
+            shot.range = obstacle.along;
+            shot.radius = Math.max(shot.range * this.size, obstacle.body.radius * 1.3);
+            shot.center = obstacle.body.position;
+        }
+        shot.center ??= add(shot.origin, scale(shot.direction, shot.range));
+        const { flight = FLIGHT } = WEAPONS[this.weapon];
+        this.shots.push({
+            ...shot, weapon: this.weapon, flight, start: null, landed: false, seed: Math.random() * 40,
+            years: this.map.years(), tally: { names: [], stars: 0 }
+        });
+        this.map.requestRender();
+        if (!this.map.animated) this.step(0);
+    }
+
+    /** Advance all shots. Returns whether something is going on. */
+    step(now) {
+        if (!this.shots.length) return false;
+        for (const shot of this.shots) {
+            shot.start ??= now;
+            // Without animation everything has happened at once
+            shot.time = this.map.animated ? (now - shot.start) / 1000 - shot.flight : Infinity;
+            if (shot.time < 0) continue;
+            if (!shot.landed) {
+                shot.landed = true;
+                this.land(shot);
+            }
+            this.unfold(shot);
+        }
+        this.shots = this.shots.filter(shot => shot.time < WEAPONS[shot.weapon].duration);
+        this.version++;
+        return true;
+    }
+
+    /** Make the damage of a shot, still without size */
+    land(shot) {
+        const { center, radius, weapon, seed, years, range } = shot;
+        const open = (at, full, blocks, delay = 0) => ({ center: at, full, radius: 0, blocks, delay, seed, years });
+        shot.voids = [];
+        if (weapon === 'skyeater') shot.voids = [open(center, radius, 1)];
+        if (weapon === 'supernova') shot.voids = [open(center, radius * 0.8, 0)];
+        if (weapon === 'slicer') {
+            const side = normalize(cross(shot.direction, rotate(rotation(shot.direction, seed), [0.2, 0.1, 1])));
+            for (let i = 0; i < CUTS; i++) {
+                const t = i / (CUTS - 1) * 2 - 1;
+                const angle = t * this.angleOf(shot) * 2.4;
+                const way = rotate(rotation(side, angle), shot.direction);
+                const width = this.angleOf(shot) * range * (0.40 - 0.22 * t * t);
+                shot.voids.push(open(add(shot.origin, scale(way, range)), width, 1, i / (CUTS - 1) * 1.1));
+            }
+        }
+        this.voids = [...this.voids, ...shot.voids].slice(-MAX_VOIDS);
+
+        if (weapon === 'twister') {
+            shot.twist = { from: shot.origin, axis: shot.direction, angle: Math.min(1.2, this.angleOf(shot) * 1.8), turn: 0 };
+            this.twists = [...this.twists, shot.twist].slice(-MAX_TWISTS);
+        }
+        if (weapon === 'supernova' || weapon === 'genesis') {
+            const isNebula = weapon === 'supernova';
+            const { ra, dec } = toSky(center);
+            this.made++;
+            shot.cloud = {
+                name: isNebula ? `Your supernova ${this.made}` : `Your cluster ${this.made}`,
+                type: isNebula ? 'nebula' : 'open', kind: isNebula ? 'shell' : 'open', note: 'Made by you',
+                ra, dec, position: center, radius: radius * 0.85, mag: 3, fade: 0,
+                size: this.sizeOnMap(center, radius * 0.85)
+            };
+            this.clouds.push(shot.cloud);
+        }
+        for (const hole of shot.voids) this.swallow(hole, shot.tally);
+        this.forgetEaten();
+    }
+
+    angleOf({ radius, range }) {
+        return Math.atan(radius / range);
+    }
+
+    /** Size of a new object in the units of the map's own objects, which are not to scale */
+    sizeOnMap(center, radius) {
+        const { space, zoom, size } = this.map;
+        const pixels = space.active
+            ? radius / length(center) * Math.min(size.width, size.height) * 0.225
+            : this.project(center, radius)?.radius ?? 20;
+        return Math.min(120, Math.max(5, pixels / 1.5 / Math.pow(Math.max(0.7, zoom), 0.75)));
+    }
+
+    /** Note what a void takes */
+    swallow({ center, full, years }, tally) {
+        const { space, sky } = this.map;
+        const takes = ({ position, radius = 0 }, soft) => length(subtract(position, center)) - radius * soft < full;
+        const things = [
+            ...space.system.map(body => [body, takes(body, 0.4)]),
+            ...[...HOLES, ...CLOUDS].map(item => [item, takes(item, 0)])
+        ];
+        for (const [{ name }, isTaken] of things) {
+            if (!isTaken || this.eaten.has(name)) continue;
+            this.eaten.add(name);
+            tally.names.push(name);
+        }
+        for (const cloud of this.clouds) {
+            if (takes(cloud, 0) && cloud.fade === 1) this.clouds = this.clouds.filter(other => other !== cloud);
+        }
+        const inside = entry => takes({ position: this.bend(scale(starPosition(entry, years), PARSEC)) }, 0);
+        for (const entry of MOVING_STARS) {
+            if (!inside(entry)) continue;
+            if (entry.star.name) tally.names.push(entry.star.name);
+            else tally.stars++;
+        }
+        for (const star of sky.faintStars ?? []) if (inside(motionVectors(star))) tally.stars++;
+    }
+
+    /** Do not follow or describe something that is gone */
+    forgetEaten() {
+        const { map } = this;
+        for (const key of ['selectedObject', 'followingObject']) {
+            const object = map[key];
+            if (!object) continue;
+            const star = object.type === 'star' && MOVING_STARS.find(({ star: { ra, dec } }) => ra === object.ra && dec === object.dec);
+            if (this.eaten.has(object.name) || (star && !this.place(star, map.years(), true))) map[key] = null;
+        }
+        map.updateObjectInfo();
+    }
+
+    /** Grow the damage while the blast plays */
+    unfold(shot) {
+        const { time, weapon, voids, twist, cloud, tally } = shot;
+        for (const hole of voids) {
+            hole.radius = hole.full * smooth(0, weapon === 'slicer' ? 0.3 : 1.2, time - hole.delay);
+        }
+        if (twist) twist.turn = 3.4 * smooth(0, 3.4, time);
+        if (cloud) cloud.fade = smooth(0.5, 3.2, time);
+        if (!shot.told && time > 1.3) {
+            shot.told = true;
+            this.map.showNotice(this.describe(shot, tally), 9000);
+            this.map.updateDisplay();
+            this.onHit?.(shot);
+        }
+    }
+
+    /** Tell what a shot did */
+    describe({ weapon, range, flight }, { names, stars }) {
+        const { name } = WEAPONS[weapon];
+        const lightSpeeds = range / LIGHT_YEAR * 31557600 / flight;
+        const speed = lightSpeeds > 100
+            ? ` at ${Number(lightSpeeds.toPrecision(2)).toLocaleString('en-US', { notation: 'compact', compactDisplay: 'long' })} times the speed of light`
+            : '';
+        const flew = `${name}: ${formatDistance(range)}${speed}.`;
+        if (weapon === 'twister') return `${flew} The stars will never line up again.`;
+        if (weapon === 'genesis') return `${flew} New stars are born.`;
+        const some = names.slice(0, 4);
+        const rest = stars + names.length - some.length;
+        if (rest) some.push(`${rest.toLocaleString('en-US')} ${some.length ? 'more' : rest === 1 ? 'star' : 'stars'}`);
+        const list = some.length > 1 ? `${some.slice(0, -1).join(', ')} and ${some.at(-1)}` : some[0];
+        const verb = weapon === 'supernova' ? 'Blew up' : 'Ate';
+        return `${flew} ${list ? `${verb} ${list}.` : 'Nothing was there but empty space.'}`;
+    }
+
+    // ---------------------------------------------------------------- What is left of the sky
+
+    /** Move a position (AU) by the twists in the sky */
+    bend(position) {
+        for (const { from, axis, angle, turn } of this.twists) {
+            const offset = subtract(position, from);
+            const away = Math.acos(Math.min(1, Math.max(-1, dot(normalize(offset), axis)))) / angle;
+            if (away < 1) position = add(from, rotate(rotation(axis, turn * smooth(0, 1, 1 - away)), offset));
+        }
+        return position;
+    }
+
+    /**
+     * Where a star is now (AU), or null when it was eaten
+     * @param {boolean} [atOnce] - Count voids at their final size
+     */
+    place(entry, years, atOnce = false) {
+        const position = this.bend(scale(starPosition(entry, years), PARSEC));
+        for (const { center, radius, full, years: then } of this.voids) {
+            const at = Math.abs(years - then) < 50 ? position : this.bend(scale(starPosition(entry, then), PARSEC));
+            if (length(subtract(at, center)) < (atOnce ? full : radius)) return null;
+        }
+        return position;
+    }
+
+    /** Whether a void lies in front of a position. The shaders do the same in WOUNDS. */
+    hides(position, eye) {
+        const offset = subtract(position, eye);
+        const reach = length(offset);
+        const way = scale(offset, 1 / reach);
+        return this.voids.some(({ center, radius, blocks }) => {
+            if (!blocks || !radius) return false;
+            const toCenter = subtract(center, eye);
+            const along = dot(toCenter, way);
+            return along > 0 && along < reach && length(toCenter) > radius * 1.2 &&
+                length(subtract(toCenter, scale(way, along))) < radius * 0.94;
+        });
+    }
+
+    /** Whether a point in space was spared and can be seen */
+    seesPoint(position, eye) {
+        return !this.hides(position, eye) &&
+            !this.voids.some(({ center, radius }) => length(subtract(position, center)) < radius);
+    }
+
+    /** Whether an object with a name can still be seen from somewhere */
+    shows({ name }, position, eye) {
+        return !this.eaten.has(name) && !this.hides(position, eye);
+    }
+
+    /** The damage for the shaders. eye: where the camera is (AU). */
+    uniforms(eye) {
+        const parsecs = vector => scale(vector, 1 / PARSEC);
+        const values = { u_voidCount: this.voids.length, u_twistCount: this.twists.length, u_eye: parsecs(eye) };
+        if (this.voids.length) {
+            values['u_voids[0]'] = this.voids.flatMap(({ center, radius }) => [...parsecs(subtract(center, eye)), radius / PARSEC]);
+            values['u_voidInfo[0]'] = this.voids.flatMap(({ years, blocks, seed, radius, full }) => [years, blocks, seed, radius / full]);
+        }
+        if (this.twists.length) {
+            values['u_twists[0]'] = this.twists.flatMap(({ axis, angle }) => [...axis, angle]);
+            values['u_twistFrom[0]'] = this.twists.flatMap(({ from, turn }) => [...parsecs(from), turn]);
+        }
+        return values;
+    }
+
+    // ---------------------------------------------------------------- Pictures
+
+    /** Pixels from the middle of the window (y up) and radius in pixels of a ball, or null behind us */
+    project(position, radius) {
+        const { space, viewCenter, size } = this.map;
+        if (space.active) {
+            const { axes, position: eye } = space.camera;
+            const offset = subtract(position, eye);
+            const z = dot(offset, axes.forward);
+            if (z <= 0) return null;
+            const focal = space.focal() / z;
+            return { x: dot(offset, axes.right) * focal, y: dot(offset, axes.up) * focal, radius: radius * focal };
+        }
+        const offset = subtract(position, this.eye());
+        const { ra, dec } = toSky(offset);
+        const at = this.map.skyToScreen(ra, dec);
+        if (!at) return null;
+        const facing = dot(normalize(offset), direction(viewCenter.ra, viewCenter.dec));
+        const perRadian = this.map.mapScale() / (1 + facing);
+        return {
+            x: at.x - size.width / 2, y: size.height / 2 - at.y, radius: Math.atan(radius / length(offset)) * perRadian
+        };
+    }
+
+    /** Glow, beams and bent light for SkyRenderer.drawEffects, in CSS pixels */
+    effects() {
+        const list = [];
+        const { height } = this.map.size;
+        const gun = { x: 0, y: -height * 0.56 };
+        for (const shot of this.shots) {
+            const { weapon, center, radius, time = -shot.flight, seed, voids } = shot;
+            const at = this.project(center, radius);
+            if (!at) continue;
+            const { x, y } = at;
+            const size = Math.min(Math.max(at.radius, 14), height * 2);
+
+            if (time < 0 && weapon !== 'slicer') {
+                // The shot shrinks toward the point it flies to
+                const near = t => 1 / (1 + 40 * t * t);
+                const t = clamp(1 + time / shot.flight);
+                const spot = share => ({ x: x + (gun.x - x) * share, y: y + (gun.y - y) * share });
+                list.push({ type: 'bolt', weapon, from: spot(near(Math.max(0, t - 0.13))), to: spot(near(t)), width: 3 + 26 * near(t), power: 1 });
+            } else if (weapon === 'slicer') {
+                const sweep = Math.min(1, Math.max(0, time) / 1.1) * (CUTS - 1);
+                const cuts = voids?.map(hole => this.project(hole.center, hole.full)) ?? [];
+                const [a, b] = [cuts[Math.floor(sweep)], cuts[Math.ceil(sweep)]];
+                const mixed = a && b && { x: a.x + (b.x - a.x) * (sweep % 1), y: a.y + (b.y - a.y) * (sweep % 1) };
+                if (mixed && time < 1.25) {
+                    list.push({ type: 'bolt', weapon, from: gun, to: mixed, width: 9, power: 1 - smooth(1.05, 1.25, time) });
+                }
+                cuts.forEach((cut, i) => {
+                    const age = time - voids[i].delay;
+                    if (cut && age > 0) {
+                        list.push({
+                            type: 'burst', weapon, x: cut.x, y: cut.y, radius: Math.max(cut.radius, 4) * 1.5,
+                            power: 0.6 * Math.exp(-age * 2.2), flash: 0.3 * Math.exp(-age * 9), shell: 0, seed: seed + i
+                        });
+                    }
+                });
+            } else if (weapon === 'skyeater') {
+                const core = smooth(0, 1.2, time) * (1 - smooth(2.4, 3.2, time));
+                list.push({
+                    type: 'lens', x, y, radius: size, core, power: smooth(0, 0.5, time) * (1 - smooth(2.9, 3.3, time)), seed,
+                    flash: 1.5 * Math.exp(-time * 7) + (time > 3.1 ? 3 * Math.exp(-(time - 3.1) * 5.5) : 0),
+                    ring: time > 3.1 ? (time - 3.1) * 3 : 0
+                });
+            } else {
+                const power = weapon === 'supernova' ? 1 - smooth(2, 4.8, time) : smooth(0, 0.4, time) * (1 - smooth(2.6, 3.9, time));
+                list.push({
+                    type: 'burst', weapon, x, y, radius: size, power, seed,
+                    flash: weapon === 'twister' ? 0 : 3 * Math.exp(-Math.abs(time - (weapon === 'genesis' ? 1.1 : 0)) * (weapon === 'genesis' ? 5 : 2)),
+                    shell: weapon === 'supernova' ? 1.25 * (1 - Math.exp(-time * 1.3)) : Math.max(0, 1.9 - time * 1.7)
+                });
+            }
+        }
+        return list;
+    }
+
+    /** Crosshair with the size of the blast */
+    drawCrosshair(ctx) {
+        if (!this.armed) return;
+        const { size } = this.map;
+        const aim = this.aim();
+        const at = this.project(add(aim.origin, scale(aim.direction, aim.range)), aim.radius);
+        if (!at) return;
+        const x = size.width / 2 + at.x;
+        const y = size.height / 2 - at.y;
+        ctx.save();
+        ctx.strokeStyle = aim.target ? 'rgba(255, 120, 90, 0.9)' : 'rgba(255, 190, 120, 0.7)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            ctx.moveTo(x + dx * 7, y + dy * 7);
+            ctx.lineTo(x + dx * 18, y + dy * 18);
+        }
+        ctx.stroke();
+        ctx.setLineDash([5, 7]);
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.min(Math.max(at.radius, 24), 4000), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+}

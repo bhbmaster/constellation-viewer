@@ -1,6 +1,6 @@
 // GLSL programs for the Sun, planets, moons, rings and orbits in three dimensions.
 // Camera axes: x right, y up, z forward. Lengths are in radii of the body being drawn unless noted.
-import { HEADER, NOISE } from './shaders.js';
+import { HEADER, NOISE, WOUNDS } from './shaders.js';
 
 /** Depth from astronomically large to a few metres fits in one buffer when stored as a logarithm */
 const DEPTH = `
@@ -413,7 +413,7 @@ void main() {
 }`;
 
 /** Milky Way behind the 3D view */
-export const SPACE_BACKGROUND = `${HEADER}${CAMERA}
+export const SPACE_BACKGROUND = `${HEADER}${CAMERA}${WOUNDS}
 out vec4 color;
 uniform sampler2D u_milkyWay;
 uniform vec3 u_right, u_up, u_forward;
@@ -425,7 +425,7 @@ float hash(vec3 p) {
 }
 void main() {
     vec3 ray = rayAt(gl_FragCoord.xy);
-    vec3 d = normalize(u_right * ray.x + u_up * ray.y + u_forward * ray.z);
+    vec3 seen = normalize(u_right * ray.x + u_up * ray.y + u_forward * ray.z), d = untwisted(seen);
     vec2 uv = vec2(atan(d.y, d.x) / 6.2831853, asin(clamp(d.z, -1.0, 1.0)) / 3.1415927 + 0.5);
     vec3 c = textureLod(u_milkyWay, uv, 0.0).rgb;
     c *= c * u_glow;
@@ -439,7 +439,8 @@ void main() {
             c += light * mix(vec3(0.6, 0.75, 1.0), vec3(1.0, 0.78, 0.55), hash(id + 6.6)) * u_far;
         }
     }
-    color = vec4(c, 1.0);
+    float rim, light = lightPast(seen, 1e12, rim);
+    color = vec4(c * light + rim * vec3(0.05, 0.022, 0.12), 1.0);
 }`;
 
 /** Reflections inside the camera lens when it points near the Sun */

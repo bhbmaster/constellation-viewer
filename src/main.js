@@ -3,6 +3,7 @@ import { StarMap } from './components/StarMap.js';
 import { setupHomeBase } from './components/HomeBase.js';
 import { setupPlaces } from './components/Places.js';
 import { setupSearch } from './components/SearchBox.js';
+import { setupWeapons } from './components/WeaponPanel.js';
 
 function showError(message) {
     const box = document.createElement('div');
@@ -21,6 +22,7 @@ try {
     setupSearch(starMap);
     setupPlaces(starMap);
     setupHomeBase(starMap);
+    setupWeapons(starMap);
     window.starMap = starMap; // handy in the browser console
 } catch (error) {
     console.error('Failed to initialize star map:', error);

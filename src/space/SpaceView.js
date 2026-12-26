@@ -1,7 +1,7 @@
 // Flight through space: input, movement, travel to objects, and labels. The picture itself comes from
 // SpaceRenderer. StarMap owns the date, the display options and the selected object.
 import { SpaceCamera } from './SpaceCamera.js';
-import { BLACK_HOLES, STARS } from '../data/ConstellationData.js';
+import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
 import { FIGURES, MOVING_STARS, starPosition } from '../data/StarMotion.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
@@ -10,7 +10,7 @@ import { MathUtils } from '../utils/MathUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
-    add, cross, direction, dot, length, lookRotation, normalize, scale, subtract, toSky
+    add, cross, direction, dot, length, lookRotation, mix, normalize, scale, subtract, toSky
 } from '../utils/Vector.js';
 import { intoAxes } from '../graphics/BodyRenderer.js';
 import { GALAXY_RADIUS, outsideGalaxy } from '../graphics/SpaceRenderer.js';
@@ -32,7 +32,7 @@ export const MILKY_WAY = {
 };
 
 // Black holes and deep sky objects do not move here, so place them once
-const HOLES = BLACK_HOLES.map((hole) => {
+export const HOLES = BLACK_HOLES.map((hole) => {
     const toward = direction(hole.ra, hole.dec);
     // Tilt the disk so that a visitor from Earth arrives slightly above it
     const side = normalize(cross(toward, [0.3, 0.2, 1]));
@@ -44,7 +44,7 @@ const HOLES = BLACK_HOLES.map((hole) => {
         axes: [x, cross(axis, x), axis], seed: hole.ra * 3.1
     };
 });
-const CLOUDS = PLACED_DEEP_SKY.map(object => ({
+export const CLOUDS = PLACED_DEEP_SKY.map(object => ({
     ...object, position: scale(direction(object.ra, object.dec), object.lightYears * LIGHT_YEAR),
     radius: object.span * LIGHT_YEAR
 }));
@@ -140,7 +140,8 @@ export class SpaceView {
     /** Bring the positions of all bodies up to the shown date and move along with the nearest one */
     updateWorld() {
         const time = this.map.currentDate.getTime();
-        if (this.system && this.time === time) return;
+        const { arsenal } = this.map;
+        if (this.system && this.time === time && this.version === arsenal.version) return;
         const before = this.anchor && this.system && this.body(this.anchor)?.position;
         this.time = time;
         this.system = this.map.system();
@@ -150,10 +151,13 @@ export class SpaceView {
             this.camera.position = add(this.camera.position, shift);
             if (this.camera.flight) this.camera.flight.start = add(this.camera.flight.start, shift);
         }
-        if (this.starYears === undefined || Math.abs(this.years - this.starYears) > 1) {
+        if (this.starYears === undefined || Math.abs(this.years - this.starYears) > 1 || this.version !== arsenal.version) {
             this.starYears = this.years;
+            this.version = arsenal.version;
             const place = star => scale(starPosition(star, this.years), PARSEC);
-            this.stars = MOVING_STARS.map(entry => ({ star: entry.star, position: place(entry) }));
+            this.stars = MOVING_STARS
+                .map(entry => ({ star: entry.star, position: arsenal.isDamaged ? arsenal.place(entry, this.years) : place(entry) }))
+                .filter(({ position }) => position);
             this.lines = FIGURES.flatMap(({ lines }) => lines.flatMap(line =>
                 line.slice(1).map((point, i) => ({ from: place(line[i]), to: place(point) }))));
         }
@@ -168,7 +172,7 @@ export class SpaceView {
      * @returns {Object} {position, radius} in AU
      */
     locate(object) {
-        const found = this.body(object.name) ?? [...HOLES, ...CLOUDS].find(item => item.name === object.name);
+        const found = this.body(object.name) ?? [...HOLES, ...CLOUDS, ...this.map.arsenal.clouds].find(item => item.name === object.name);
         if (found) return found;
         if (object.name === MILKY_WAY.name) {
             return { position: scale(direction(object.ra, object.dec), 26700 * LIGHT_YEAR), radius: GALAXY_RADIUS };
@@ -193,7 +197,9 @@ export class SpaceView {
     /** The nearest thing and the free space up to its surface (AU). Sets how fast we move. */
     findNearest(position = this.camera.position) {
         let best = { name: '', distance: Infinity };
+        const { eaten } = this.map.arsenal;
         const consider = (name, center, radius, type) => {
+            if (eaten.has(name)) return;
             const distance = Math.max(length(subtract(position, center)) - radius, radius * 0.02);
             if (distance < best.distance) best = { name, distance, type, center, radius };
         };
@@ -201,7 +207,7 @@ export class SpaceView {
         for (const { name, position: at, radius, type } of HOLES) consider(name, at, radius * 1.5, type);
         for (const { name, position: at, radius, type } of CLOUDS) {
             const distance = Math.max(length(subtract(position, at)) - radius * 0.5, radius * 0.3);
-            if (distance < best.distance) best = { name, distance, type, center: at, radius };
+            if (distance < best.distance && !eaten.has(name)) best = { name, distance, type, center: at, radius };
         }
         if (outsideGalaxy(position) < 1) {
             for (const { star, position: at } of this.stars) {
@@ -253,6 +259,7 @@ export class SpaceView {
             const side = normalize(add(add(home, scale(normalize(position), -0.6)), scale(axes[2], 0.2)));
             return add(position, scale(side, radius * reach));
         };
+        if (this.map.arsenal.eaten.has('Earth')) this.map.showNotice('Earth is gone. Restore the sky to bring it back.', 9000);
         const { radius } = this.body('Earth');
         this.target = { name: 'Earth', type: 'planet' };
         this.map.selectedObject = this.target;
@@ -503,6 +510,7 @@ export class SpaceView {
         const before = this.camera.position;
         const rush = this.camera.stepFlight(seconds);
         const moved = this.applyKeys(seconds) || rush > 0;
+        const isShooting = this.map.arsenal.step(now);
         if (moved) {
             this.nearest = this.findNearest();
             this.avoidCollision();
@@ -512,7 +520,7 @@ export class SpaceView {
         // Light trails show once we outrun light by a wide margin, on the way between stars
         const fast = this.nearest && this.speed > this.nearest.distance * 0.3 && this.nearest.distance > 200 ? 1 : 0;
         this.warp += (fast * Math.min(1, 0.35 + rush) - this.warp) * Math.min(1, seconds * 4);
-        if (moved || this.warp > 0.01 || (this.map.animated && now - this.lastDraw > AMBIENT_INTERVAL - 4)) {
+        if (moved || isShooting || this.warp > 0.01 || (this.map.animated && now - this.lastDraw > AMBIENT_INTERVAL - 4)) {
             this.map.render(now);
         }
         this.map.watchSpeed(moved ? seconds * 1000 : 0);
@@ -545,8 +553,10 @@ export class SpaceView {
 
         const sunDistance = length(position);
         const magnitude = distance => 4.83 + 5 * Math.log10(distance / PARSEC / 10);
+        const { arsenal } = map;
+        const isShown = object => arsenal.shows(object, object.position, position);
         const bodies = this.system
-            .filter(body => body.type === 'sun' || sunDistance < 5000)
+            .filter(body => (body.type === 'sun' || sunDistance < 5000) && isShown(body))
             .map(body => (body.type === 'sun' ? { ...body, magnitude: magnitude(sunDistance) } : body));
         if (nearest.star) {
             // A star close by turns from a point into a sphere
@@ -564,17 +574,20 @@ export class SpaceView {
         const orbits = map.showOrbits && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
         const strength = map.showConstellations ? 0.16 / (1 + sunDistance / LIGHT_YEAR / 400) : 0;
         const figures = strength > 0.01
-            ? this.lines.map(({ from, to }) => ({ from, to, light: strength }))
+            ? this.lines.flatMap(({ from, to }) => this.cutLine(from, to, strength))
             : [];
+        const things = map.showDeepSky ? { clouds: [...CLOUDS, ...arsenal.clouds].filter(isShown), holes: HOLES.filter(isShown) } : { clouds: [], holes: [] };
+        this.things = things;
         const heading = camera.flight
             ? project(camera.flight.getTarget())
             : { x: size.width / 2, y: size.height / 2 };
         sky.drawSpace({
             size, ratio: window.devicePixelRatio || 1, focal, position, axes, years: this.years,
-            bodies, orbits, figures, deepSky: map.showDeepSky ? CLOUDS : [], holes: map.showDeepSky ? HOLES : [],
+            bodies, orbits, figures, deepSky: things.clouds, holes: things.holes,
+            damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,
             warpFocus: heading ? [heading.x - size.width / 2, size.height / 2 - heading.y] : [0, 0],
-            sunVisible: !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
+            sunVisible: bodies.some(body => body.name === 'Sun') && !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
         }, map.animated ? now / 1000 : 20);
 
         this.labelEverything(bodies, project, focal);
@@ -583,10 +596,22 @@ export class SpaceView {
         this.updateStatus();
     }
 
+    /** Bend a line of a constellation with the twists in the sky, and leave out what voids hide */
+    cutLine(from, to, light) {
+        const { arsenal } = this.map;
+        if (!arsenal.isDamaged) return [{ from, to, light }];
+        const pieces = 12;
+        const eye = this.camera.position;
+        const points = Array.from({ length: pieces + 1 }, (_, i) => arsenal.bend(mix(from, to, i / pieces)));
+        const seen = points.map(point => arsenal.seesPoint(point, eye));
+        return points.slice(1).flatMap((point, i) =>
+            (seen[i] && seen[i + 1] ? [{ from: points[i], to: point, light }] : []));
+    }
+
     describeOrbits(bodies, focal) {
         const lines = [];
         for (const { name, type, parent, color } of bodies) {
-            if (type === 'sun') continue;
+            if (type === 'sun' || this.map.arsenal.eaten.has(parent)) continue;
             const origin = type === 'moon' ? this.body(parent).position : [0, 0, 0];
             const points = this.map.orbit(name);
             const reach = length(points[0]);
@@ -653,12 +678,12 @@ export class SpaceView {
         const outside = outsideGalaxy(this.camera.position);
         if (map.showDeepSky) {
             const colors = CONSTANTS.COLORS.DEEP_SKY;
-            for (const hole of HOLES) {
+            for (const hole of this.things.holes) {
                 place(hole, hole.position, hole.radius * 9, {
                     font: `600 12px ${FONT}`, color: colors.BLACKHOLE ?? '#ffb060', priority: 1.5
                 });
             }
-            for (const cloud of CLOUDS) {
+            for (const cloud of this.things.clouds) {
                 const pixels = cloud.radius / length(subtract(cloud.position, this.camera.position)) * focal;
                 if (pixels < 1) continue;
                 place(cloud, cloud.position, cloud.radius * 0.7, (pixels > 6 || outside > 0.5) && {
@@ -681,7 +706,8 @@ export class SpaceView {
             const fromSun = Math.hypot(...position);
             const seen = star.mag + 5 * Math.log10(distance / fromSun);
             if (seen > 4.5 || distance < 0.021 * PARSEC) continue;
-            place({ ...STARS[i], type: 'star' }, position, 0, this.map.showStarNames && star.name && seen < 2 && {
+            if (this.map.arsenal.hides(position, this.camera.position)) continue;
+            place({ ...star, type: 'star' }, position, 0, this.map.showStarNames && star.name && seen < 2 && {
                 font: `500 12px ${FONT}`, color: CONSTANTS.COLORS.UI.STAR_NAME, priority: 2 + seen / 10
             });
         }
@@ -725,6 +751,7 @@ export class SpaceView {
     /** Pin and name of the home base while Earth is close */
     markHomeBase(project, focal) {
         const earth = this.body('Earth');
+        if (this.map.arsenal.eaten.has('Earth')) return;
         const home = placeOnBody(this.map.homeBase, earth.axes);
         const offset = subtract(this.camera.position, earth.position);
         const pixels = earth.radius / length(offset) * focal;

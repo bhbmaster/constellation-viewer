@@ -25,6 +25,7 @@ A modern, high-performance web application for exploring the night sky with real
 - **Flight through Space** in every direction, from your home base on Earth past planets, 20 moons and black holes to the outside of our galaxy
 - **Orbits** of the planets and their moons, on the map and in space
 - **Moving Stars**: play thousands of years per second and watch the constellations change shape (proper motion)
+- **Sky Weapons**: eat, blow up, slice, twist or seed parts of the sky, then restore it
 - **Home Base**: choose a city, your location or any spot on Earth to take off from, and see its horizon
 - **Time Controls** with playback speeds from 1 second/second to 10,000 years/second
 - **Search Functionality** to quickly find stars, planets, and deep sky objects
@@ -103,9 +104,11 @@ constellation-viewer/
 │   │   ├── ObjectSearch.js # Search functionality
 │   │   ├── SearchBox.js   # Search box behavior
 │   │   ├── Places.js      # Menu of places to visit
+│   │   ├── WeaponPanel.js # Weapon controls
 │   │   └── HomeBase.js    # Home base on Earth
 │   ├── space/             # Flight through space
 │   │   ├── SpaceView.js   # Controls, travel and labels
+│   │   ├── Arsenal.js     # Weapons and their damage
 │   │   └── SpaceCamera.js # Free camera
 │   ├── data/              # Astronomical data
 │   │   ├── ConstellationData.js # Stars and deep sky objects
@@ -119,7 +122,7 @@ constellation-viewer/
 │   │   ├── SkyRenderer.js # Draws the sky
 │   │   ├── SpaceRenderer.js # Draws the view in space
 │   │   ├── BodyRenderer.js # Draws planets, moons and orbits
-│   │   ├── shaders.js, bodyShaders.js # GPU programs
+│   │   ├── shaders.js, bodyShaders.js, weaponShaders.js # GPU programs
 │   │   ├── sizes.js       # Object sizes on screen
 │   │   └── assets.js      # Addresses of fetched files
 │   ├── utils/             # Utility functions

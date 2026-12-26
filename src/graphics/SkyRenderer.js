@@ -6,6 +6,7 @@ import { objectRadius } from './sizes.js';
 import { FAINT_STARS_URL } from './assets.js';
 import { DEEP_SKY_KINDS, SHAPES } from './deepSkyShapes.js';
 import * as shaders from './shaders.js';
+import { BOLT_FRAGMENT, BURST_FRAGMENT, LENS_FRAGMENT } from './weaponShaders.js';
 import { BodyRenderer, intoAxes } from './BodyRenderer.js';
 import { SpaceRenderer } from './SpaceRenderer.js';
 import { motionVectors } from '../data/StarMotion.js';
@@ -17,6 +18,12 @@ const HOLE_TEXTURE_FROM = 90; // px radius above which a black hole is drawn at 
 const HOLE_TEXTURE_SIZE = 900;
 const CAMERA_DISTANCE = 1000; // planets on the map are seen from this many radii away
 const MOONS_FROM = 9; // px radius of a planet above which its moons show
+const BURST_KINDS = { supernova: 0, genesis: 1, twister: 2, slicer: 3 };
+const BOLT_TINTS = {
+    skyeater: [0.55, 0.25, 1.0], supernova: [1.0, 0.42, 0.12], twister: [0.15, 0.65, 1.0], genesis: [0.4, 1.0, 0.45],
+    slicer: [0.25, 0.75, 1.0]
+};
+const NO_DAMAGE = { u_voidCount: 0, u_twistCount: 0, u_eye: [0, 0, 0] };
 const STAR_VALUES = 9; // numbers stored for each star
 
 /** Unit vectors toward a position, and toward east and north from there */
@@ -157,12 +164,16 @@ export class SkyRenderer {
             texturedSprite: program(shaders.SPRITE_VERTEX, shaders.TEXTURED_SPRITE),
             downsample: program(shaders.FULLSCREEN_VERTEX, shaders.DOWNSAMPLE),
             upsample: program(shaders.FULLSCREEN_VERTEX, shaders.UPSAMPLE),
-            composite: program(shaders.FULLSCREEN_VERTEX, shaders.COMPOSITE)
+            composite: program(shaders.FULLSCREEN_VERTEX, shaders.COMPOSITE),
+            lens: program(shaders.FULLSCREEN_VERTEX, LENS_FRAGMENT),
+            burst: program(shaders.SPRITE_VERTEX, BURST_FRAGMENT),
+            bolt: program(shaders.FULLSCREEN_VERTEX, BOLT_FRAGMENT)
         };
         this.emptyArray = gl.createVertexArray();
         this.bodies = new BodyRenderer(this);
         this.space = null; // made on the first flight
         this.scene = null;
+        this.copy = null;
         this.bloom = [];
         this.holeTarget = null;
 
@@ -234,7 +245,8 @@ export class SkyRenderer {
 
         this.canvas.width = width;
         this.canvas.height = height;
-        [this.scene, ...this.bloom].forEach(target => this.deleteTarget(target));
+        [this.scene, this.copy, ...this.bloom].forEach(target => this.deleteTarget(target));
+        this.copy = null; // made when a weapon needs it
         gl.deleteRenderbuffer(this.depth);
         this.scene = this.createTarget(width, height);
         this.depth = gl.createRenderbuffer();
@@ -288,7 +300,7 @@ export class SkyRenderer {
             u_scale: view.scale * ratio, u_ratio: ratio, u_time: time, u_zoom: view.zoom,
             u_center: frame.center, u_east: frame.east, u_north: frame.north,
             u_twinkle: view.twinkle ? 1 : 0, u_milkyWay: 0, u_image: 1,
-            u_years: view.years, u_camera: [0, 0, 0]
+            u_years: view.years, u_camera: [0, 0, 0], ...(view.damage ?? NO_DAMAGE)
         };
         const sprite = object => this.placeSprite(object, view, ratio);
         const holes = view.blackHoles.map(sprite).filter(Boolean);
@@ -310,8 +322,8 @@ export class SkyRenderer {
             const { object } = item;
             const shape = SHAPES[object.name.match(/^(M\d+|NGC \d+)/)?.[0]] ?? {};
             this.drawSprite(programs.deepSky, {
-                ...common, ...item.uniforms, u_extent: 1.9, u_fade: 1,
-                u_kind: DEEP_SKY_KINDS[shape.kind ?? object.type],
+                ...common, ...item.uniforms, u_extent: 1.9, u_fade: object.fade ?? 1,
+                u_kind: DEEP_SKY_KINDS[object.kind ?? shape.kind ?? object.type],
                 u_seed: (object.ra * 7.3 + object.dec * 1.7 + 200) % 50,
                 u_flat: shape.flat ?? 0.6,
                 u_angle: (shape.angle ?? 0) + item.angle
@@ -337,7 +349,45 @@ export class SkyRenderer {
         this.moonMarks = [];
         for (const item of view.bodies.map(sprite).filter(Boolean)) this.drawBody(item, view, ratio, time);
 
+        this.drawEffects(view.effects, common, ratio);
         this.finish(common);
+    }
+
+    /** Draw shots, explosions and bent light. effects: from Arsenal.effects(), in CSS pixels */
+    drawEffects(effects = [], common, ratio) {
+        const { gl, programs } = this;
+        const place = ({ x, y }) => [x * ratio, y * ratio];
+        for (const effect of effects) {
+            const { type, weapon, power, flash, seed } = effect;
+            if (type === 'lens') {
+                this.copy ??= this.createTarget(this.scene.width, this.scene.height);
+                gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.scene.framebuffer);
+                gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.copy.framebuffer);
+                const { width, height } = this.scene;
+                gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+                gl.disable(gl.BLEND);
+                this.bindTexture(1, this.copy);
+                this.drawFullscreen(this.scene, programs.lens, {
+                    ...common, u_position: place(effect), u_radius: effect.radius * ratio, u_core: effect.core,
+                    u_power: power, u_flash: flash, u_ring: effect.ring, u_seed: seed
+                });
+                continue;
+            }
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            this.bindTarget(this.scene);
+            if (type === 'burst') {
+                this.drawSprite(programs.burst, {
+                    ...common, u_position: place(effect), u_radius: effect.radius * ratio, u_extent: 3.2,
+                    u_kind: BURST_KINDS[weapon], u_power: power, u_flash: flash, u_shell: effect.shell, u_seed: seed
+                });
+            } else {
+                this.drawFullscreen(this.scene, programs.bolt, {
+                    ...common, u_from: place(effect.from), u_to: place(effect.to), u_width: effect.width * ratio,
+                    u_power: power, u_beam: weapon === 'slicer' ? 1 : 0, u_tint: BOLT_TINTS[weapon]
+                });
+            }
+        }
     }
 
     /** Draw a body of the solar system from far away, together with its moons when it is large enough */
@@ -353,7 +403,7 @@ export class SkyRenderer {
         const sun = place([0, 0, 0]);
         const bodies = family.map(body => ({
             ...body, center: place(body.position), radius: body.radius / planet.radius,
-            axes: body.axes.map(axis => intoAxes(axis, axes)), sun: body.type === 'sun' ? null : sun
+            axes: body.axes.map(axis => intoAxes(axis, axes)), sun: body.type === 'sun' ? null : sun, dark: view.isDark
         }));
         const camera = {
             u_resolution: [this.scene.width, this.scene.height], u_focal: radius * CAMERA_DISTANCE,

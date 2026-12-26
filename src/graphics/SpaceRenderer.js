@@ -63,7 +63,7 @@ export class SpaceRenderer {
         };
         const common = {
             ...camera, u_time: time, u_ratio: ratio, u_milkyWay: 0, u_image: 1,
-            u_right: axes.right, u_up: axes.up, u_forward: axes.forward
+            u_right: axes.right, u_up: axes.up, u_forward: axes.forward, ...view.damage
         };
         const toCamera = point => intoAxes(subtract(point, position), axes);
         const outside = outsideGalaxy(position);
@@ -100,7 +100,7 @@ export class SpaceRenderer {
         const sun = toCamera([0, 0, 0]);
         const bodies = view.bodies.map(body => ({
             ...body, center: toCamera(body.position), axes: body.axes.map(axis => intoAxes(axis, axes)),
-            sun: body.type === 'sun' ? null : sun
+            sun: body.type === 'sun' ? null : sun, dark: view.isDark && body.type !== 'sun'
         }));
         const lines = view.orbits.map(({ points, origin, color, strength }) => {
             const offset = subtract(origin, position);
@@ -137,6 +137,7 @@ export class SpaceRenderer {
                 // Weaker from far away, and gone when the Sun itself fills the view
                 Math.min(1, 40 / length(sun)) * Math.max(0, 1 - ownSun.radius / length(sun) * 12));
         }
+        sky.drawEffects(view.effects, common, ratio);
         sky.finish(common);
     }
 
@@ -152,13 +153,13 @@ export class SpaceRenderer {
             const reach = radius * 1.9;
             if (radius < 0.7 * ratio || at.some((v, i) => Math.abs(v) - reach > common.u_resolution[i] / 2)) continue;
             // The picture is flat, so let it dissolve before we pass through it
-            const fade = smoothstep(0.25, 0.9, distance / object.radius);
+            const fade = smoothstep(0.25, 0.9, distance / object.radius) * (object.fade ?? 1);
             if (fade <= 0) continue;
             const shape = SHAPES[object.name.match(/^(M\d+|NGC \d+)/)?.[0]] ?? {};
             const north = intoAxes([0, 0, 1], view.axes);
             this.sky.drawSprite(this.sky.programs.deepSky, {
                 ...common, u_position: at, u_radius: radius, u_extent: 1.9, u_fade: fade,
-                u_kind: DEEP_SKY_KINDS[shape.kind ?? object.type],
+                u_kind: DEEP_SKY_KINDS[object.kind ?? shape.kind ?? object.type],
                 u_seed: (object.ra * 7.3 + object.dec * 1.7 + 200) % 50,
                 u_flat: shape.flat ?? 0.6, u_angle: (shape.angle ?? 0) + Math.atan2(north[0], north[1])
             });
