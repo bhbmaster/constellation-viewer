@@ -57,6 +57,7 @@ export class Arsenal {
         this.lock = true; // hit the selected object instead of using the range
         this.armed = false; // show the crosshair
         this.shots = [];
+        this.listeners = []; // called with 'fire', 'hit' (once the result is known) or 'restore', and the shot
         this.made = 0; // clusters and nebulae so far, for their names
         this.version = 0; // changes with every bit of damage
         this.clear();
@@ -70,8 +71,13 @@ export class Arsenal {
         this.version++;
     }
 
+    tell(event, shot = null) {
+        for (const listener of this.listeners) listener(event, shot);
+    }
+
     /** Undo all damage */
     restore() {
+        this.tell('restore');
         this.shots = [];
         this.clear();
         this.map.showNotice('The sky is back.');
@@ -144,6 +150,7 @@ export class Arsenal {
             ...shot, weapon: this.weapon, flight, start: null, landed: false, seed: Math.random() * 40,
             years: this.map.years(), tally: { names: [], stars: 0 }
         });
+        this.tell('fire', this.shots.at(-1));
         this.map.requestRender();
         if (!this.map.animated) this.step(0);
     }
@@ -268,7 +275,7 @@ export class Arsenal {
             shot.told = true;
             this.map.showNotice(this.describe(shot, tally), 9000);
             this.map.updateDisplay();
-            this.onHit?.(shot);
+            this.tell('hit', shot);
         }
     }
 

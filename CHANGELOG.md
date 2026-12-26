@@ -5,6 +5,17 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-12-26
+
+### Added
+- **Sound**, off until you turn it on with the Sound button or M: an uneasy drone with distant calls, wind while you fly fast, and the roar of the Sun
+- **Black holes** throb, with tones that fall without end and a distant clock that ticks faster as your own time slows down
+- A sound for each weapon, timed to the picture, and for Restore the sky
+- Volume, and separate switches for space and weapons, under View Options
+
+### Fixed
+- View Options scrolls when the window is too low for it
+
 ## [3.2.0] - 2026-12-26
 
 ### Added

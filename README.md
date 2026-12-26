@@ -60,6 +60,14 @@ Five weapons fire across any number of light years and hit whatever you aim at.
 
 You can also jump to famous ones, such as the 2024 eclipse over Texas, the 2012 transit of Venus or the 1919 eclipse that made Einstein famous. Lunar and solar eclipses match NASA's published times to within about 10 seconds in the cases tested.
 
+### Hear it
+
+Press **Sound** or M. A low, uneasy drone fills space, with something groaning far away now and then. Every weapon has its own voice, from the pull and collapse of the Skyeater to the bells of new stars.
+
+Fly close to a black hole and the abyss begins to throb. Tones fall without end, and a distant clock ticks faster the closer you get, because your own time slows down there. The drone is tuned to B flat, the note of the [sound waves around the black hole in the Perseus cluster](https://chandra.si.edu/sound/perseus.html), 55 octaves higher.
+
+Sound is off until you turn it on. All of it is computed in the browser, there are no recordings.
+
 ### Keep and share it
 
 **Share** copies a link to exactly what you see: the place, the direction and the moment. It also takes pictures up to 7680 × 4320, with or without names and lines, for a wallpaper or a poster.
@@ -87,6 +95,7 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Z | Fly up close to the selected object |
 | Space | Play or pause time |
 | X, and 1 to 5 | Fire and choose a weapon |
+| M | Sound on or off |
 | H | Hide all panels |
 | ? | Show all controls |
 
@@ -97,7 +106,8 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 1. **Plan tonight.** Choose your city under *Home base on Earth*, open *Tonight* and click *Best hour*. Then click a planet to see where to look.
 2. **Watch the Big Dipper bend.** Search for Ursa Major, choose *1,000 years/sec* and press play.
 3. **See moon shadows on Jupiter.** Fly to Jupiter, choose *1 hr/sec* and press play.
-4. **Leave the galaxy.** Pick *Milky Way* under *Places to visit*, then move closer until you are inside it.
+4. **Listen to a black hole.** Turn the sound on, pick *Sagittarius A\** under *Places to visit* and move closer.
+5. **Leave the galaxy.** Pick *Milky Way* under *Places to visit*, then move closer until you are inside it.
 5. **Turn off the Sun.** Fly to it, press X, then look at what is left of Earth.
 
 ## How real is it?
@@ -130,6 +140,7 @@ It is plain JavaScript with WebGL 2, without a framework or a bundler. The [API 
 
 | Folder | Contents |
 | --- | --- |
+| `src/audio/` | The sound of space and of the weapons |
 | `src/components/` | The sky map, its panels and the solar system |
 | `src/utils/` | Astronomy, time, vectors and input |
 | `src/space/` | Flight, camera and weapons |

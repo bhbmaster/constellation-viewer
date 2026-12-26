@@ -7,6 +7,7 @@ import { Player } from './components/Player.js';
 import { setupPlaces } from './components/Places.js';
 import { setupSearch } from './components/SearchBox.js';
 import { setupShare } from './components/Share.js';
+import { setupSound } from './audio/Sound.js';
 import { setupTonight } from './components/Tonight.js';
 import { setupWeapons } from './components/WeaponPanel.js';
 
@@ -36,6 +37,7 @@ try {
     setupTonight(starMap, explore);
     setupEvents(starMap, explore, player);
     setupShare(starMap, explore);
+    starMap.sound = setupSound(starMap, explore);
     window.starMap = starMap; // handy in the browser console
 } catch (error) {
     console.error('Failed to initialize star map:', error);
