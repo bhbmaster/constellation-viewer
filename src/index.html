@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
+    <canvas id="skyCanvas" aria-hidden="true"></canvas>
     <canvas id="starCanvas" aria-label="Star map"></canvas>
 
     <details class="panel controls" open>
@@ -19,10 +20,11 @@
         <label><input type="checkbox" id="showMoon" checked> Moon</label>
         <label><input type="checkbox" id="showStarNames" checked> Star names</label>
         <label><input type="checkbox" id="showGrid" checked> Coordinate grid</label>
-        <label><input type="checkbox" id="showDeepSky" checked> Deep sky objects</label>
+        <label><input type="checkbox" id="showDeepSky" checked> Deep sky and black holes</label>
+        <label><input type="checkbox" id="showEffects" checked> Animated effects</label>
 
         <label class="field">Search
-            <input type="text" id="searchInput" placeholder="Orion, Jupiter, M31..." autocomplete="off">
+            <input type="text" id="searchInput" placeholder="Saturn, black hole, M31..." autocomplete="off">
         </label>
         <div id="searchResults" hidden></div>
 
@@ -49,6 +51,7 @@
         <div id="mouseCoords"></div>
         <div id="selectedObject"></div>
         <div id="followingObject"></div>
+        <button id="zoomToObject" hidden>Zoom in</button>
     </div>
 
     <details class="panel legend" open>
@@ -63,6 +66,7 @@
         <div style="color: #4ecdc4">● Nebulae</div>
         <div style="color: #ffe66d">● Globular clusters</div>
         <div style="color: #a8e6cf">∴ Open clusters</div>
+        <div style="color: #ffb060">◉ Black holes</div>
         <div id="appVersion">development</div>
     </details>
 
@@ -120,6 +124,7 @@
                 <li><strong>Mouse wheel, pinch, or + and −:</strong> zoom. Zooming in shows more names.</li>
                 <li><strong>Click an object:</strong> show its name, brightness and position</li>
                 <li><strong>Double-click an object, or pick a search result:</strong> follow it</li>
+                <li><strong>Z, or Zoom in under the object details:</strong> fly up close to the selected object</li>
                 <li><strong>U or Esc:</strong> stop following. Dragging does too.</li>
                 <li><strong>Space:</strong> play or pause time</li>
                 <li><strong>?:</strong> show or hide this help</li>
@@ -135,6 +140,8 @@
 
             <h3>Things to try</h3>
             <ul>
+                <li><strong>Visit a black hole:</strong> search for "black hole" and pick one, such as Sagittarius A* in the center of our galaxy.</li>
+                <li><strong>See Saturn's rings or the phase of the Moon:</strong> search for it and press Z.</li>
                 <li><strong>See Mars turn back:</strong> search for Mars, pick 1 week/sec and press play. The stars drift one way, then reverse for a while.</li>
                 <li><strong>Watch the Moon's month:</strong> search for Moon and play at 1 day/sec. It circles the whole sky in about 27 days.</li>
                 <li><strong>Find your birthday constellation:</strong> search for the Sun and set the date to your birthday. It is often one constellation before your zodiac sign, because Earth's axis has slowly turned since the signs were named.</li>
@@ -142,6 +149,7 @@
 
             <h3>About the sky view</h3>
             <p>The map shows the half of the sky around the point you look at, with north up and east to the left, as you see it when you look up. It is the same for everyone on Earth. It does not show your horizon, so some objects may be below it.</p>
+            <p>Stars and positions are real. Planets, galaxies and nebulae are artistic drawings, and they are much larger than in the real sky, where most would be tiny dots. The phases of the Moon and planets follow the real direction of the Sun. Black holes cannot be seen like this from Earth: the map shows how light would bend around one up close.</p>
             <p>Planet positions follow NASA JPL's approximate orbits and are best between 1800 and 2050.</p>
 
             <button id="closeHelp">Close Help</button>

@@ -4,7 +4,9 @@ import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
-import { CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
+import { SkyRenderer } from '../graphics/SkyRenderer.js';
+import { objectRadius } from '../graphics/sizes.js';
+import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
 
 const DISPLAY_OPTIONS = [
     'showConstellations', 'showPlanets', 'showMoon', 'showStarNames', 'showGrid', 'showDeepSky'
@@ -12,8 +14,10 @@ const DISPLAY_OPTIONS = [
 const TIME_UNITS = ['Year', 'Month', 'Day', 'Hour', 'Minute', 'Second'];
 const MOVING_TYPES = ['sun', 'moon', 'planet'];
 const TYPE_NAMES = {
-    globular: 'globular cluster', open: 'open cluster', dark: 'dark nebula'
+    globular: 'globular cluster', open: 'open cluster', dark: 'dark nebula', blackhole: 'black hole'
 };
+const FONT = '"Avenir Next", "Segoe UI", Inter, system-ui, sans-serif';
+const AMBIENT_INTERVAL = 1000 / 31; // ms between frames when only stars twinkle
 
 /** True when a key press belongs to the focused form field rather than to the map */
 function isTyping(target) {
@@ -39,6 +43,7 @@ export class StarMap {
             throw new Error('2D context not supported');
         }
 
+        this.sky = new SkyRenderer(document.getElementById('skyCanvas'), () => this.requestRender());
         this.solarSystem = new SolarSystem();
 
         // View
@@ -65,6 +70,10 @@ export class StarMap {
 
         this.renderRequest = null;
         this.labels = [];
+        this.scene = null; // what the sky renderer drew last
+        this.flight = null; // running camera move
+        this.meteor = null;
+        this.animated = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
         this.resizeCanvas();
         window.addEventListener('resize', () => this.resizeCanvas());
@@ -76,6 +85,7 @@ export class StarMap {
         this.updateDisplay();
 
         setInterval(() => this.tickClock(), 1000);
+        if (this.sky.available) requestAnimationFrame(now => this.animateSky(now));
     }
 
     // ---------------------------------------------------------------- View
@@ -113,6 +123,7 @@ export class StarMap {
      * Pan by a distance on screen, so the sky moves with the pointer
      */
     panBy(dx, dy) {
+        this.flight = null;
         const degreesPerPixel = 2 * MathUtils.radToDeg(1) / CoordinateUtils.getScale(this.zoom, this.size);
         // RA lines converge at the poles, so the same distance covers more RA there
         const cosDec = Math.max(0.15, Math.cos(MathUtils.degToRad(this.viewCenter.dec)));
@@ -127,6 +138,7 @@ export class StarMap {
      * Zoom while keeping the sky under a screen point roughly in place
      */
     zoomAt(factor, x = this.size.width / 2, y = this.size.height / 2) {
+        this.flight = null;
         const before = this.screenToSky(x, y);
         const { ZOOM_MIN, ZOOM_MAX } = CONSTANTS.INTERACTION;
         this.zoom = MathUtils.clamp(this.zoom * factor, ZOOM_MIN, ZOOM_MAX);
@@ -261,6 +273,9 @@ export class StarMap {
                 case '=':
                     this.zoomAt(1.25);
                     break;
+                case 'z':
+                    this.zoomToObject();
+                    break;
                 case '-':
                     this.zoomAt(0.8);
                     break;
@@ -289,6 +304,16 @@ export class StarMap {
             this.selectedTimezone = e.target.value;
             this.updateDisplay();
         });
+
+        const effects = document.getElementById('showEffects');
+        if (effects) {
+            effects.checked = this.animated;
+            effects.addEventListener('change', () => {
+                this.animated = effects.checked;
+                this.requestRender();
+            });
+        }
+        document.getElementById('zoomToObject')?.addEventListener('click', () => this.zoomToObject());
 
         document.getElementById('helpButton')?.addEventListener('click', () => this.toggleHelp());
         document.getElementById('closeHelp')?.addEventListener('click', () => this.toggleHelp(false));
@@ -467,11 +492,14 @@ export class StarMap {
                 object.name || 'Unnamed star',
                 [TYPE_NAMES[object.type] ?? object.type, object.constellation && `in ${object.constellation}`]
                     .filter(Boolean).join(' '),
+                object.note,
                 magnitude !== undefined && !MOVING_TYPES.includes(object.type) && `Magnitude ${magnitude.toFixed(1)}`,
                 CoordinateUtils.format(ra, dec)
             ].filter(Boolean).join('\n');
         }
         setText('selectedObject', details);
+        const zoomButton = document.getElementById('zoomToObject');
+        if (zoomButton) zoomButton.hidden = !object;
         setText('followingObject', this.followingObject ? `Following: ${this.followingObject.name || 'star'}` : '');
     }
 
@@ -544,10 +572,12 @@ export class StarMap {
             }
         };
 
-        for (const body of this.visibleBodies()) consider(body, body.type, body.size);
+        for (const body of this.visibleBodies()) consider(body, body.type, objectRadius(body, this.zoom));
         for (const star of STARS) consider(star, 'star', MathUtils.getStarSize(star.mag));
         if (this.showDeepSky) {
-            for (const object of DEEP_SKY_OBJECTS) consider(object, object.type, object.size);
+            for (const object of [...DEEP_SKY_OBJECTS, ...BLACK_HOLES]) {
+                consider(object, object.type, objectRadius(object, this.zoom));
+            }
         }
         return closest;
     }
@@ -574,13 +604,78 @@ export class StarMap {
     followObject(object) {
         this.followingObject = object;
         this.selectedObject = object;
+        // A black hole is only worth looking at up close
+        if (object.type === 'blackhole') this.zoomToObject();
+        else if (this.sky.available) this.flyTo(this.locate(object), this.zoom);
         this.updateDisplay();
+    }
+
+    /**
+     * Move the camera close to the selected object and follow it
+     */
+    zoomToObject() {
+        const object = this.selectedObject;
+        if (!object) return;
+        this.followingObject = object;
+        const side = Math.min(this.size.width, this.size.height);
+        const { ZOOM_MIN, ZOOM_MAX } = CONSTANTS.INTERACTION;
+        let zoom = { star: 8, constellation: 2.5 }[object.type];
+        if (!zoom) {
+            // Find the zoom at which the object fills a good part of the window
+            const { type, size } = this.visualSize(object);
+            const share = { blackhole: 0.46, sun: 0.2, open: 0.2, globular: 0.2 }[type] ?? 0.16;
+            const wanted = side * share;
+            zoom = ZOOM_MIN;
+            while (zoom < ZOOM_MAX && objectRadius({ type, size }, zoom) < wanted) zoom *= 1.03;
+        }
+        this.flyTo(this.locate(object), MathUtils.clamp(zoom, ZOOM_MIN, ZOOM_MAX));
+        this.updateDisplay();
+    }
+
+    /** Search results carry no drawing size, so look it up */
+    visualSize(object) {
+        return [...DEEP_SKY_OBJECTS, ...BLACK_HOLES, ...this.solarSystem.getAllObjects(this.currentDate)]
+            .find(item => item.name === object.name) ?? { ...object, size: 5 };
+    }
+
+    /**
+     * Glide to a position and zoom level. Jumps there when animation is off.
+     */
+    flyTo({ ra, dec }, zoom) {
+        const from = { ...this.viewCenter, zoom: this.zoom };
+        const distance = CoordinateUtils.angularSeparation(from, { ra, dec });
+        const depth = Math.abs(Math.log2(zoom / from.zoom));
+        if (!this.animated || !this.sky.available || (distance < 0.01 && depth < 0.01)) {
+            this.flight = null;
+            this.viewCenter = { ra, dec };
+            this.zoom = zoom;
+            this.requestRender();
+            return;
+        }
+        this.flight = { from, zoom, start: null, duration: Math.min(3200, 700 + distance * 9 + depth * 330) };
+        this.requestRender();
+    }
+
+    /** Advance a running camera move */
+    stepFlight(now) {
+        const { flight } = this;
+        if (!flight) return;
+        flight.start ??= now;
+        const t = Math.min(1, (now - flight.start) / flight.duration);
+        const eased = t * t * t * (t * (t * 6 - 15) + 10);
+        const target = this.followingObject ? this.locate(this.followingObject) : this.viewCenter;
+        // Turn toward the target early and do most of the zooming once it is in view
+        const turn = 1 - Math.pow(1 - eased, 3);
+        this.viewCenter = CoordinateUtils.interpolate(flight.from, target, turn);
+        this.zoom = flight.from.zoom * Math.pow(flight.zoom / flight.from.zoom, eased);
+        if (t === 1) this.flight = null;
     }
 
     /**
      * Unfollow current object
      */
     unfollowObject() {
+        this.flight = null;
         this.followingObject = null;
         this.updateDisplay();
     }
@@ -589,7 +684,7 @@ export class StarMap {
      * Center the view on the followed object
      */
     updateFollowingView() {
-        if (!this.followingObject) return;
+        if (!this.followingObject || this.flight) return;
         const { ra, dec } = this.locate(this.followingObject);
         this.viewCenter = { ra, dec };
     }
@@ -601,7 +696,11 @@ export class StarMap {
      * and the last change is always drawn.
      */
     requestRender() {
-        this.renderRequest ??= requestAnimationFrame(() => this.render());
+        this.renderRequest ??= requestAnimationFrame((now) => {
+            this.stepFlight(now);
+            this.render();
+            if (this.flight) this.requestRender();
+        });
     }
 
     /**
@@ -614,8 +713,15 @@ export class StarMap {
         this.project = CoordinateUtils.createProjector(this.viewCenter, this.zoom, this.size);
         this.labels = [];
 
-        this.ctx.fillStyle = CONSTANTS.CANVAS.BACKGROUND_COLOR;
-        this.ctx.fillRect(0, 0, this.size.width, this.size.height);
+        const richSky = this.sky.available;
+        if (richSky) {
+            this.scene = this.describeScene();
+            this.drawSky();
+            this.ctx.clearRect(0, 0, this.size.width, this.size.height);
+        } else {
+            this.ctx.fillStyle = CONSTANTS.CANVAS.BACKGROUND_COLOR;
+            this.ctx.fillRect(0, 0, this.size.width, this.size.height);
+        }
 
         if (this.showGrid) this.drawGrid();
         if (this.showConstellations) this.drawConstellations();
@@ -624,6 +730,62 @@ export class StarMap {
         this.drawSolarSystemObjects();
         this.drawSelection();
         this.drawLabels();
+    }
+
+    /** Everything the sky renderer needs for one picture */
+    describeScene() {
+        return {
+            viewCenter: this.viewCenter, zoom: this.zoom, size: this.size, project: this.project,
+            scale: CoordinateUtils.getScale(this.zoom, this.size), ratio: window.devicePixelRatio || 1,
+            bodies: this.visibleBodies(),
+            deepSky: this.showDeepSky ? DEEP_SKY_OBJECTS : [],
+            blackHoles: this.showDeepSky ? BLACK_HOLES : []
+        };
+    }
+
+    drawSky(now = performance.now()) {
+        this.lastSkyDraw = now;
+        this.sky.draw({ ...this.scene, twinkle: this.animated, meteor: this.meteor }, this.animated ? now / 1000 : 20);
+    }
+
+    /**
+     * Keep the sky alive between changes: twinkling stars, turning disks and shooting stars.
+     * Lines and labels stay as they are. Browsers pause this in hidden tabs.
+     */
+    animateSky(now) {
+        requestAnimationFrame(next => this.animateSky(next));
+        if (!this.animated || !this.sky.available || !this.scene) return;
+        const elapsed = now - this.lastSkyDraw;
+        if (elapsed < AMBIENT_INTERVAL - 4) return;
+
+        // Fall back to a lower resolution when the graphics hardware cannot keep up
+        this.slowFrames = elapsed > 60 && elapsed < 1000 ? (this.slowFrames ?? 0) + 1 : 0;
+        if (this.slowFrames > 12 && this.sky.reduceQuality()) this.slowFrames = 0;
+
+        this.updateMeteor(now);
+        this.drawSky(now);
+    }
+
+    /** A shooting star now and then */
+    updateMeteor(now) {
+        if (this.meteor) {
+            this.meteor.age = (now - this.meteor.start) / 900;
+            if (this.meteor.age >= 1) this.meteor = null;
+            return;
+        }
+        this.nextMeteor ??= now + 6000;
+        if (now < this.nextMeteor) return;
+        this.nextMeteor = now + 12000 + Math.random() * 25000;
+        const reach = Math.min(this.scene.scale, Math.hypot(this.size.width, this.size.height) / 2);
+        const angle = Math.random() * Math.PI * 2;
+        const x = Math.cos(angle) * reach * 0.6 * Math.random();
+        const y = Math.abs(Math.sin(angle)) * reach * 0.6;
+        const heading = -0.4 - Math.random() * 2.3;
+        const length = reach * (0.35 + 0.3 * Math.random());
+        this.meteor = {
+            start: now, age: 0,
+            path: [x, y, x + Math.cos(heading) * length, y + Math.sin(heading) * length]
+        };
     }
 
     /** Project a point and drop it when it is outside the window */
@@ -676,7 +838,7 @@ export class StarMap {
             const position = this.projectOnScreen(ra, dec);
             if (position) {
                 this.addLabel(text, position.x + 3, position.y - 3, {
-                    font: '10px Arial', color: CONSTANTS.COLORS.UI.GRID_LABEL, priority: 5
+                    font: `10px ${FONT}`, color: CONSTANTS.COLORS.UI.GRID_LABEL, priority: 5
                 });
             }
         };
@@ -698,8 +860,15 @@ export class StarMap {
      */
     drawStars() {
         // Zooming in spreads the stars out, so it can also show more names and larger dots
+        const simple = !this.sky.available;
         const growth = Math.pow(Math.max(1, this.zoom), 0.3);
         const labelLimit = CONSTANTS.STARS.LABEL_MAGNITUDE + 1.2 * Math.log2(this.zoom);
+
+        // Stars behind a planet or black hole seen up close need no name
+        const covers = [...this.visibleBodies(), ...(this.showDeepSky ? BLACK_HOLES : [])]
+            .map(object => ({ at: this.project(object.ra, object.dec), radius: objectRadius(object, this.zoom) }))
+            .filter(({ at, radius }) => at && radius > 30);
+        const isCovered = position => covers.some(({ at, radius }) => CoordinateUtils.distance(at, position) < radius);
 
         for (const star of STARS) {
             const position = this.projectOnScreen(star.ra, star.dec);
@@ -707,12 +876,14 @@ export class StarMap {
 
             const size = MathUtils.getStarSize(star.mag) * growth;
             const color = MathUtils.getStarColor(star.bv);
-            if (star.mag < 1.5) this.fillCircle(position.x, position.y, size * 2.2, color + '33');
-            this.fillCircle(position.x, position.y, size, color);
+            if (simple) {
+                if (star.mag < 1.5) this.fillCircle(position.x, position.y, size * 2.2, color + '33');
+                this.fillCircle(position.x, position.y, size, color);
+            }
 
-            if (this.showStarNames && star.name && star.mag <= labelLimit) {
+            if (this.showStarNames && star.name && star.mag <= labelLimit && !isCovered(position)) {
                 this.addLabel(star.name, position.x + size + 4, position.y + 3, {
-                    font: '11px Arial', color: CONSTANTS.COLORS.UI.STAR_NAME,
+                    font: `500 12px ${FONT}`, color: CONSTANTS.COLORS.UI.STAR_NAME,
                     // The brightest stars matter more than constellation names (priority 1)
                     priority: (star.mag < 1.5 ? 0.5 : 2) + star.mag / 10
                 });
@@ -724,16 +895,25 @@ export class StarMap {
      * Draw constellation lines and names
      */
     drawConstellations() {
-        this.ctx.strokeStyle = CONSTANTS.COLORS.UI.CONSTELLATION_LINE;
-        this.ctx.lineWidth = 1;
+        const { ctx } = this;
+        ctx.strokeStyle = CONSTANTS.COLORS.UI.CONSTELLATION_LINE;
+        ctx.lineCap = 'round';
+        // A wide faint stroke under a thin one looks like a glowing thread. Lines fade as you zoom
+        // in, so that they do not cover what you came to see.
+        const strength = 1 / Math.max(1, this.zoom / 6);
 
         for (const { name, ra, dec, lines } of CONSTELLATIONS) {
-            for (const line of lines) this.strokeSkyLine(line);
+            for (const [width, alpha] of [[5, 0.09], [1.1, 0.5]]) {
+                ctx.lineWidth = width;
+                ctx.globalAlpha = alpha * strength;
+                for (const line of lines) this.strokeSkyLine(line);
+            }
+            ctx.globalAlpha = 1;
 
             const position = this.projectOnScreen(ra, dec);
             if (position) {
                 this.addLabel(name, position.x, position.y, {
-                    font: 'italic 12px Arial', color: CONSTANTS.COLORS.UI.CONSTELLATION_NAME,
+                    font: `italic 13px ${FONT}`, color: CONSTANTS.COLORS.UI.CONSTELLATION_NAME,
                     align: 'center', priority: 1
                 });
             }
@@ -748,57 +928,69 @@ export class StarMap {
             const position = this.projectOnScreen(body.ra, body.dec);
             if (!position) continue;
 
-            if (body.type === 'sun') this.fillCircle(position.x, position.y, body.size * 2.5, body.color + '44');
-            this.fillCircle(position.x, position.y, body.size, body.color);
-            this.addLabel(`${body.symbol} ${body.name}`, position.x, position.y - body.size - 6, {
-                font: '14px Arial', color: body.color, align: 'center', priority: 0,
-                fallbackY: position.y + body.size + 16
+            const size = objectRadius(body, this.zoom);
+            if (!this.sky.available) {
+                if (body.type === 'sun') this.fillCircle(position.x, position.y, size * 2.5, body.color + '44');
+                this.fillCircle(position.x, position.y, size, body.color);
+            }
+            const gap = size * (body.name === 'Saturn' ? 1.3 : 1) + 7;
+            this.addLabel(body.name, position.x, position.y - gap, {
+                font: `600 14px ${FONT}`, color: body.color, align: 'center', priority: 0,
+                fallbackY: position.y + gap + 11
             });
         }
     }
 
     /**
-     * Draw deep sky objects
+     * Draw labels of deep sky objects and black holes, and their symbols when WebGL is missing
      */
     drawDeepSkyObjects() {
         const { ctx } = this;
         const colors = CONSTANTS.COLORS.DEEP_SKY;
         const labelLimit = 4.5 + 2 * Math.log2(this.zoom);
 
-        for (const object of DEEP_SKY_OBJECTS) {
+        for (const object of [...DEEP_SKY_OBJECTS, ...BLACK_HOLES]) {
             const position = this.projectOnScreen(object.ra, object.dec);
             if (!position) continue;
 
             const { x, y } = position;
             const color = colors[object.type.toUpperCase()] ?? '#CCCCCC';
+            const size = objectRadius(object, this.zoom);
             ctx.strokeStyle = color;
             ctx.lineWidth = 1;
 
-            if (object.type === 'galaxy') {
+            if (this.sky.available) {
+                // Already drawn by the sky renderer
+            } else if (object.type === 'galaxy') {
                 ctx.beginPath();
-                ctx.ellipse(x, y, object.size, object.size * 0.6, 0, 0, Math.PI * 2);
+                ctx.ellipse(x, y, size, size * 0.6, 0, 0, Math.PI * 2);
                 ctx.stroke();
             } else if (object.type === 'nebula') {
-                this.fillCircle(x, y, object.size, color + '99');
+                this.fillCircle(x, y, size, color + '99');
             } else if (object.type === 'globular') {
-                this.fillCircle(x, y, object.size, color + '88');
-                this.fillCircle(x, y, object.size * 0.5, color);
+                this.fillCircle(x, y, size, color + '88');
+                this.fillCircle(x, y, size * 0.5, color);
             } else if (object.type === 'open') {
                 for (let i = 0; i < 6; i++) {
                     const angle = (i / 6) * Math.PI * 2;
                     this.fillCircle(
-                        x + Math.cos(angle) * object.size * 0.8, y + Math.sin(angle) * object.size * 0.8, 1, color
+                        x + Math.cos(angle) * size * 0.8, y + Math.sin(angle) * size * 0.8, 1, color
                     );
                 }
             } else {
                 ctx.beginPath();
-                ctx.arc(x, y, object.size, 0, Math.PI * 2);
+                ctx.arc(x, y, size, 0, Math.PI * 2);
                 ctx.stroke();
             }
 
-            if (object.mag <= labelLimit) {
-                this.addLabel(object.name, x + object.size + 3, y + 3, {
-                    font: '10px Arial', color, priority: 3 + object.mag / 20
+            if (object.type === 'blackhole' || size > 40) {
+                if (this.zoom < 1.8) continue;
+                this.addLabel(object.name, x, y + size * (object.type === 'blackhole' ? 0.62 : 0.9) + 16, {
+                    font: `600 12px ${FONT}`, color, align: 'center', priority: 0.4
+                });
+            } else if (object.mag <= labelLimit) {
+                this.addLabel(object.name, x + size + 4, y + 4, {
+                    font: `11px ${FONT}`, color, priority: 3 + object.mag / 20
                 });
             }
         }
@@ -812,10 +1004,14 @@ export class StarMap {
         const { ra, dec } = this.locate(this.selectedObject);
         const position = this.projectOnScreen(ra, dec);
         if (!position) return;
-        this.ctx.strokeStyle = '#88FF88';
-        this.ctx.lineWidth = 1.5;
+        this.ctx.strokeStyle = 'rgba(140, 225, 255, 0.75)';
+        this.ctx.lineWidth = 1.2;
         this.ctx.beginPath();
-        this.ctx.arc(position.x, position.y, 14, 0, Math.PI * 2);
+        const radius = ['star', 'constellation'].includes(this.selectedObject.type)
+            ? 0
+            : objectRadius(this.visualSize(this.selectedObject), this.zoom);
+        if (radius > 45) return; // large enough to need no marker
+        this.ctx.arc(position.x, position.y, Math.max(14, radius * 1.35 + 6), 0, Math.PI * 2);
         this.ctx.stroke();
     }
 
@@ -837,7 +1033,7 @@ export class StarMap {
         for (const label of this.labels) {
             ctx.font = label.font;
             const width = ctx.measureText(label.text).width;
-            const height = parseInt(label.font.match(/\d+/)[0], 10);
+            const height = parseInt(label.font.match(/(\d+)px/)[1], 10);
             const left = label.align === 'center' ? label.x - width / 2 : label.x;
             const boxAt = y => ({ left, right: left + width, top: y - height, bottom: y + 2 });
             const isFree = box => !placed.some(other =>
@@ -848,8 +1044,13 @@ export class StarMap {
             if (y === undefined) continue;
 
             placed.push(boxAt(y));
-            ctx.fillStyle = label.color;
             ctx.textAlign = 'left';
+            // A soft dark edge keeps text readable over the Milky Way
+            ctx.strokeStyle = 'rgba(2, 4, 14, 0.7)';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(label.text, left, y);
+            ctx.fillStyle = label.color;
             ctx.fillText(label.text, left, y);
         }
     }

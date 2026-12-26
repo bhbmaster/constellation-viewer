@@ -4,7 +4,7 @@ import { ObjectSearch } from './ObjectSearch.js';
 const MAX_RESULTS = 50;
 const TYPE_ICONS = {
     star: '★', constellation: '✦', sun: '☉', moon: '☽', planet: '●',
-    galaxy: '◯', nebula: '◯', globular: '●', open: '∴', dark: '◯'
+    galaxy: '◯', nebula: '◯', globular: '●', open: '∴', dark: '◯', blackhole: '◉'
 };
 
 /**

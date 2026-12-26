@@ -2,7 +2,7 @@
 export const CONSTANTS = {
     CANVAS: {
         BACKGROUND_COLOR: '#000011',
-        GRID_COLOR: '#334455',
+        GRID_COLOR: 'rgba(110, 150, 230, 0.16)',
         GRID_LINE_WIDTH: 0.8,
         CURSOR: 'crosshair'
     },
@@ -19,7 +19,7 @@ export const CONSTANTS = {
         DRAG_THRESHOLD: 5, // px of movement before a press counts as a drag
         DOUBLE_CLICK_TIME: 350, // ms
         ZOOM_MIN: 0.5,
-        ZOOM_MAX: 20,
+        ZOOM_MAX: 80,
         ZOOM_STEP: 1.1
     },
     TIME: {
@@ -36,13 +36,14 @@ export const CONSTANTS = {
             NEBULA: '#4ECDC4',
             GLOBULAR: '#FFE66D',
             OPEN: '#A8E6CF',
-            DARK: '#666666'
+            DARK: '#8a7f78',
+            BLACKHOLE: '#FFB060'
         },
         UI: {
-            CONSTELLATION_LINE: '#444488',
-            CONSTELLATION_NAME: '#8888CC',
-            STAR_NAME: '#CCCCCC',
-            GRID_LABEL: '#667788'
+            CONSTELLATION_LINE: '#6f8fe8',
+            CONSTELLATION_NAME: '#9fb2f5',
+            STAR_NAME: '#dfe6fa',
+            GRID_LABEL: '#5c7199'
         }
     }
 };

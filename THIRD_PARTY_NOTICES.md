@@ -2,7 +2,7 @@
 
 ## d3-celestial
 
-`src/data/SkyCatalog.js` contains data derived from [d3-celestial](https://github.com/ofrohn/d3-celestial).
+`src/data/SkyCatalog.js` and `src/data/faint-stars.bin` contain data derived from [d3-celestial](https://github.com/ofrohn/d3-celestial).
 
 Copyright (c) 2015, Olaf Frohn
 All rights reserved.

@@ -1,4 +1,4 @@
-// Regenerates src/data/SkyCatalog.js from the d3-celestial data set.
+// Regenerates src/data/SkyCatalog.js and faint-stars.bin from the d3-celestial data set.
 // Usage: node scripts/build-catalog.mjs
 //
 // The output is committed, so the app and CI never need network access.
@@ -85,4 +85,19 @@ export const CONSTELLATIONS = [
 ${rows(constellationRows)}
 ];
 `);
-console.log(`Wrote ${starRows.length} stars and ${constellationRows.length} constellations.`);
+// Fainter stars are only drawn, never named, so they go in a compact binary file.
+// 6 bytes each: RA and Dec as 16-bit fractions of their range, then magnitude and B-V colour as bytes.
+const faint = (await load('stars.8.json')).features
+    .filter(star => star.properties.mag > MAGNITUDE_LIMIT)
+    .sort((a, b) => a.properties.mag - b.properties.mag);
+const packed = new DataView(new ArrayBuffer(faint.length * 6));
+const byte = value => Math.max(0, Math.min(255, Math.round(value)));
+faint.forEach(({ geometry: { coordinates: [ra, dec] }, properties: { mag, bv } }, i) => {
+    packed.setUint16(i * 6, Math.round(((ra + 360) % 360) / 360 * 65535), true);
+    packed.setUint16(i * 6 + 2, Math.round((dec + 90) / 180 * 65535), true);
+    packed.setUint8(i * 6 + 4, byte((mag - MAGNITUDE_LIMIT) * 60));
+    packed.setUint8(i * 6 + 5, byte(((Number(bv) || 0) + 0.5) * 100));
+});
+await writeFile(new URL('../src/data/faint-stars.bin', import.meta.url), packed);
+
+console.log(`Wrote ${faint.length} faint stars, ${starRows.length} stars and ${constellationRows.length} constellations.`);

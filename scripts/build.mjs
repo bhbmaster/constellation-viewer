@@ -34,7 +34,9 @@ for (const entry of await readdir(dist, { recursive: true })) {
     if (!entry.endsWith('.js')) continue;
     const file = path.join(dist, entry);
     const code = await readFile(file, 'utf8');
-    await writeFile(file, code.replace(/(from\s+')(\.{1,2}\/[^']+\.js)(')/g, `$1$2?v=${build}$3`));
+    await writeFile(file, code
+        .replace(/(from\s+')(\.{1,2}\/[^']+\.js)(')/g, `$1$2?v=${build}$3`)
+        .replace(/(new URL\('[^']+)(', import\.meta\.url\))/g, `$1?v=${build}$2`));
 }
 
 const page = path.join(dist, 'index.html');

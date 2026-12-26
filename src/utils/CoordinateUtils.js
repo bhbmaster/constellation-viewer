@@ -110,6 +110,27 @@ export class CoordinateUtils {
     }
 
     /**
+     * A point on the shortest path between two sky positions
+     * @param {Object} a - {ra, dec} at t = 0
+     * @param {Object} b - {ra, dec} at t = 1
+     * @param {number} t - Fraction of the way
+     * @returns {Object} {ra, dec}
+     */
+    static interpolate(a, b, t) {
+        const angle = this.angularSeparation(a, b) * RAD;
+        if (angle < 1e-6 || Math.PI - angle < 1e-6 || t >= 1) return { ra: b.ra, dec: b.dec };
+        const [u, v] = [Math.sin((1 - t) * angle), Math.sin(t * angle)].map(w => w / Math.sin(angle));
+        const along = pick => u * pick(a.ra * 15 * RAD, a.dec * RAD) + v * pick(b.ra * 15 * RAD, b.dec * RAD);
+        const x = along((ra, dec) => Math.cos(dec) * Math.cos(ra));
+        const y = along((ra, dec) => Math.cos(dec) * Math.sin(ra));
+        const z = along((ra, dec) => Math.sin(dec));
+        return {
+            ra: this.normalizeRA(Math.atan2(y, x) / RAD / 15),
+            dec: Math.atan2(z, Math.hypot(x, y)) / RAD
+        };
+    }
+
+    /**
      * Calculate distance between two screen points
      * @param {Object} point1 - {x, y}
      * @param {Object} point2 - {x, y}

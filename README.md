@@ -17,20 +17,22 @@ A modern, high-performance web application for exploring the night sky with real
 ## ✨ Features
 
 ### 🌟 Core Functionality
-- **All 88 Constellations** and 1,627 stars down to magnitude 5, based on the Hipparcos catalog
+- **All 88 Constellations** and 1,627 stars down to magnitude 5, plus 39,784 fainter ones that appear as you zoom in, based on the Hipparcos catalog
 - **Real-time Solar System** with planets within 0.2° of NASA JPL's positions (best between 1800 and 2050)
 - **Deep Sky Objects** including galaxies, nebulae, and star clusters from the Messier catalog
+- **Black Holes** that bend the light around them as in the film Interstellar. Search for "black hole" to visit one
 - **Interactive Navigation** with smooth panning, zooming, and object following
 - **Time Controls** with playback speeds from 1 second/second to 1 year/second
 - **Search Functionality** to quickly find stars, planets, and deep sky objects
 
 ### 🚀 Performance Optimizations
-- **Smooth Rendering** with at most one draw per screen refresh
+- **WebGL 2 Rendering** that lowers its resolution on slow graphics hardware, with a simple fallback where WebGL 2 is missing
 - **Mobile Support** with touch gestures and responsive design
 - **Accessibility** with keyboard navigation and high contrast support
 
 ### 🎨 User Experience
-- **Modern UI** with clean, space-themed interface
+- **Rich Graphics** with a Milky Way, glowing stars, planets with real phases, galaxies and nebulae
+- **Modern UI** with dark glass panels
 - **Object Details** when you click a star, planet or deep sky object
 - **Help System** with comprehensive keyboard shortcuts and navigation guide
 
@@ -98,7 +100,13 @@ constellation-viewer/
 │   │   └── SearchBox.js   # Search box behavior
 │   ├── data/              # Astronomical data
 │   │   ├── ConstellationData.js # Stars and deep sky objects
-│   │   └── SkyCatalog.js  # Generated star catalog
+│   │   ├── SkyCatalog.js  # Generated star catalog
+│   │   └── faint-stars.bin # Generated faint stars
+│   ├── graphics/          # WebGL drawing
+│   │   ├── SkyRenderer.js # Draws the sky
+│   │   ├── shaders.js     # GPU programs
+│   │   ├── sizes.js       # Object sizes on screen
+│   │   └── assets.js      # Addresses of fetched files
 │   ├── utils/             # Utility functions
 │   │   ├── Constants.js   # Configuration constants
 │   │   ├── CoordinateUtils.js # Coordinate transformations
@@ -138,7 +146,7 @@ Merging into `main` publishes the site. There is no separate release step.
 2. Open a pull request. GitHub runs the tests but publishes nothing.
 3. Merge it. `.github/workflows/deploy.yml` tests, builds `dist/` and sends it to GitHub Pages.
 4. Watch the run in the [Actions tab](https://github.com/bhbmaster/constellation-viewer/actions).
-5. Open the site and check the version at the bottom of the legend, for example `v2.1.0 (abc1234)`. The second part is the commit.
+5. Open the site and check the version at the bottom of the legend, for example `v2.2.0 (abc1234)`. The second part is the commit.
 
 Browsers may keep the old page for up to 10 minutes. Reload to check for a newer one.
 

@@ -33,6 +33,23 @@ describe('SolarSystem', () => {
         expect(raOn('2025-05-01')).toBeGreaterThan(raOn('2025-04-01'));
     });
 
+    test('sunlight gives the right phases', () => {
+        // Lit fraction as seen from Earth, against JPL Horizons and almanac values
+        const lit = (name, date) => {
+            const { ra, dec } = solarSystem.getPosition(name, date);
+            const [a, d] = [ra * Math.PI / 12, dec * Math.PI / 180];
+            const toward = [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+            const light = solarSystem.getLightDirection(name, date);
+            expect(Math.hypot(...light)).toBeCloseTo(1, 6);
+            return (1 - light.reduce((sum, value, i) => sum + value * toward[i], 0)) / 2;
+        };
+        expect(lit('Moon', new Date('2024-01-11T11:57:00Z'))).toBeLessThan(0.01); // new Moon
+        expect(lit('Moon', new Date('2024-01-25T17:54:00Z'))).toBeGreaterThan(0.99); // full Moon
+        expect(lit('Moon', new Date('2024-01-18T03:53:00Z'))).toBeCloseTo(0.5, 1); // first quarter
+        expect(lit('Venus', new Date('2025-03-23T00:00:00Z'))).toBeLessThan(0.03); // between Earth and Sun
+        expect(lit('Jupiter', new Date('2024-01-01T00:00:00Z'))).toBeGreaterThan(0.98);
+    });
+
     test('returns null for unknown bodies and invalid dates', () => {
         const now = new Date();
         const invalid = new Date('invalid');

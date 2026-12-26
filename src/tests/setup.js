@@ -8,4 +8,4 @@ const createContext = () => new Proxy({ measureText: text => ({ width: text.leng
     }
 });
 
-HTMLCanvasElement.prototype.getContext = jest.fn(createContext);
+HTMLCanvasElement.prototype.getContext = jest.fn(type => (type === '2d' ? createContext() : null)) // no WebGL in jsdom;

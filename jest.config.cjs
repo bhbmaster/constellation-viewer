@@ -14,6 +14,8 @@ module.exports = {
   coverageReporters: ['text', 'lcov', 'html'],
   setupFilesAfterEnv: ['<rootDir>/src/tests/setup.js'],
   moduleNameMapper: {
+    // import.meta only exists in real modules, and tests do not fetch anything
+    '/graphics/assets\\.js$|^\\./assets\\.js$': '<rootDir>/src/tests/assetsMock.js',
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@components/(.*)$': '<rootDir>/src/components/$1',
     '^@utils/(.*)$': '<rootDir>/src/utils/$1',
