@@ -1,0 +1,125 @@
+# How Constellation Viewer works
+
+[Open the viewer](https://bhbmaster.github.io/constellation-viewer/) · [Player guide](../README.md) · [API reference](../API.md) · [Deployments](https://github.com/bhbmaster/constellation-viewer/actions/workflows/deploy.yml)
+
+Constellation Viewer combines a sky map, a 3D flight simulator and five arcade challenges in one browser page. GitHub Pages serves static files. The visitor’s device computes the sky, animates the scene, plays sound and keeps scores. There is no application server, account system or shared game database.
+
+## Screen and controls
+
+![Portrait phone layouts for the map, space flight and tonight’s sky](images/phone.jpg)
+
+| Area | What the player can do | Where to change it |
+| --- | --- | --- |
+| Find & fly | Search for an object, follow it, change layers and switch between the map and space | [SearchBox](../src/components/SearchBox.js), [ObjectSearch](../src/components/ObjectSearch.js), [StarMap](../src/components/StarMap.js) |
+| Settings gear | Adjust interaction and display preferences, including night mode and the FPS counter | [Settings](../src/components/Settings.js) |
+| Sky and object readout | Drag to look around, zoom, select a target and check its direction from home | [StarMap](../src/components/StarMap.js), [Horizon](../src/utils/Horizon.js) |
+| Explore and playback | Plan tonight, watch an eclipse, take a tour, track satellites or share a view | [Explore](../src/components/Explore.js), [Player](../src/components/Player.js) |
+| Sky weapons | Experiment with the sky, restore it or play a scored challenge | [WeaponPanel](../src/components/WeaponPanel.js), [Challenges](../src/components/Challenges.js) |
+| Time controls | Set a date, pause, reverse, change speed or return to live time | [TimeUtils](../src/utils/TimeUtils.js), [StarMap](../src/components/StarMap.js) |
+| Legend and Help | Identify symbols, find shortcuts and check the deployed version and commit | [Page markup](../src/index.html), [Help](../src/components/Help.js) |
+
+Desktop players can use the mouse, trackpad or keyboard. Try **Z** to approach a selection, **Space** to pause time and **H** to hide the panels. On phones, drag with one finger and pinch with two. **Point** uses device orientation where available. [PanelRoom](../src/components/PanelRoom.js) and [the stylesheet](../src/styles/main.css) manage panel overlap, compact layouts and orientation changes.
+
+## Game modes
+
+- **Sky map.** Choose a home base and date. Turn on the horizon to see which objects are above it. Tonight and Events use this same observer and clock.
+- **Space flight.** Leave Earth, orbit a planet, follow a station or fly through a nebula. The camera can move from planetary to galactic distances. Tours use scripted stops and captions in [Tours.js](../src/data/Tours.js).
+- **Sandbox.** Skyeater removes objects, the supernova torpedo creates a nebula, the gamma slicer cuts across the sky, the twister bends star patterns and the genesis seed creates a cluster. Restore the sky clears these simulation effects. The catalog on disk stays intact.
+- **Challenges.** Lights out in Orion and Slice the Big Dipper test aim. Chain reaction rewards finding groups of giant stars. Planet hunt is timed. Save Earth pits the player against falling rocks. Each challenge awards up to three stars.
+
+## Runtime architecture
+
+The app uses native JavaScript ES modules, HTML and CSS. WebGL 2 runs GLSL shaders on the GPU. Canvas 2D draws overlays and provides a simpler map on devices without WebGL 2, where space flight is unavailable. Web Audio generates sound. Node.js runs development tools and builds the site. The browser loads modules directly without a bundler or UI framework.
+
+```mermaid
+flowchart TD
+    Page["index.html + main.js"] --> Map["StarMap · clock, selection and view"]
+    Input["Touch, keyboard, panels and phone sensors"] --> Map
+    Data["Catalogs and orbital data"] --> Model["Positions, time and horizon math"]
+    Model --> Map
+    Map --> Sky["SkyRenderer · sky projection"]
+    Map --> Flight["SpaceView + SpaceCamera"]
+    Flight --> Space["SpaceRenderer · 3D scene"]
+    Sky --> GPU["WebGL 2 · skyCanvas"]
+    Space --> GPU
+    Map --> Overlay["Canvas 2D · starCanvas"]
+    Map --> UI["HTML panels and audio"]
+```
+
+### Trace a selection from search to screen
+
+1. [main.js](../src/main.js) creates one StarMap and connects the panels, audio, player and challenges. For debugging, the browser console exposes `window.starMap`, `window.player` and `window.challenges`.
+2. SearchBox asks ObjectSearch to rank names and designations. Selecting Saturn supplies an identity. [SolarSystem](../src/components/SolarSystem.js) calculates Saturn’s position for the simulated date.
+3. StarMap tracks selection, following and zoom. On the sky map, [CoordinateUtils](../src/utils/CoordinateUtils.js) projects right ascension and declination to pixels. In flight, [SpaceView](../src/space/SpaceView.js) uses [SpaceCamera](../src/space/SpaceCamera.js) and positions in astronomical units.
+4. [SkyRenderer](../src/graphics/SkyRenderer.js) and [SpaceRenderer](../src/graphics/SpaceRenderer.js) draw the scene. [BodyRenderer](../src/graphics/BodyRenderer.js) handles planets and moons. StarMap draws labels and selection marks over the scene. The HTML controls remain separate from both canvases.
+
+For a new weapon, follow the event from WeaponPanel through [Arsenal](../src/space/Arsenal.js) to the [weapon shaders](../src/graphics/weaponShaders.js). Keep hit tests and drawing consistent so an object hidden by an effect cannot still be selected in its old position.
+
+## Where data lives
+
+| Data | Storage and update path |
+| --- | --- |
+| Bright stars and all 88 constellation figures | [SkyCatalog.js](../src/data/SkyCatalog.js) holds 1,627 bright stars. [ConstellationData.js](../src/data/ConstellationData.js) expands names and adds deep-sky objects and black holes. |
+| Faint stars | [faint-stars.bin](../src/data/faint-stars.bin) holds 39,784 records of 12 bytes each. SkyRenderer fetches it separately. [StarMotion](../src/data/StarMotion.js) converts proper motion into position changes. |
+| Planets, moons and deep sky | [EphemerisTerms](../src/data/EphemerisTerms.js), [MoonOrbits](../src/data/MoonOrbits.js) and [Distances](../src/data/Distances.js) supply orbital terms and approximate sizes and distances. Surface images live in [textures](../src/textures/). |
+| Satellite orbits | [Satellites](../src/space/Satellites.js) downloads orbital elements from CelesTrak and caches CSV data in browser Cache Storage. [Sgp4](../src/space/Sgp4.js) computes positions. Old orbital elements lose accuracy. |
+| Preferences and scores | Browser local storage keeps settings, home base, sound preferences and challenge results. Clearing site data can erase them. They do not sync across devices through the viewer. |
+| Shared scenes | [ViewLink](../src/utils/ViewLink.js) encodes the time, camera and options after the URL’s #. A link can include home coordinates when the horizon is shown. Check the location before sharing. |
+
+The 41,411 catalog stars are separate from stars generated for visual effects. For accuracy limits, see [How real is it?](../README.md#how-real-is-it). For catalog refreshes, see the [generator guide](../scripts/README.md) and [source credits](../THIRD_PARTY_NOTICES.md).
+
+## Hosting and deployment
+
+| Setting | Value |
+| --- | --- |
+| Source | [bhbmaster/constellation-viewer](https://github.com/bhbmaster/constellation-viewer) |
+| Hosting | GitHub Pages, built and deployed by GitHub Actions |
+| Production URL | https://bhbmaster.github.io/constellation-viewer/ |
+| Publish trigger | Push or merge to `main`, or manual dispatch of [Deploy to GitHub Pages](../.github/workflows/deploy.yml) |
+| Published files | Contents of `dist/` from the Pages artifact |
+| Release identity | Version from [package.json](../package.json) and the first seven characters of the commit hash |
+
+1. [Pull request checks](../.github/workflows/test.yml) install dependencies with Node 24 and run Jest and ESLint. Pushes to `develop` also run these checks.
+2. On `main`, the deployment job runs `npm ci`, `npm test` and `npm run build`. A failed test stops publication.
+3. [build.mjs](../scripts/build.mjs) recreates `dist/` from `src/`, excludes tests, includes third-party notices and adds module preload links. It puts code, styles and data in a version-and-commit directory. The entry page and textures keep stable paths.
+4. Actions uploads the artifact and deploys it to the `github-pages` environment. Open Help or the legend and compare the displayed commit with the successful workflow run. A release tag labels a commit separately. See the [release checklist](../README.md#release-a-new-version).
+
+Keep asset URLs relative. The viewer lives under `/constellation-viewer/`, so a root-relative URL such as `/data/faint-stars.bin` would point outside the project. If a cached entry page requests a missing main module, the build adds a one-time reload with a fresh query string.
+
+## Visitor counts
+
+Open [Cloudflare Web Analytics](https://dash.cloudflare.com/) and choose **Web Analytics → bhbmaster.github.io**. Select the date range and use the path filter for `/constellation-viewer/` if other projects use the same hostname. Page views count loads. Visits can include repeat visits by the same person. [GitHub repository traffic](https://github.com/bhbmaster/constellation-viewer/graphs/traffic) measures visits to the source repository.
+
+The Pages workflow reads the public site token from the [Actions repository variable](https://github.com/bhbmaster/constellation-viewer/settings/variables/actions) `CF_WEB_ANALYTICS_TOKEN`. When set, the build inserts Cloudflare’s script into the generated page. The browser reports metrics directly to Cloudflare. GitHub still hosts the files. No GitHub access grant, DNS change or private Cloudflare API key is required. See [Cloudflare’s manual setup](https://developers.cloudflare.com/web-analytics/get-started/) and [data collection notes](https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/).
+
+To turn analytics off, remove the variable and run the Pages workflow again on `main`. To re-enable it, restore the public site token and rebuild. A local development server serves unmodified source. Script blockers can prevent visits from appearing, and historical visits before setup cannot be recovered.
+
+## Develop and troubleshoot
+
+Use Node.js 24 to match CI. Run from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:8000](http://localhost:8000/). After editing, run these checks.
+
+```sh
+npm run lint
+npm test
+npm run build
+npx http-server dist -p 8001
+```
+
+The second server previews the generated site on port 8001. Test a selection, time playback, the transition into space and back, and the compact phone layout. Check the FPS display while moving the camera.
+
+| Symptom | First check |
+| --- | --- |
+| Old version online | Compare the version in Help with the latest successful Pages run. Check the build and deploy jobs separately. |
+| Map works but flight is unavailable | Check WebGL 2 support and browser hardware acceleration. |
+| Missing faint stars or textures | Look for failed asset requests in the browser Network panel and check the project-relative URL. |
+| Satellite passes look wrong | Check home base, simulated time and the age of CelesTrak data. |
+| Empty analytics dashboard | Verify the deployed HTML contains `data-cf-beacon`, then check that the script and reporting request succeed. Allow time for processing. |
+
+For a production regression, revert the offending change through a pull request, let the workflow redeploy and verify the new commit in the viewer.

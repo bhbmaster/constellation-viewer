@@ -4,6 +4,8 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 
 **[Open it in your browser](https://bhbmaster.github.io/constellation-viewer)**. There is nothing to install, and it works on phones too.
 
+[How it works — game layout, architecture, hosting and analytics](docs/architecture.md)
+
 ![The Milky Way seen from above, with the Sun marked in one of its arms](docs/images/milky-way.jpg)
 
 |  |  |
