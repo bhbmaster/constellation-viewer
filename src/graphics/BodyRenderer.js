@@ -75,7 +75,9 @@ export class BodyRenderer {
         const byDistance = bodies
             .map(body => ({ ...body, distance: length(body.center) }))
             .sort((a, b) => b.distance - a.distance);
-        for (const body of byDistance) this.drawBody(body, bodies, camera, { time, ratio, haloSize });
+        for (const body of byDistance) {
+            if (!body.isUnderfoot) this.drawBody(body, bodies, camera, { time, ratio, haloSize });
+        }
 
         gl.depthMask(false);
         for (const line of lines) this.drawLine(line, camera, ratio);
@@ -90,12 +92,14 @@ export class BodyRenderer {
         const isSun = type === 'sun';
         // A star as far away as the others is only a point. The Sun dazzles from anywhere near it.
         const glare = isSun ? ratio * Math.max(3, Math.min(14, 3 - (body.magnitude ?? -27) * 0.4)) : 1;
-        const around = isSun ? Math.max(haloSize, 9 * glare / pixels) : AIR[name]?.[2] ?? 0;
+        // bare: seen from the ground, where the air and eclipses are drawn separately
+        const around = body.bare ? 0 : isSun ? Math.max(haloSize, 9 * glare / pixels) : AIR[name]?.[2] ?? 0;
         // Behind the camera, also with its glow
         if (center[2] < -radius * Math.max(Math.min(around, 40), 2.4)) return;
 
         if (pixels < SMALLEST_DISC * ratio && !isSun) {
-            this.drawDot(body, camera, ratio, scale(tint, 1.4 * Math.min(1, 0.35 + pixels / ratio)));
+            this.drawDot({ ...body, sizeInPixels: body.shine ? 1.6 + body.shine : undefined }, camera, ratio,
+                scale(tint, body.shine ? 0.8 + body.shine : 1.4 * Math.min(1, 0.35 + pixels / ratio)));
             return;
         }
 
@@ -112,7 +116,7 @@ export class BodyRenderer {
         const uniforms = {
             ...camera, u_kind: isSun ? 0 : KINDS[name] ?? PLAIN_MOON, u_center: toBody(center), u_radius: radius,
             u_axisX: axes[0], u_axisY: axes[1], u_axisZ: axes[2], u_flat: flat, u_light: light, u_tint: tint,
-            u_time: time, u_pixels: pixels, u_boost: 1,
+            u_time: time, u_pixels: pixels, u_boost: body.boost ?? 1,
             u_sunSize: body.sun ? SUN_RADIUS / length(subtract(body.sun, center)) : 0
         };
         const shades = this.findShades(body, bodies).map(other => [

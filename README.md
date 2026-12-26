@@ -52,6 +52,14 @@ Five weapons fire across any number of light years and hit whatever you aim at.
 
 **Restore the sky** brings everything back.
 
+### Watch eclipses and other events
+
+![The total eclipse of April 8, 2024, seen from Dallas](docs/images/eclipse.jpg)
+
+**Events** finds eclipses, meteor showers, planets that meet and evenings full of planets, in any year. It tells you what your home base will see and lets you watch: the Moon covers the Sun, the sky darkens, the diamond ring flashes and the corona appears. A player with captions runs through hours in about a minute.
+
+You can also jump to famous ones, such as the 2024 eclipse over Texas, the 2012 transit of Venus or the 1919 eclipse that made Einstein famous. Lunar and solar eclipses match NASA's published times to within about 10 seconds in the cases tested.
+
 ### Keep and share it
 
 **Share** copies a link to exactly what you see: the place, the direction and the moment. It also takes pictures up to 7680 × 4320, with or without names and lines, for a wallpaper or a poster.

@@ -51,7 +51,7 @@ export function sightLine(solarSystem, name, date, stand) {
     const AU = 149597870.7;
     if (name === 'Moon') return subtract(scale(solarSystem.getMoonVector(days), AU), stand.position);
     const from = solarSystem.getEarth(days);
-    const target = name === 'Sun' ? [0, 0, 0] : solarSystem.getHeliocentric(name, days);
+    const target = name === 'Sun' ? [0, 0, 0] : solarSystem.getSeenPlanet(name, days, from);
     return subtract(scale(subtract(target, from), AU), stand.position);
 }
 

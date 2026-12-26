@@ -73,6 +73,11 @@ export class Explore {
         this.refresh();
     }
 
+    /** Open a feature by its name */
+    openById(id) {
+        for (const feature of this.buttons.keys()) if (feature.id === id) this.open(feature);
+    }
+
     /** Fill the open panel again */
     refresh() {
         if (!this.current) return;

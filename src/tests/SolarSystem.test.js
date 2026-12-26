@@ -1,5 +1,7 @@
 // Tests for SolarSystem
 import { SolarSystem } from '../components/SolarSystem.js';
+import { TimeUtils } from '../utils/TimeUtils.js';
+import { deltaT } from '../utils/Ephemeris.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { dot, length, normalize, scale, subtract } from '../utils/Vector.js';
 
@@ -32,9 +34,12 @@ describe('SolarSystem', () => {
         // Positions relative to the planet in km on 2026-12-26 from JPL Horizons, and the largest error in degrees
         ['Io', 'Jupiter', [231792.6, -317585.6, -147886.6], 1], ['Titan', 'Saturn', [-1214115.3, 313485.7, 86551.9], 0.5],
         ['Triton', 'Neptune', [-190357.3, 6522.8, 299244.8], 9], ['Deimos', 'Mars', [-20924.9, -8829.3, 5857.3], 2.5],
-        ['Moon', 'Earth', [-186905.7, 277042.9, 131970.9], 0.01]
+        ['Moon', 'Earth', [-186905.7, 277042.9, 131970.9], 0.007]
     ])('%s is where JPL Horizons has it', (name, planet, expected, limit) => {
-        const system = solarSystem.getSystem(new Date('2026-12-26T00:00:00Z'));
+        // Horizons tells where things were at that moment of uniform time. We show them when their light arrives.
+        const moment = Date.parse('2026-12-26T00:00:00Z') - deltaT(2027) * 1000;
+        const days = TimeUtils.getDaysSinceJ2000(new Date(moment));
+        const system = solarSystem.getSystem(new Date(moment + (days - solarSystem.whenLightLeft(planet, days)) * 86400000));
         const find = wanted => system.find(body => body.name === wanted).position;
         const offset = scale(subtract(find(name), find(planet)), 149597870.7);
         const angle = Math.acos(dot(normalize(offset), normalize(expected))) * 180 / Math.PI;
@@ -49,7 +54,7 @@ describe('SolarSystem', () => {
             const orbit = solarSystem.getOrbit(name, date);
             const center = type === 'moon' ? system.find(body => body.name === parent).position : [0, 0, 0];
             const size = length(orbit[0]);
-            expect(length(subtract(orbit[(orbit.length - 1) / 2], subtract(position, center))) / size).toBeLessThan(1e-4);
+            expect(length(subtract(orbit[(orbit.length - 1) / 2], subtract(position, center))) / size).toBeLessThan(2e-4);
             expect(length(subtract(orbit.at(-1), orbit[0])) / size).toBeLessThan(name === 'Moon' ? 0.2 : 0.02);
         }
     });

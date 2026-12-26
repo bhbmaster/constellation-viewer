@@ -11,7 +11,7 @@ describe('links to a view', () => {
         });
         expect(text).toMatch(/^[\x20-\x7e]+$/);
         expect(readView(`#${text}`)).toEqual({
-            date, options, space: null, map: { ra: 5.6, dec: -1.25, zoom: 3.2 }, selected: { type: 'nebula', name: 'M42 (Orion Nebula)' },
+            date, options, space: null, watch: null, map: { ra: 5.6, dec: -1.25, zoom: 3.2 }, selected: { type: 'nebula', name: 'M42 (Orion Nebula)' },
             home: { name: 'São Paulo', latitude: -23.55, longitude: -46.63 }
         });
     });
@@ -23,6 +23,17 @@ describe('links to a view', () => {
         expect(view.map).toBeNull();
     });
 
+    test('a telescope keeps its place and what it follows', () => {
+        const watch = { place: { name: 'Dallas', latitude: 32.777, longitude: -96.797 }, field: 2, turned: [0.01, -0.003], aim: null };
+        const text = writeView({ date, options, watch, selected: { type: 'sun', name: 'Sun' } });
+        expect(readView(text)).toMatchObject({ watch, map: null, space: null, selected: { type: 'sun', name: 'Sun' } });
+        const wide = { place: watch.place, field: 82, turned: [0, 0], aim: { azimuth: 45, altitude: 60 } };
+        expect(readView(writeView({ date, options, watch: wide })).watch).toEqual(wide);
+        expect(readView(writeView({ date, options, watch: { ...watch, place: null } })).watch.place).toBeNull();
+        expect(readView('#from=95,0,Nowhere&view=1,0,0')).toBeNull();
+        expect(readView('#from=space&view=0,0,0')).toBeNull();
+    });
+
     test.each([
         '', '#', '#help', '#map=1,2', '#map=NaN,2,3', '#map=5,95,1', '#map=5,5,-1', '#at=1,2,3', '#at=1,2,3&turn=0,0,0,0', '#at=1e99,2,3&turn=0,0,0,1'
     ])('ignores %s', (hash) => {
@@ -31,7 +42,7 @@ describe('links to a view', () => {
 
     test('leaves out parts that make no sense', () => {
         const view = readView('#map=1,2,3&time=soon&show=<script>&object=script:alert&home=999,5,Nowhere');
-        expect(view).toEqual({ date: null, map: { ra: 1, dec: 2, zoom: 3 }, space: null, options: null, selected: null, home: null });
+        expect(view).toEqual({ date: null, map: { ra: 1, dec: 2, zoom: 3 }, space: null, watch: null, options: null, selected: null, home: null });
         expect(readView('#map=1,2,3&time=9999999-01-01T00:00:00Z').date).toBeNull();
     });
 });

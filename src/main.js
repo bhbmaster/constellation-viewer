@@ -2,6 +2,8 @@
 import { StarMap } from './components/StarMap.js';
 import { setupHomeBase } from './components/HomeBase.js';
 import { Explore } from './components/Explore.js';
+import { setupEvents } from './components/Events.js';
+import { Player } from './components/Player.js';
 import { setupPlaces } from './components/Places.js';
 import { setupSearch } from './components/SearchBox.js';
 import { setupShare } from './components/Share.js';
@@ -30,7 +32,9 @@ try {
     setupHomeBase(starMap);
     setupWeapons(starMap);
     const explore = new Explore(starMap);
+    const player = new Player(starMap, () => explore.openById('photo'));
     setupTonight(starMap, explore);
+    setupEvents(starMap, explore, player);
     setupShare(starMap, explore);
     window.starMap = starMap; // handy in the browser console
 } catch (error) {

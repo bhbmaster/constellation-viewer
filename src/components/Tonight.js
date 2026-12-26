@@ -8,12 +8,20 @@ const HEIGHT = 24;
 
 /** Write clock times for a place. Falls back to the clock of the map where the time zone is unknown. */
 export function clockOf(starMap) {
-    const zone = starMap.homeBase.zone ?? (starMap.selectedTimezone === 'local' ? undefined : starMap.selectedTimezone);
+    // Some places have no zone of their own in the list
+    return clockFor(starMap.homeBase.zone || (starMap.selectedTimezone === 'local' ? undefined : starMap.selectedTimezone));
+}
+
+/** Clock times in a time zone, or in that of this device */
+export function clockFor(zone) {
     const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' });
     const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric' });
+    const precise = new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
     const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return {
         zone, time: value => time.format(new Date(value)), day: value => day.format(new Date(value)),
+        precise: value => `${precise.format(new Date(value))}${zone === 'UTC' ? ' UTC' : ''}`,
+        zoneNote: zone === 'UTC' ? ' UTC' : zone && zone !== own ? ' local time' : '',
         note: zone && zone !== own ? `Times are in the time zone of ${zone.split('/').pop().replace(/_/g, ' ')}.` : ''
     };
 }

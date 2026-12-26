@@ -52,6 +52,18 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 
 `standOn(place, date)` gives the directions up, north and east for a `{ latitude, longitude }`, and `sightLine(solarSystem, name, date, stand)` the way from there to a body. `altitudeOf`, `azimuthOf`, `crossings` (rise and set times) and `litPart` work with them. `planNight(solarSystem, place, date)` in `src/components/NightPlan.js` puts them together for a whole night.
 
+## Sky events
+
+`src/components/Eclipses.js` finds eclipses (`findSolarEclipses`, `findLunarEclipses`, `findTransits`) between two times in ms, and tells what they look like from a place (`seeFrom`, `seeMoonFrom`). `pathOfShadow` gives the line along which the middle of the Moon's shadow runs. `findEvents(solarSystem, place, from, to, family)` in `src/components/SkyEvents.js` adds meteor showers, meetings and lineups.
+
+## Telescope (`src/space/Telescope.js`)
+
+`starMap.space.watch(place, object, field)` looks at something from a place on Earth, with a view that is `field` degrees wide. Air, ground and eclipses are drawn by `SpaceRenderer.drawGround`. With `place = null` the telescope floats above the air.
+
+## Player (`src/components/Player.js`)
+
+`player.playEvent({ title, from, to, rate(time), caption(time), marks, onClose })` runs time from start to end, and `player.playTour({ title, stops, onClose })` goes from stop to stop. Closing it brings back the view from before.
+
 ## Panels (`src/components/Explore.js`)
 
 `explore.add({ id, label, title, hint, render(body), onClose })` adds a button and its panel. `render` fills the panel each time it opens and on `explore.refresh()`. `starMap.onChange(listener)` is called when the time or the home base changes.

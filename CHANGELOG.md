@@ -5,6 +5,19 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-26
+
+### Added
+- **Events**: solar and lunar eclipses, transits of Mercury and Venus, nine meteor showers, planets that meet, and evenings or mornings with four or five planets, for any year. Each one says what your home base will see
+- **Watch them happen**: a telescope on the ground shows the Moon cover the Sun, the diamond ring, the corona, the darkening sky, the red Moon in the shadow of Earth, and meteors falling from their radiant. A player with a timeline and captions runs through it
+- **From space**: the shadow of the Moon crosses Earth, with its path as a line
+- Famous events to jump to, among them April 8, 2024 from Dallas, the 2012 transit of Venus and the 1919 eclipse that confirmed Einstein's theory
+- Share links work for telescope views too
+
+### Changed
+- Planets and their moons are shown where they are seen from Earth, which takes the travel time of light into account
+- The shadow of Earth on the Moon has its real size, a red core and a bluish edge
+
 ## [3.1.0] - 2026-12-26
 
 ### Added

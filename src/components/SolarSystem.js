@@ -40,6 +40,7 @@ const SHAPES = {
     Neptune: { km: 24764, flat: 0.01708, pole: [299.36, 43.46], turn: [249.978, 541.1397757] }
 };
 const MOONLIGHT = 1.28 / 86400; // days that light takes from the Moon to us
+const LIGHT_PER_AU = 499.004784 / 86400; // days that light takes for the distance from the Sun to Earth
 const EARTH_SHARE = 1 / 82.3006; // the Moon's part of the mass of Earth and Moon together
 const ORBIT_POINTS = 256;
 
@@ -127,8 +128,9 @@ export class SolarSystem {
         if (name === 'Sun') return this.getSunPosition(date);
         if (MOONS[name]) {
             const days = TimeUtils.getDaysSinceJ2000(date);
-            const planet = this.getHeliocentric(MOONS[name].parent, days);
-            const moon = add(planet, moonOffset(MOON_ORBITS[name], days));
+            const { parent } = MOONS[name];
+            const then = this.whenLightLeft(parent, days);
+            const moon = add(this.getHeliocentric(parent, then), moonOffset(MOON_ORBITS[name], then));
             return { ...toSky(subtract(moon, this.getEarth(days))), name };
         }
         return this.getPlanetPosition(name, date);
@@ -166,6 +168,29 @@ export class SolarSystem {
     }
 
     /**
+     * Where the Moon appears, from the center of Earth (AU). Earth and Moon rush around the Sun while the light is on
+     * its way between them, which moves shadows by the width of a small city. When the Sun is eclipsed, the light
+     * passes the Moon first, so the Moon is seen slightly behind. When the Moon is eclipsed, the light passes
+     * Earth first, so the Moon meets the shadow slightly ahead.
+     */
+    getSeenMoon(days, moon = this.getMoonVector(days), earth = this.getEarth(days, moon)) {
+        const speed = scale(subtract(this.getEarth(days + 0.01), earth), 1 / 0.01);
+        const towardSun = -dot(normalize(moon), normalize(earth)); // 1 at new Moon, -1 at full Moon
+        return subtract(moon, scale(speed, MOONLIGHT * towardSun));
+    }
+
+    /** Moment (days since J2000) at which the light left a planet that reaches Earth now */
+    whenLightLeft(planet, days, earth = this.getEarth(days)) {
+        if (planet === 'Earth') return days;
+        return days - length(subtract(this.getHeliocentric(planet, days), earth)) * LIGHT_PER_AU;
+    }
+
+    /** Position of a planet from the Sun (AU) as it is seen from Earth now, up to a few hours old */
+    getSeenPlanet(planet, days, earth = this.getEarth(days)) {
+        return this.getHeliocentric(planet, this.whenLightLeft(planet, days, earth));
+    }
+
+    /**
      * Position relative to the Sun
      * @param {string} name - Planet name. 'Earth' gives the balance point of Earth and Moon
      * @param {number} days - Days since J2000 on ordinary clocks
@@ -189,25 +214,24 @@ export class SolarSystem {
             const { km, flat } = SHAPES[name] ?? { km: MOON_ORBITS[name].radius * AU, flat: 0 };
             bodies.push({ name, type, parent, position, radius: km / AU, flat, axes, color });
         };
-        const spin = name => (name === 'Earth' ? axesOfEarth(days) : axesFromPole(SHAPES[name].pole, SHAPES[name].turn, days));
+        const spin = (name, then = days) => (name === 'Earth' ? axesOfEarth(days) : axesFromPole(SHAPES[name].pole, SHAPES[name].turn, then));
 
         include('Sun', 'sun', null, [0, 0, 0], BODIES.Sun.color, spin('Sun'));
         const moonVector = this.getMoonVector(days);
+        const earth = this.getEarth(days, moonVector);
         for (const name of Object.keys(ORBITS)) {
-            const position = name === 'Earth' ? this.getEarth(days, moonVector) : this.getHeliocentric(name, days);
-            include(name, 'planet', 'Sun', position, BODIES[name]?.color ?? '#7DB4FF', spin(name));
+            const then = this.whenLightLeft(name, days, earth);
+            const position = name === 'Earth' ? earth : this.getHeliocentric(name, then);
+            include(name, 'planet', 'Sun', position, BODIES[name]?.color ?? '#7DB4FF', spin(name, then));
             if (name === 'Earth') {
                 const pole = normalize([0, -Math.sin(OBLIQUITY), Math.cos(OBLIQUITY)]);
-                // Earth and Moon rush around the Sun while the light is on its way, so the Moon is seen slightly behind.
-                // During an eclipse this moves the shadow by the width of a small city.
-                const later = this.getEarth(days + 0.01);
-                const seen = subtract(moonVector, scale(subtract(later, position), MOONLIGHT / 0.01));
+                const seen = this.getSeenMoon(days, moonVector, position);
                 include('Moon', 'moon', 'Earth', add(position, seen), BODIES.Moon.color,
                     axesFacing(scale(moonVector, -1), pole));
             }
             for (const [moonName, orbit] of Object.entries(MOON_ORBITS)) {
                 if (orbit.parent !== name) continue;
-                const offset = moonOffset(orbit, days);
+                const offset = moonOffset(orbit, then);
                 include(moonName, 'moon', name, add(position, offset), MOONS[moonName].color,
                     axesFacing(scale(offset, -1), orbit.pole));
             }
@@ -222,7 +246,8 @@ export class SolarSystem {
      * @returns {Array} Points [x, y, z] in AU relative to the Sun, or to the planet for a moon
      */
     getOrbit(name, date) {
-        const days = TimeUtils.getDaysSinceJ2000(date);
+        const now = TimeUtils.getDaysSinceJ2000(date);
+        const days = name === 'Moon' ? now : this.whenLightLeft(MOONS[name]?.parent ?? name, now);
         const period = name === 'Moon' ? 27.321582 : null;
         return Array.from({ length: ORBIT_POINTS + 1 }, (_, i) => {
             const u = i / ORBIT_POINTS * 2 - 1;
@@ -247,7 +272,7 @@ export class SolarSystem {
         if (BODIES[planetName]?.type !== 'planet' || !TimeUtils.isValidDate(date)) return null;
 
         const days = TimeUtils.getDaysSinceJ2000(date);
-        return { ...toSky(subtract(this.getHeliocentric(planetName, days), this.getEarth(days))), name: planetName };
+        return { ...toSky(subtract(this.getSeenPlanet(planetName, days), this.getEarth(days))), name: planetName };
     }
 
     /**

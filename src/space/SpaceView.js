@@ -1,6 +1,8 @@
 // Flight through space: input, movement, travel to objects, and labels. The picture itself comes from
 // SpaceRenderer. StarMap owns the date, the display options and the selected object.
+import { BODIES } from '../components/SolarSystem.js';
 import { SpaceCamera } from './SpaceCamera.js';
+import { Telescope, focalFor } from './Telescope.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
 import { FIGURES, MOVING_STARS, starPosition } from '../data/StarMotion.js';
@@ -77,6 +79,9 @@ export class SpaceView {
         this.active = false;
         this.target = null; // object we circle around, or null when flying freely
         this.anchor = null; // name of the body that carries us along
+        this.telescope = null; // set while looking up from the surface of Earth
+        this.meteors = null; // Meteors of a shower that is watched
+        this.path = null; // places on Earth along which the shadow of the Moon runs: [{latitude, longitude}]
         this.pressed = new Set();
         this.velocity = [0, 0, 0]; // smoothed movement along right, up and forward, from -1 to 1
         this.push = 0; // way toward the target that the wheel still has to go, as in dolly
@@ -142,6 +147,26 @@ export class SpaceView {
         this.target = way && dot(normalize(way), this.camera.axes.forward) > 0.999 ? target : null;
     }
 
+    /**
+     * Look at something through a telescope on Earth
+     * @param {Object|null} place - {name, latitude, longitude}, or null to stay above the air
+     * @param {Object|null} object - What to follow
+     * @param {number} field - Width of the view in degrees
+     * @param {Object} [aim] - {azimuth, altitude}: a fixed part of the sky to look at, without an object
+     */
+    watch(place, object, field, aim = null) {
+        const wasActive = this.active;
+        this.enter();
+        if (!this.active) return;
+        this.stopDrifting();
+        this.target = null;
+        this.telescope = new Telescope(place, object, field, aim);
+        this.map.selectedObject = object;
+        this.updateWorld();
+        if (wasActive) this.fade();
+        this.map.updateDisplay();
+    }
+
     /** Go back to the sky as seen from Earth, looking the same way */
     leave() {
         if (!this.active) return;
@@ -150,6 +175,7 @@ export class SpaceView {
         document.body.classList.remove('in-space');
         this.pressed.clear();
         this.target = null;
+        this.telescope = null;
         const { ra, dec } = toSky(this.camera.axes.forward);
         this.map.viewCenter = { ra, dec: CoordinateUtils.clampDec(dec) };
         this.map.followingObject = null;
@@ -378,6 +404,7 @@ export class SpaceView {
     }
 
     stopDrifting() {
+        this.telescope = null;
         this.velocity = [0, 0, 0];
         this.push = 0;
         this.spin = null;
@@ -387,6 +414,10 @@ export class SpaceView {
     /** Fly freely instead of circling around the target */
     release() {
         this.target = null;
+        if (this.telescope) {
+            this.telescope = null; // take off from there
+            this.fade();
+        }
         this.camera.flight = null;
         this.map.updateObjectInfo();
     }
@@ -518,6 +549,10 @@ export class SpaceView {
 
     /** Move sideways, so that things at the distance of the target follow the pointer */
     slide(dx, dy) {
+        if (this.telescope) {
+            this.drag(dx, dy);
+            return;
+        }
         this.camera.flight = null;
         const distance = this.target ? length(subtract(this.camera.position, this.locate(this.target).position)) : this.nearest.distance;
         const step = distance / this.focal();
@@ -534,7 +569,8 @@ export class SpaceView {
     /** Circle around the target, or look around when flying freely */
     drag(dx, dy, look) {
         if (this.camera.flight) this.camera.flight = null;
-        if (this.target && !look) this.camera.circle(this.locate(this.target).position, -dx * 0.005, -dy * 0.005);
+        if (this.telescope) this.telescope.turn(dx / this.focal(), dy / this.focal());
+        else if (this.target && !look) this.camera.circle(this.locate(this.target).position, -dx * 0.005, -dy * 0.005);
         else this.camera.turn(dx / this.focal(), dy / this.focal());
         this.map.requestRender();
     }
@@ -542,7 +578,8 @@ export class SpaceView {
     /** Move toward what is in front, or away from it, by a share of the distance to it */
     dolly(amount) {
         if (this.camera.flight) this.camera.flight = null;
-        if (this.target) {
+        if (this.telescope) this.telescope.zoom(amount);
+        else if (this.target) {
             const { position, radius } = this.locate(this.target);
             const offset = subtract(this.camera.position, position);
             const distance = length(offset);
@@ -568,7 +605,7 @@ export class SpaceView {
         const has = name => (this.pressed.has(name) ? 1 : 0);
         const pace = has('boost') ? 4 : has('careful') ? 0.2 : 1;
         const roll = has('rollRight') - has('rollLeft');
-        if (roll) this.camera.turn(0, 0, roll * seconds * 1.1);
+        if (roll && !this.telescope) this.camera.turn(0, 0, roll * seconds * 1.1);
         const look = [has('lookLeft') - has('lookRight'), has('lookUp') - has('lookDown')];
         const isLooking = Boolean(look[0] || look[1]);
         const turning = 480 * seconds * Math.min(pace, 2);
@@ -610,8 +647,8 @@ export class SpaceView {
         const before = this.camera.position;
         const rush = this.camera.stepFlight(seconds);
         const moved = this.applyKeys(seconds) || rush > 0;
-        const isShooting = this.map.arsenal.step(now);
-        if (moved) {
+        const isShooting = [this.map.arsenal.step(now), this.meteors?.step(now)].some(Boolean);
+        if (moved && !this.telescope) {
             this.nearest = this.findNearest();
             this.avoidCollision();
         }
@@ -629,6 +666,7 @@ export class SpaceView {
     // ---------------------------------------------------------------- Drawing
 
     focal() {
+        if (this.telescope) return focalFor(this.telescope.field, Math.min(this.map.size.width, this.map.size.height));
         return Math.min(this.map.size.width, this.map.size.height) * VIEW_SHARE;
     }
 
@@ -638,6 +676,9 @@ export class SpaceView {
         this.updateWorld();
         const { map, camera } = this;
         const { sky, size } = map;
+        const { telescope } = this;
+        const earth = this.body('Earth');
+        telescope?.point(camera, map.currentDate, earth, telescope.object ? this.locate(telescope.object).position : [0, 0, 0]);
         this.nearest = this.findNearest();
         const { nearest } = this;
         this.anchor = this.findAnchor();
@@ -657,7 +698,7 @@ export class SpaceView {
         const isShown = object => arsenal.shows(object, object.position, position);
         const bodies = this.system
             .filter(body => (body.type === 'sun' || sunDistance < 5000) && isShown(body))
-            .map(body => (body.type === 'sun' ? { ...body, magnitude: magnitude(sunDistance) } : body));
+            .map(body => ({ ...body, magnitude: body.type === 'sun' ? magnitude(sunDistance) : undefined }));
         if (nearest.star) {
             // A star close by turns from a point into a sphere
             const { absolute, radius } = describeStar(nearest.star, length(nearest.center));
@@ -671,8 +712,20 @@ export class SpaceView {
             }
         }
 
-        const orbits = map.showOrbits && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
-        const strength = map.showConstellations ? 0.16 / (1 + sunDistance / LIGHT_YEAR / 400) : 0;
+        const ground = telescope?.describe(position, name => this.body(name), this.years);
+        if (telescope) {
+            for (const body of bodies) {
+                body.bare = true;
+                body.isUnderfoot = body.name === 'Earth'; // drawn as the ground, but it still throws its shadow
+                if (BODIES[body.name]) body.shine = MathUtils.clamp(1.4 - BODIES[body.name].mag * 0.45, 0.2, 3);
+                if (body.name === 'Sun') body.boost = 0.95;
+                if (body.name === 'Moon' && ground) body.boost = ground.moonBoost;
+            }
+        }
+
+        const orbits = map.showOrbits && !telescope && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
+        if (this.path && !telescope) orbits.push(this.describePath(earth));
+        const strength = map.showConstellations && !(telescope?.field < 12) ? 0.16 / (1 + sunDistance / LIGHT_YEAR / 400) : 0;
         const figures = strength > 0.01
             ? this.lines.flatMap(({ from, to }) => this.cutLine(from, to, strength))
             : [];
@@ -687,12 +740,13 @@ export class SpaceView {
             damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,
             warpFocus: heading ? [heading.x - size.width / 2, size.height / 2 - heading.y] : [0, 0],
-            sunVisible: bodies.some(body => body.name === 'Sun') && !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
+            ground, sunVisible: !telescope && bodies.some(body => body.name === 'Sun') && !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
         }, map.animated ? now / 1000 : 20);
 
         this.labelEverything(bodies, project, focal);
-        this.markHomeBase(project, focal);
+        if (!telescope) this.markHomeBase(project, focal);
         this.drawSelection(project, focal);
+        if (this.meteors && ground) this.meteors.draw(map.ctx, project, position, { now, up: ground.up, light: ground.light });
         this.updateStatus();
     }
 
@@ -706,6 +760,14 @@ export class SpaceView {
         const seen = points.map(point => arsenal.seesPoint(point, eye));
         return points.slice(1).flatMap((point, i) =>
             (seen[i] && seen[i + 1] ? [{ from: points[i], to: point, light }] : []));
+    }
+
+    /** The way of the shadow over Earth as a line just above the ground */
+    describePath({ position, axes, radius }) {
+        return {
+            origin: position, color: [1, 0.35, 0.12], strength: 1,
+            points: this.path.map(place => ({ at: scale(placeOnBody(place, axes), radius * 1.004), light: 0.9 }))
+        };
     }
 
     describeOrbits(bodies, focal) {
@@ -746,23 +808,24 @@ export class SpaceView {
     labelEverything(bodies, project, focal) {
         const { map } = this;
         const { size } = map;
-        const large = bodies.filter(({ position, radius }) =>
+        const large = bodies.filter(({ position, radius, isUnderfoot }) => !isUnderfoot &&
             radius / length(subtract(position, this.camera.position)) * focal > 6);
         const place = (object, point, radius, label) => {
             const at = project(point);
             if (!at || at.x < -40 || at.y < -40 || at.x > size.width + 40 || at.y > size.height + 40) return;
-            if (this.isHidden(point, large)) return;
+            if (this.isHidden(point, large) || this.telescope?.isBelowGround(subtract(point, this.camera.position))) return;
             // Up close we see less than half of a ball, and its edge looks wider
             const pixels = radius / Math.sqrt(Math.max(at.z * at.z - radius * radius, at.z * at.z * 0.02)) * focal;
             this.marks.push({ object, x: at.x, y: at.y, pixels });
             // Something that fills the window needs no name on it
-            if (!label || pixels > size.height * 0.45) return;
+            if (!label || pixels > size.height * (this.telescope ? 0.05 : 0.45)) return;
             map.addLabel(object.name, at.x, at.y - Math.max(pixels, 3) - 8, {
                 align: 'center', fallbackY: at.y + Math.max(pixels, 3) + 18, ...label
             });
         };
 
         for (const body of bodies) {
+            if (body.isUnderfoot) continue;
             const { name, type, parent, color, position, radius } = body;
             const isMoon = type === 'moon';
             if (isMoon) {
@@ -886,6 +949,10 @@ export class SpaceView {
     }
 
     updateStatus() {
+        if (this.telescope) {
+            this.map.showSpaceStatus(this.telescope.status.join('\n'));
+            return;
+        }
         const lines = [];
         const object = this.map.selectedObject;
         const distanceTo = place => Math.max(0, length(subtract(place.position, this.camera.position)) - place.radius);
