@@ -70,6 +70,11 @@ body {
     left: 10px;
     width: 240px;
     z-index: 110; /* search results may reach other panels */
+    max-height: calc(100vh - 78px); /* the weapons stay in reach below */
+    max-height: calc(100dvh - 78px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(160, 180, 255, 0.35) transparent;
 }
 
 .controls label {
@@ -357,6 +362,16 @@ input:disabled {
 .explore button[aria-expanded="true"] {
     background: rgba(80, 120, 230, 0.55);
     border-color: rgba(160, 190, 255, 0.6);
+}
+
+/* A switch, not a panel: struck out while it is off */
+.explore button[aria-pressed="true"] {
+    color: #bcd2ff;
+    border-color: rgba(160, 190, 255, 0.6);
+}
+
+.explore button[aria-pressed="false"] .icon path + path {
+    display: none;
 }
 
 .icon {

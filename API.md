@@ -56,6 +56,12 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 
 `src/components/Eclipses.js` finds eclipses (`findSolarEclipses`, `findLunarEclipses`, `findTransits`) between two times in ms, and tells what they look like from a place (`seeFrom`, `seeMoonFrom`). `pathOfShadow` gives the line along which the middle of the Moon's shadow runs. `findEvents(solarSystem, place, from, to, family)` in `src/components/SkyEvents.js` adds meteor showers, meetings and lineups.
 
+## Sound (`src/audio/`)
+
+`starMap.sound` is a `Sound`, or `null` where the browser has none. `set({ on, volume, ambience, effects })` changes and stores settings, `play(name, flight)` plays one of `EFFECTS`. `describeMood(starMap)` turns the view into `{ hole, clock, sun, speed }`, which `Ambience.follow` makes audible.
+
+`starMap.arsenal.listeners` holds functions that are called with `'fire'`, `'hit'` or `'restore'`, and the shot.
+
 ## Telescope (`src/space/Telescope.js`)
 
 `starMap.space.watch(place, object, field)` looks at something from a place on Earth, with a view that is `field` degrees wide. Air, ground and eclipses are drawn by `SpaceRenderer.drawGround`. With `place = null` the telescope floats above the air.

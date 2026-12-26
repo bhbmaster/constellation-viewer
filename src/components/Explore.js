@@ -8,6 +8,7 @@ const ICONS = {
     tours: ['M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M8 17h7a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-6h7'],
     satellites: ['m9 15 6-6M7.5 10.5l6 6M4 11l3.5-3.5L11 11 7.500 14.500ZM13 20l3.500-3.500L13 13l-3.500 3.500Z', 'M15.500 4.500a5 5 0 0 1 4 4'],
     point: ['M8 3h8a1.500 1.500 0 0 1 1.500 1.500v15A1.500 1.500 0 0 1 16 21H8a1.500 1.500 0 0 1-1.500-1.500v-15A1.500 1.500 0 0 1 8 3Z', 'm12 8 1 2.800 2.800 1-2.800 1-1 2.800-1-2.800-2.800-1 2.800-1Z'],
+    sound: ['M4 9.500h3.500L12 5.500v13L7.500 14.500H4Z', 'M15 9.500a3.500 3.500 0 0 1 0 5M17.500 7a7 7 0 0 1 0 10'],
     photo: ['M4 8h3l1.500-2.500h7L17 8h3v11H4Z', 'M12 16.500a3.250 3.250 0 1 0 0-6.500 3.250 3.250 0 0 0 0 6.500Z'],
     share: ['M12 15V4M8 7.500 12 3.500l4 4', 'M6 11v9h12v-9']
 };
@@ -48,6 +49,7 @@ export class Explore {
      * Add a feature
      * @param {Object} feature - {id: name of its icon, label, title, hint, render(body, explore): fills the panel, onClose()},
      *   or {id, label, hint, act(): does something at once}
+     * @returns {HTMLElement} Its button
      */
     add(feature) {
         const button = el('button', {
@@ -61,6 +63,7 @@ export class Explore {
         }, icon(feature.id), el('span', { text: feature.label }));
         this.buttons.set(feature, button);
         this.row.append(button);
+        return button;
     }
 
     open(feature) {
