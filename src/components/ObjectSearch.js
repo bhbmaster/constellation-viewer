@@ -1,5 +1,5 @@
 // Object search functionality
-import { CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
+import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
 import { BODIES } from './SolarSystem.js';
 
 /** Lower case without accents, so 'bootes' finds 'Boötes' */
@@ -22,12 +22,13 @@ export class ObjectSearch {
             ...STARS.filter(star => star.name).map(({ name, designation, constellation, ra, dec, mag }) => (
                 { name, designation, type: 'star', constellation, ra, dec, magnitude: mag }
             )),
+            ...BLACK_HOLES,
             ...DEEP_SKY_OBJECTS.map(({ name, type, ra, dec, mag }) => ({ name, type, ra, dec, magnitude: mag }))
         ];
         return items.map(item => ({
             item,
             names: [item.name, item.designation].filter(Boolean).map(normalize),
-            other: [item.constellation, item.type].filter(Boolean).map(normalize)
+            other: [item.constellation, item.type === 'blackhole' ? 'black hole' : item.type].filter(Boolean).map(normalize)
         }));
     }
 
@@ -48,7 +49,7 @@ export class ObjectSearch {
             if (other.some(text => text.includes(wanted))) return 3;
             return -1;
         };
-        // A constellation has no magnitude of its own; list it ahead of its stars
+        // Constellations and black holes have no magnitude of their own; list them first
         const brightness = item => item.magnitude ?? -Infinity;
 
         return this.searchIndex

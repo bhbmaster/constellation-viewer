@@ -1,5 +1,7 @@
 // Checks on the generated catalogue
-import { CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 
 describe('ConstellationData', () => {
@@ -13,7 +15,7 @@ describe('ConstellationData', () => {
 
     test('all positions are possible', () => {
         const points = CONSTELLATIONS.flatMap(c => c.lines.flat().map(([ra, dec]) => ({ ra, dec })));
-        for (const { ra, dec } of [...points, ...STARS, ...DEEP_SKY_OBJECTS]) {
+        for (const { ra, dec } of [...points, ...STARS, ...DEEP_SKY_OBJECTS, ...BLACK_HOLES]) {
             expect(ra >= 0 && ra <= 24 && Math.abs(dec) <= 90).toBe(true);
         }
     });
@@ -25,5 +27,14 @@ describe('ConstellationData', () => {
     ])('%s is in the right place', (name, ra, dec) => {
         const star = STARS.find(s => s.name === name);
         expect(CoordinateUtils.angularSeparation(star, { ra, dec })).toBeLessThan(0.01);
+    });
+
+    test('the faint star file holds stars between magnitude 5 and 8, brightest first', () => {
+        const file = readFileSync(path.join(__dirname, '../data/faint-stars.bin'));
+        expect(file.length % 6).toBe(0);
+        expect(file.length / 6).toBeGreaterThan(39000);
+        const magnitudes = Array.from({ length: file.length / 6 }, (_, i) => file[i * 6 + 4]);
+        expect(magnitudes.every((value, i) => i === 0 || value >= magnitudes[i - 1])).toBe(true);
+        expect(magnitudes.at(-1) / 60 + 5).toBeCloseTo(8, 1);
     });
 });

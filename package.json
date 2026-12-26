@@ -1,6 +1,6 @@
 {
   "name": "constellation-viewer",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Interactive Star Map & Constellation Viewer with real-time astronomical calculations",
   "main": "src/main.js",
   "type": "module",

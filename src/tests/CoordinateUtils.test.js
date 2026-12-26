@@ -69,4 +69,14 @@ describe('CoordinateUtils', () => {
         expect(CoordinateUtils.format(5.9195, 7.4071)).toBe('RA 05h 55m, Dec +7.4°');
         expect(CoordinateUtils.format(23.9999, -8.2)).toBe('RA 00h 00m, Dec −8.2°');
     });
+
+    test('interpolate follows the shortest path, also across 0h', () => {
+        const a = { ra: 23, dec: 10 };
+        const b = { ra: 1, dec: 10 };
+        const middle = CoordinateUtils.interpolate(a, b, 0.5);
+        expect(Math.min(middle.ra, 24 - middle.ra)).toBeCloseTo(0, 6);
+        expect(middle.dec).toBeGreaterThan(10);
+        expect(CoordinateUtils.interpolate(a, b, 1)).toEqual(b);
+        expect(CoordinateUtils.interpolate(a, a, 0.5)).toEqual(a);
+    });
 });

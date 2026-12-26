@@ -5,6 +5,7 @@ import { jest } from '@jest/globals';
 import { StarMap } from '../components/StarMap.js';
 import { setupSearch } from '../components/SearchBox.js';
 import { SolarSystem } from '../components/SolarSystem.js';
+import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 
 const page = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
@@ -80,13 +81,13 @@ describe('StarMap', () => {
     describe('drawing', () => {
         test('draws constellation, star and planet names', () => {
             starMap.render();
-            expect(drawnText(starMap)).toEqual(expect.arrayContaining(['Virgo', 'Spica', '♂ Mars', '♀ Venus']));
+            expect(drawnText(starMap)).toEqual(expect.arrayContaining(['Virgo', 'Spica', 'Mars', 'Venus']));
         });
 
         test('every display option hides its own objects', () => {
             const hidden = {
-                showConstellations: 'Virgo', showStarNames: 'Spica', showPlanets: '♂ Mars',
-                showMoon: '☽ Moon', showGrid: '+60°'
+                showConstellations: 'Virgo', showStarNames: 'Spica', showPlanets: 'Mars',
+                showMoon: 'Moon', showGrid: '+60°'
             };
             for (const [option, text] of Object.entries(hidden)) {
                 starMap.ctx.fillText.mockClear();
@@ -175,7 +176,7 @@ describe('StarMap', () => {
             expect(CoordinateUtils.distance(after, { x: 850, y: 620 })).toBeLessThan(1);
 
             starMap.zoomAt(1000);
-            expect(starMap.zoom).toBe(20);
+            expect(starMap.zoom).toBe(80);
             starMap.zoomAt(0.0001);
             expect(starMap.zoom).toBe(0.5);
         });
@@ -209,6 +210,51 @@ describe('StarMap', () => {
             expect(starMap.followingObject).not.toBeNull();
             press('Escape');
             expect(starMap.followingObject).toBeNull();
+        });
+    });
+
+    describe('flying to objects', () => {
+        const blackHole = () => starMap.locate(BLACK_HOLES[0]);
+
+        test('without WebGL the map draws its own symbols and jumps instead of flying', () => {
+            expect(starMap.sky.available).toBe(false);
+            expect($('skyCanvas').hidden).toBe(true);
+            starMap.followObject(BLACK_HOLES[0]);
+            expect(starMap.flight).toBeNull();
+            expect(starMap.viewCenter.ra).toBeCloseTo(blackHole().ra, 6);
+            expect(starMap.zoom).toBeGreaterThan(20);
+            expect($('selectedObject').textContent).toContain('Sagittarius A*\nblack hole\nCenter of the Milky Way');
+        });
+
+        test('Z and the button zoom to the selected object', () => {
+            expect($('zoomToObject').hidden).toBe(true);
+            press('z'); // nothing selected: nothing happens
+            expect(starMap.zoom).toBe(1);
+
+            starMap.selectObject({ name: 'Saturn', type: 'planet' });
+            expect($('zoomToObject').hidden).toBe(false);
+            press('z');
+            expect(starMap.zoom).toBeGreaterThan(20);
+            starMap.zoom = 1;
+            click('zoomToObject');
+            expect(starMap.zoom).toBeGreaterThan(20);
+        });
+
+        test('with WebGL the camera glides there, and dragging stops it', () => {
+            starMap.sky = { available: true, draw: jest.fn(), reduceQuality: jest.fn() };
+            starMap.followObject(BLACK_HOLES[0]);
+            jest.advanceTimersByTime(500);
+            const early = starMap.zoom;
+            expect(starMap.flight).not.toBeNull();
+            jest.advanceTimersByTime(4000);
+            expect(starMap.flight).toBeNull();
+            expect(starMap.zoom).toBeGreaterThan(early);
+            expect(starMap.viewCenter.dec).toBeCloseTo(blackHole().dec, 6);
+            expect(starMap.sky.draw).toHaveBeenCalled();
+
+            starMap.flyTo({ ra: 1, dec: 1 }, 2);
+            starMap.panBy(5, 5);
+            expect(starMap.flight).toBeNull();
         });
     });
 

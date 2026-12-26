@@ -94,10 +94,18 @@ function heliocentric(orbit, centuries) {
     };
 }
 
+/** Turn an ecliptic vector into equatorial axes */
+function rotateToEquator({ x, y, z }) {
+    return [
+        x,
+        y * Math.cos(OBLIQUITY) - z * Math.sin(OBLIQUITY),
+        y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY)
+    ];
+}
+
 /** Turn an ecliptic direction into RA (hours) and Dec (degrees) */
-function toEquatorial({ x, y, z }) {
-    const yEq = y * Math.cos(OBLIQUITY) - z * Math.sin(OBLIQUITY);
-    const zEq = y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY);
+function toEquatorial(vector) {
+    const [x, yEq, zEq] = rotateToEquator(vector);
     return {
         ra: ((Math.atan2(yEq, x) / RAD + 360) % 360) / 15,
         dec: Math.atan2(zEq, Math.hypot(x, yEq)) / RAD
@@ -191,12 +199,28 @@ export class SolarSystem {
     }
 
     /**
+     * Direction from which sunlight reaches a body, which gives the Moon and planets their phases
+     * @param {string} name - 'Moon' or a planet name
+     * @param {Date} date - Date for calculation
+     * @returns {Array} Unit vector [x, y, z] in equatorial axes
+     */
+    getLightDirection(name, date) {
+        const T = TimeUtils.getDaysSinceJ2000(date) / DAYS_PER_CENTURY;
+        // The Moon is so close that the Sun is in the same direction as from Earth
+        const [x, y, z] = rotateToEquator(heliocentric(ORBITS[name] ?? ORBITS.Earth, T));
+        const length = Math.hypot(x, y, z);
+        return [-x / length, -y / length, -z / length];
+    }
+
+    /**
      * Get all solar system objects for a given date
      * @param {Date} date - Date for calculation
      * @returns {Array} Array of solar system objects, empty if the date is invalid
      */
     getAllObjects(date) {
         if (!TimeUtils.isValidDate(date)) return [];
-        return Object.entries(BODIES).map(([name, body]) => ({ ...body, ...this.getPosition(name, date) }));
+        return Object.entries(BODIES).map(([name, body]) => ({
+            ...body, ...this.getPosition(name, date), light: this.getLightDirection(name, date)
+        }));
     }
 }

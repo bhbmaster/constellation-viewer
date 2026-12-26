@@ -20,6 +20,11 @@ describe('ObjectSearch', () => {
         expect(search.search('pleiades')[0]).toMatchObject({ type: 'open' });
     });
 
+    test('finds black holes by kind and by name', () => {
+        expect(search.search('black hole').slice(0, 8).every(item => item.type === 'blackhole')).toBe(true);
+        expect(names('cygnus x')[0]).toBe('Cygnus X-1');
+    });
+
     test('finds stars by Greek letter name and ignores accents and case', () => {
         expect(names('alpha centauri')[0]).toBe('Rigil Kentaurus');
         expect(names('BOOTES')[0]).toBe('Boötes');

@@ -5,6 +5,22 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-25
+
+### Added
+- **New graphics**: the sky is drawn with WebGL 2, with a Milky Way with dust lanes, glowing stars in their real colors, bloom, and shooting stars now and then
+- **39,784 more stars**, down to magnitude 8. Zooming in reveals them
+- **Black holes**: eight real ones, such as Sagittarius A* and Gaia BH27. Up close, light bends around them as in the film Interstellar. Search for "black hole" to visit one
+- **Planets, Sun and Moon up close**, with surface detail, Saturn's rings, and phases that follow the real direction of the Sun
+- **Galaxies, nebulae and star clusters** each look like what they are
+- **Zoom in** button and Z key fly up close to the selected object, and the camera glides instead of jumping
+- **Animated effects** option. It starts switched off when the system asks for reduced motion
+
+### Changed
+- Panels look like dark glass, with a new typeface
+- The highest zoom level is 80 instead of 20
+- Browsers without WebGL 2 keep the simple symbols of 2.1.0
+
 ## [2.1.0] - 2026-12-25
 
 ### Fixed

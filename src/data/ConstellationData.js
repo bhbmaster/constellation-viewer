@@ -88,3 +88,16 @@ export const DEEP_SKY_OBJECTS = [
     { name: 'Hyades Cluster', ra: 4.4667, dec: 15.8667, type: 'open', mag: 0.5, size: 8 },
     { name: 'Alpha Persei Cluster', ra: 3.4483, dec: 49.1167, type: 'open', mag: 1.2, size: 6 }
 ];
+
+// Black holes with well measured positions. They are far too small and dark to see:
+// the map draws them enlarged, the way a nearby camera would see them.
+export const BLACK_HOLES = [
+    { name: 'Sagittarius A*', type: 'blackhole', ra: 17.7611, dec: -29.0078, size: 5, note: 'Center of the Milky Way, 4.3 million Suns' },
+    { name: 'M87*', type: 'blackhole', ra: 12.5137, dec: 12.3911, size: 5, note: 'First black hole photographed, 6.5 billion Suns' },
+    { name: 'TON 618', type: 'blackhole', ra: 12.4736, dec: 31.4771, size: 5, note: 'Quasar, one of the heaviest black holes known' },
+    { name: 'Cygnus X-1', type: 'blackhole', ra: 19.9727, dec: 35.2016, size: 4, note: 'First widely accepted black hole, 21 Suns' },
+    { name: 'V404 Cygni', type: 'blackhole', ra: 20.4011, dec: 33.8672, size: 4, note: 'Pulls gas from a companion star, 9 Suns' },
+    { name: 'A0620-00', type: 'blackhole', ra: 6.3790, dec: -0.3456, size: 4, note: 'Nearest known until 2022, 3,300 light years away' },
+    { name: 'Gaia BH1', type: 'blackhole', ra: 17.4781, dec: -0.5810, size: 4, note: 'Nearest known from 2022 to 2026, 1,560 light years away' },
+    { name: 'Gaia BH27', type: 'blackhole', ra: 17.6190, dec: 24.3398, size: 4, note: 'Nearest known since December 2026, 421 light years away' }
+];
