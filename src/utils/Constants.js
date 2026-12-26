@@ -17,6 +17,7 @@ export const CONSTANTS = {
     INTERACTION: {
         MAX_CLICK_DISTANCE: 25, // px
         DRAG_THRESHOLD: 5, // px of movement before a press counts as a drag
+        TOUCH_THRESHOLD: 10, // px, because a finger rolls a little during a tap
         DOUBLE_CLICK_TIME: 350, // ms
         ZOOM_MIN: 0.5,
         ZOOM_MAX: 80,

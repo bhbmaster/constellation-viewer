@@ -34,3 +34,9 @@ export const UPRIGHT = '(max-width: 768px) and (min-height: 501px)';
 
 /** Whether the window is as small as a phone, upright or on its side */
 export const isSmall = () => window.matchMedia?.(SMALL)?.matches ?? false;
+
+/** Fold the options on small screens, where they would cover what was just chosen in them */
+export function foldOptions() {
+    const options = document.querySelector('.controls');
+    if (options && isSmall()) options.open = false;
+}

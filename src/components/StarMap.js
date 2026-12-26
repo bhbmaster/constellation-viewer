@@ -4,6 +4,7 @@ import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
+import { foldOptions } from '../utils/Dom.js';
 import { SkyRenderer } from '../graphics/SkyRenderer.js';
 import { objectRadius } from '../graphics/sizes.js';
 import { Help } from './Help.js';
@@ -16,7 +17,7 @@ import { Arsenal } from '../space/Arsenal.js';
 import { FIGURES, MOVING_STARS, findMovingStar, moveStars, starPosition } from '../data/StarMotion.js';
 import { standOn } from '../utils/Horizon.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
-import { listenForGestures, pick, readKey, readModifiers, readWheel } from '../utils/Pointing.js';
+import { dragThreshold, listenForGestures, pick, readKey, readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { add, direction, dot, length, mix, scale, subtract, toSky } from '../utils/Vector.js';
 import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
@@ -298,7 +299,7 @@ export class StarMap {
             }
 
             if (pointers.size === 1) {
-                if (start && CoordinateUtils.distance(start, point) < CONSTANTS.INTERACTION.DRAG_THRESHOLD) return;
+                if (start && CoordinateUtils.distance(start, point) < dragThreshold(e)) return;
                 if (start) {
                     start = null;
                     this.isDragging = true;
@@ -491,7 +492,10 @@ export class StarMap {
         document.getElementById('zoomToObject')?.addEventListener('click', () => this.zoomToObject());
 
         document.getElementById('setHomeBase')?.addEventListener('click', () => this.setHomeBase(this.offeredPlace));
-        document.getElementById('spaceButton')?.addEventListener('click', () => this.toggleSpace());
+        document.getElementById('spaceButton')?.addEventListener('click', () => {
+            foldOptions();
+            this.toggleSpace();
+        });
         this.updateSpaceControls();
 
         this.help = new Help(this);

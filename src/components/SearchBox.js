@@ -1,4 +1,5 @@
 // Search box: shows matches while typing and follows the chosen object
+import { foldOptions } from '../utils/Dom.js';
 import { ObjectSearch } from './ObjectSearch.js';
 
 const MAX_RESULTS = 50;
@@ -29,6 +30,7 @@ export function setupSearch(starMap) {
         input.value = '';
         input.blur();
         close();
+        foldOptions();
     };
 
     const highlight = (index) => {

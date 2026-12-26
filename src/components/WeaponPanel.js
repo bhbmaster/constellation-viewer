@@ -82,17 +82,9 @@ export function setupWeapons(starMap) {
     $('weaponChains').addEventListener('change', (e) => { arsenal.chains = e.target.checked; });
     $('fireWeapon').addEventListener('click', fire);
     $('restoreSky').addEventListener('click', () => arsenal.restore());
-    /** Two open panels fit above each other only on a high screen: fold the one that was open before */
-    const options = document.querySelector('.controls');
-    const makeRoom = (other) => {
-        if (!panel.open || !options?.open) return;
-        if (options.getBoundingClientRect().bottom > panel.getBoundingClientRect().top) other.open = false;
-    };
-    options?.addEventListener('toggle', () => makeRoom(panel));
     panel.addEventListener('toggle', () => {
         if (!panel.isConnected) return;
         arsenal.armed = panel.open;
-        makeRoom(options);
         starMap.requestRender();
         update();
     });

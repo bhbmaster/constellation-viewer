@@ -12,7 +12,7 @@ import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
-import { pick, readModifiers, readWheel } from '../utils/Pointing.js';
+import { dragThreshold, pick, readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
     smoothstep, add, angleBetween, cross, direction, dot, length, lookRotation, normalizeRotation, mix, normalize, scale, subtract, toSky
@@ -88,6 +88,7 @@ export class SpaceView {
         this.path = null; // places on Earth along which the shadow of the Moon runs: [{latitude, longitude}]
         this.guests = null; // function that returns more to draw: {bodies, lines}, such as the rocks of a challenge
         this.isLocked = false; // the view cannot be moved
+        this.isFast = false; // the 4× button for fingers
         this.pointers = new Map(); // fingers and buttons that are down
         this.pressed = new Set(); // what the keys and buttons that are down do
         this.velocity = [0, 0, 0]; // smoothed movement along right, up and forward, from -1 to 1
@@ -181,6 +182,7 @@ export class SpaceView {
         cancelAnimationFrame(this.loop);
         document.body.classList.remove('in-space');
         this.pressed.clear();
+        this.setFast(false);
         this.pointers.clear();
         this.isHeld = false;
         this.stopDrifting();
@@ -499,7 +501,7 @@ export class SpaceView {
         canvas.addEventListener('pointermove', active((e) => {
             const pointer = pointers.get(e.pointerId);
             if (!pointer) return;
-            if (!moved && Math.hypot(e.clientX - pointer.startX, e.clientY - pointer.startY) < CONSTANTS.INTERACTION.DRAG_THRESHOLD) return;
+            if (!moved && Math.hypot(e.clientX - pointer.startX, e.clientY - pointer.startY) < dragThreshold(e)) return;
             moved = true;
             const before = pointers.size === 2 && pair();
             const [dx, dy] = [e.clientX - pointer.x, e.clientY - pointer.y];
@@ -556,6 +558,11 @@ export class SpaceView {
 
         for (const button of document.querySelectorAll('[data-move]')) {
             const { move } = button.dataset;
+            if (move === 'boost') {
+                // A switch, because one thumb cannot hold it and steer
+                button.addEventListener('click', () => this.setFast(!this.isFast));
+                continue;
+            }
             button.addEventListener('pointerdown', (e) => {
                 e.preventDefault();
                 button.setPointerCapture?.(e.pointerId);
@@ -565,6 +572,12 @@ export class SpaceView {
                 button.addEventListener(type, () => this.pressed.delete(move));
             }
         }
+    }
+
+    /** Fly four times as fast until switched off */
+    setFast(isFast) {
+        this.isFast = isFast;
+        document.querySelector('[data-move="boost"]')?.setAttribute('aria-pressed', String(isFast));
     }
 
     /** Handle a key. Returns whether it belongs to the flight. */
@@ -654,7 +667,7 @@ export class SpaceView {
     /** Move and turn according to the pressed keys. Returns whether anything moved. */
     applyKeys(seconds) {
         const has = name => (this.pressed.has(name) ? 1 : 0);
-        const pace = has('boost') ? 4 : has('careful') ? 0.2 : 1;
+        const pace = has('boost') || this.isFast ? 4 : has('careful') ? 0.2 : 1;
         const roll = has('rollRight') - has('rollLeft');
         if (roll && !this.telescope) this.camera.turn(0, 0, roll * seconds * 1.1);
         const look = [has('lookLeft') - has('lookRight'), has('lookUp') - has('lookDown')];

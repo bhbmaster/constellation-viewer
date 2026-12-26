@@ -6,6 +6,12 @@
     --text: #e8edfb;
     --muted: #93a1c4;
     --accent: #8fd8ff;
+    /* Distance of the panels from the edges, clear of the camera and the round corners of a phone */
+    --gap: 10px;
+    --top: max(var(--gap), env(safe-area-inset-top, 0px));
+    --right: max(var(--gap), env(safe-area-inset-right, 0px));
+    --bottom: max(var(--gap), env(safe-area-inset-bottom, 0px));
+    --left: max(var(--gap), env(safe-area-inset-left, 0px));
 }
 
 * {
@@ -22,6 +28,10 @@ body {
     font: 14px/1.55 'Avenir Next', 'Segoe UI', Inter, system-ui, sans-serif;
     color: var(--text);
     overflow: hidden;
+    overscroll-behavior: none; /* pulling down must not reload the page */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
 }
 
 #skyCanvas,
@@ -37,6 +47,9 @@ body {
 #starCanvas {
     cursor: crosshair;
     touch-action: none; /* the map handles drag and pinch itself */
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* Panels */
@@ -50,6 +63,8 @@ body {
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     backdrop-filter: blur(16px) saturate(150%);
+    /* Scroll, but do not zoom the page: the map would take every finger that tries to zoom out again */
+    touch-action: pan-x pan-y;
     /* Dragging across the sky must not mark the text in the panels */
     user-select: none;
     -webkit-user-select: none;
@@ -66,8 +81,8 @@ body {
 }
 
 .controls {
-    top: 10px;
-    left: 10px;
+    top: var(--top);
+    left: var(--left);
     width: 240px;
     z-index: 110; /* search results may reach other panels */
     max-height: calc(100vh - 78px); /* the weapons stay in reach below */
@@ -101,8 +116,8 @@ input[type="checkbox"] {
 }
 
 .info-panel {
-    top: 10px;
-    right: 10px;
+    top: var(--top);
+    right: var(--right);
     max-width: 280px;
     text-align: right;
     pointer-events: none; /* let drags through to the map */
@@ -135,8 +150,8 @@ input[type="checkbox"] {
 }
 
 .legend {
-    right: 10px;
-    bottom: 10px;
+    right: var(--right);
+    bottom: var(--bottom);
     font-size: 12px;
 }
 
@@ -161,7 +176,7 @@ input[type="checkbox"] {
 }
 
 .time-controls {
-    bottom: 10px;
+    bottom: var(--bottom);
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -185,6 +200,10 @@ input[type="checkbox"] {
     align-items: center;
     gap: 4px;
     white-space: nowrap;
+}
+
+#moreTime {
+    display: none; /* only small screens hide something */
 }
 
 #timeAcceleration {
@@ -212,9 +231,20 @@ button {
     transition: background-color 0.2s, border-color 0.2s;
 }
 
-button:hover {
-    background: rgba(150, 180, 255, 0.2);
-    border-color: rgba(150, 200, 255, 0.4);
+/* On a touch screen the last button would stay lit */
+@media (hover: hover) {
+    button:hover {
+        background: rgba(150, 180, 255, 0.2);
+        border-color: rgba(150, 200, 255, 0.4);
+    }
+
+    .main-button:hover {
+        background: linear-gradient(120deg, rgba(90, 130, 255, 0.65), rgba(190, 100, 255, 0.6));
+    }
+
+    .explore button:hover {
+        background: rgba(60, 84, 150, 0.6);
+    }
 }
 
 button:active {
@@ -234,10 +264,6 @@ button:active {
     font-weight: 600;
     background: linear-gradient(120deg, rgba(70, 110, 255, 0.45), rgba(170, 80, 255, 0.4));
     border-color: rgba(160, 180, 255, 0.45);
-}
-
-.main-button:hover {
-    background: linear-gradient(120deg, rgba(90, 130, 255, 0.65), rgba(190, 100, 255, 0.6));
 }
 
 #spaceStatus {
@@ -262,16 +288,21 @@ button:active {
 @media (pointer: coarse) {
     .in-space #flightPad {
         position: absolute;
-        right: 10px;
-        bottom: 14px;
+        right: var(--right);
+        bottom: max(14px, var(--bottom));
         z-index: 100;
         display: grid;
-        grid-template-columns: repeat(3, 46px);
+        grid-template-columns: repeat(3, 50px);
         gap: 6px;
     }
 
+    #flightPad button[aria-pressed="true"] {
+        background: rgba(80, 120, 230, 0.75);
+        border-color: rgba(160, 190, 255, 0.8);
+    }
+
     #flightPad button {
-        height: 42px;
+        height: 46px;
         padding: 0;
         touch-action: none;
         user-select: none;
@@ -282,9 +313,15 @@ button:active {
 
 /* Weapons */
 .weapons {
-    left: 10px;
-    bottom: 10px;
+    left: var(--left);
+    bottom: var(--bottom);
     width: 240px;
+    max-height: calc(100vh - 78px); /* the options stay in reach above */
+    max-height: calc(100dvh - 78px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(160, 180, 255, 0.35) transparent;
 }
 
 #weaponList {
@@ -338,7 +375,7 @@ input:disabled {
 /* Things to do: a row of buttons and the panel they open */
 .explore {
     position: absolute;
-    top: 10px;
+    top: var(--top);
     left: 50%;
     z-index: 100;
     display: flex;
@@ -356,10 +393,6 @@ input:disabled {
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     backdrop-filter: blur(16px) saturate(150%);
     white-space: nowrap;
-}
-
-.explore button:hover {
-    background: rgba(60, 84, 150, 0.6);
 }
 
 .explore button[aria-expanded="true"] {
@@ -390,8 +423,8 @@ input:disabled {
 }
 
 .sheet {
-    top: 10px;
-    left: 10px;
+    top: var(--top);
+    left: var(--left);
     z-index: 120;
     display: flex;
     flex-direction: column;
@@ -650,7 +683,7 @@ button.small {
 
 /* Points the phone at the sky */
 .finder {
-    bottom: 14px;
+    bottom: max(14px, var(--bottom));
     left: 50%;
     z-index: 110;
     width: min(520px, calc(100vw - 24px));
@@ -692,7 +725,7 @@ button.small {
 
 /* Plays events and tours */
 .player {
-    bottom: 14px;
+    bottom: max(14px, var(--bottom));
     left: 50%;
     z-index: 110;
     width: min(720px, calc(100vw - 24px));
@@ -920,8 +953,16 @@ a.button {
         right: auto;
     }
 
+    .info-panel {
+        max-height: calc(100vh - var(--time-height, 180px) - 36px);
+        max-height: calc(100dvh - var(--time-height, 180px) - 36px);
+        overflow: hidden;
+    }
+
     .has-sheet .info-panel {
         top: 52px;
+        max-height: calc(100vh - var(--time-height, 180px) - 78px);
+        max-height: calc(100dvh - var(--time-height, 180px) - 78px);
     }
 }
 
@@ -1228,40 +1269,105 @@ kbd {
     border-radius: 5px;
 }
 
+/* Fingers need more room than a mouse */
+@media (pointer: coarse) {
+    button,
+    select,
+    input[type="date"],
+    input[type="time"],
+    input[type="text"] {
+        min-height: 40px;
+        touch-action: manipulation; /* two quick taps are two steps, and no zoom */
+    }
+
+    /* iOS zooms the page when a focused field has smaller text */
+    select,
+    input[type="date"],
+    input[type="time"],
+    input[type="text"] {
+        font-size: 16px;
+    }
+
+    .step button,
+    .playback button {
+        min-width: 42px;
+    }
+
+    .help-pill {
+        padding-block: 13px;
+    }
+
+    .panel summary {
+        padding: 5px 0;
+    }
+
+    .controls label:not(.field),
+    .weapons label,
+    .sheet label {
+        padding: 6px 0;
+    }
+
+    input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        margin-right: 9px;
+        vertical-align: -4px;
+    }
+
+    input[type="range"] {
+        height: 32px;
+    }
+
+    .close {
+        width: 42px;
+        height: 42px;
+    }
+
+    .search-result-item {
+        padding: 10px;
+    }
+
+    .explore button {
+        min-width: 40px;
+        justify-content: center;
+    }
+
+    .key-hint {
+        display: none;
+    }
+}
+
 /* Phones and other small windows, upright or on their side */
 @media (max-width: 768px), (max-height: 500px) {
+    :root {
+        --gap: 6px;
+        --row: 44px; /* from one folded panel to the next */
+    }
+
     .panel {
         padding: 8px 10px;
     }
 
     .controls {
-        top: 6px;
-        left: 6px;
         width: auto;
-        max-width: calc(100vw - 12px);
+        max-width: calc(100vw - var(--left) - var(--right));
     }
 
-    .info-panel,
-    .has-sheet .info-panel {
-        top: 6px;
-        right: 6px;
+    .info-panel {
         font-size: 12px;
     }
 
     .legend {
-        top: 94px;
+        top: calc(var(--top) + 2 * var(--row));
         right: auto;
         bottom: auto;
-        left: 6px;
+        left: var(--left);
     }
 
     .weapons {
-        top: 50px;
+        top: calc(var(--top) + var(--row));
         bottom: auto;
-        left: 6px;
         width: 210px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
     }
 
     .weapons:not([open]) {
@@ -1281,20 +1387,62 @@ kbd {
         display: none;
     }
 
+    /* One open panel at a time */
     .controls[open] ~ .weapons,
     .controls[open] ~ .legend,
     .controls[open] ~ .help-pill,
+    .controls[open] ~ #flightPad,
     .weapons[open] ~ .legend,
     .weapons[open] ~ .help-pill {
-        display: none;
+        display: none !important;
     }
 
     #flightPad {
-        bottom: calc(var(--time-height, 160px) + 14px) !important;
+        bottom: calc(var(--time-height, 160px) + var(--bottom) + 8px) !important;
+    }
+
+    /* The time controls start with the few that matter most, and show the others on request */
+    .time-controls {
+        flex-flow: row wrap;
+        gap: 8px 6px;
+        justify-content: center;
+    }
+
+    .time-controls:not(.expanded) .moment,
+    .time-controls:not(.expanded) .playback {
+        display: contents;
+    }
+
+    .time-controls:not(.expanded) .steps,
+    .time-controls:not(.expanded) #dateInput,
+    .time-controls:not(.expanded) #timeInput,
+    .time-controls:not(.expanded) #fastRewind,
+    .time-controls:not(.expanded) #fastForward,
+    .time-controls:not(.expanded) #timeAcceleration {
+        display: none;
+    }
+
+    .time-controls:not(.expanded) #speedSelect {
+        flex: 0 1 150px;
+        min-width: 0;
+    }
+
+    .time-controls:not(.expanded) #resetToNow {
+        order: 1;
+    }
+
+    #moreTime {
+        display: block;
+        order: 2;
+    }
+
+    #moreTime[aria-expanded="true"] {
+        background: rgba(80, 120, 230, 0.55);
+        border-color: rgba(160, 190, 255, 0.6);
     }
 
     #helpModal {
-        padding: 6px;
+        padding: var(--top) var(--right) var(--bottom) var(--left);
     }
 
     .help-page {
@@ -1316,31 +1464,70 @@ kbd {
         font-size: 12px;
     }
 
-    .player {
-        bottom: 6px;
-        width: min(720px, calc(100vw - 12px));
+    .player,
+    .finder {
+        bottom: var(--bottom);
+        width: min(720px, calc(100vw - var(--left) - var(--right)));
     }
+}
 
+@media (max-width: 768px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+    :root {
+        --row: 54px;
+    }
+}
+
+/* Tablets: larger buttons between the panels on both sides */
+@media (min-width: 769px) and (max-width: 1350px) and (min-height: 501px) and (pointer: coarse) {
+    .has-sheet .time-controls {
+        right: 180px;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 960px) and (min-height: 501px) and (pointer: coarse) {
     .time-controls {
-        bottom: 6px;
+        right: 180px;
     }
 
-    /* iOS zooms the page when a focused field has smaller text */
-    #searchInput {
-        font-size: 16px;
+    .info-panel {
+        max-width: min(280px, calc(100vw - 620px));
     }
 }
 
 /* Phones held upright: the row of features stands on top of the time controls */
 @media (max-width: 768px) and (min-height: 501px) {
     .info-panel {
-        max-width: 55vw;
+        max-width: min(55vw, calc(100vw - 174px));
+    }
+
+    .controls[open] {
+        right: var(--right);
+        max-height: calc(100vh - var(--time-height, 120px) - var(--top) - var(--bottom) - 8px);
+        max-height: calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - 8px);
+        overscroll-behavior: contain;
+    }
+
+    /* Two switches in each line */
+    .controls label:not(.field) {
+        display: inline-flex;
+        align-items: center;
+        width: 49%;
+        line-height: 1.25;
+        vertical-align: middle;
+    }
+
+    .controls input[type="checkbox"] {
+        flex: none;
+    }
+
+    .controls[open] ~ .info-panel {
+        display: none;
     }
 
     .weapons {
-        width: min(210px, calc(100vw - 172px));
-        max-height: calc(100vh - var(--time-height, 220px) - 64px);
-        max-height: calc(100dvh - var(--time-height, 220px) - 64px);
+        width: min(210px, calc(100vw - 184px));
+        max-height: calc(100vh - var(--time-height, 120px) - var(--top) - var(--bottom) - var(--row) - 8px);
+        max-height: calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - var(--row) - 8px);
     }
 
     .weapons[open] ~ .info-panel {
@@ -1348,7 +1535,7 @@ kbd {
     }
 
     .weapons[open] ~ .info-panel #currentDateTime {
-        display: none; /* the time controls show it too */
+        display: none; /* leaves room for what the target is */
     }
 
     /* The row is full, so help stands next to the legend */
@@ -1357,8 +1544,8 @@ kbd {
     }
 
     .help-pill {
-        top: 94px;
-        left: 6px;
+        top: calc(var(--top) + 2 * var(--row));
+        left: var(--left);
         display: block;
         font-weight: 600;
         font-size: 12px;
@@ -1366,7 +1553,22 @@ kbd {
     }
 
     .legend {
-        left: 76px;
+        left: calc(var(--left) + 68px);
+    }
+
+    .legend[open] {
+        top: calc(var(--top) + 3 * var(--row));
+        left: var(--left);
+        max-height: calc(100vh - var(--time-height, 120px) - var(--top) - var(--bottom) - 3 * var(--row) - 8px);
+        max-height: calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - 3 * var(--row) - 8px);
+        overflow-y: auto;
+    }
+
+    /* The flight buttons stand below it */
+    .in-space .info-panel {
+        max-height: calc(100vh - var(--time-height, 120px) - var(--top) - var(--bottom) - 172px);
+        max-height: calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - 172px);
+        overflow: hidden;
     }
 
     .explore,
@@ -1391,24 +1593,31 @@ kbd {
         backdrop-filter: none;
     }
 
+    .explore button[aria-expanded="true"],
+    .has-sheet .explore button[aria-expanded="true"] {
+        background: rgba(80, 120, 230, 0.55);
+    }
+
     .explore button span,
     .has-sheet .explore button span {
         display: inline;
     }
 
+    /* A sheet stands on the row of features, so that one tap leads to the next */
     .sheet {
         top: auto;
-        right: 6px;
-        bottom: 6px;
-        left: 6px;
+        right: var(--right);
+        bottom: calc(var(--time-height, 120px) + var(--bottom) + 6px);
         width: auto;
-        max-height: 62vh;
-        max-height: 62dvh;
+        max-height: min(62vh, calc(100vh - var(--time-height, 120px) - var(--top) - var(--bottom) - 14px));
+        max-height: min(62dvh, calc(100dvh - var(--time-height, 120px) - var(--top) - var(--bottom) - 14px));
     }
 
-    .has-sheet .controls,
-    .has-sheet .weapons {
-        display: block;
+    .has-sheet .info-panel,
+    .has-sheet .legend,
+    .has-sheet .help-pill,
+    .has-sheet #flightPad {
+        display: none !important;
     }
 
     .help-window header {
@@ -1456,11 +1665,26 @@ kbd {
 
     .time-controls,
     .has-sheet .time-controls {
-        right: 6px;
-        left: 6px;
+        right: var(--right);
+        left: var(--left);
         width: auto;
+        max-width: none;
         margin: 0;
         transform: none;
+    }
+
+    .time-controls.expanded .control-row {
+        flex: 1 1 100%;
+    }
+
+    .time-controls.expanded .steps {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .step {
+        justify-content: space-between;
     }
 
     #timeAcceleration {
@@ -1468,7 +1692,7 @@ kbd {
     }
 
     /* Room for the flight buttons */
-    .in-space .steps {
+    .in-space .time-controls .steps {
         display: none;
     }
 }
@@ -1502,12 +1726,7 @@ kbd {
     }
 
     .weapons[open] ~ #flightPad {
-        display: none;
-    }
-
-    #flightPad {
-        right: auto !important;
-        left: 6px;
+        display: none !important;
     }
 
     .help-page td,
@@ -1521,36 +1740,59 @@ kbd {
     }
 }
 
+/* Low phones: the time controls show the time as well */
+@media (max-width: 768px) and (min-height: 501px) and (max-height: 620px) {
+    .in-space #currentDateTime,
+    .in-space #liveStatus {
+        display: none;
+    }
+}
+
 /* Phones on their side: one line of time controls, icons on top, and one panel at a time on the left */
 @media (max-height: 500px) {
     .info-panel {
-        max-width: min(250px, calc(100vw - 452px));
+        max-width: min(250px, calc(100vw - var(--left) - var(--right) - 496px));
+        max-height: calc(100vh - var(--time-height, 60px) - var(--top) - var(--bottom) - 8px);
+        max-height: calc(100dvh - var(--time-height, 60px) - var(--top) - var(--bottom) - 8px);
+        overflow: hidden;
+    }
+
+    .has-sheet .info-panel {
+        top: var(--top);
     }
 
     .controls[open],
     .weapons[open],
+    .legend[open],
     .sheet {
-        top: 6px;
-        left: 6px;
+        top: var(--top);
         z-index: 120;
-        max-height: calc(100vh - 12px);
-        max-height: calc(100dvh - 12px);
+        max-height: calc(100vh - var(--top) - var(--bottom));
+        max-height: calc(100dvh - var(--top) - var(--bottom));
+        overflow-y: auto;
+    }
+
+    .sheet {
+        overflow: hidden; /* its body scrolls */
     }
 
     .controls[open] {
-        width: 260px;
+        width: 280px;
     }
 
     .weapons[open] {
         width: 230px;
     }
 
+    body:has(.weapons[open]) .controls,
+    body:has(.legend[open]) .controls,
+    body:has(.legend[open]) .weapons,
     .controls[open] ~ .explore,
     .controls[open] ~ .time-controls,
-    .controls[open] ~ #flightPad,
     .weapons[open] ~ .explore,
     .weapons[open] ~ .time-controls,
     .weapons[open] ~ #flightPad,
+    .legend[open] ~ .time-controls,
     .has-sheet .explore,
     .has-sheet .legend,
     .has-sheet .time-controls,
@@ -1559,8 +1801,7 @@ kbd {
     }
 
     .explore {
-        top: 6px;
-        left: 142px;
+        left: calc(var(--left) + 138px);
         gap: 3px;
         transform: none;
     }
@@ -1575,12 +1816,10 @@ kbd {
     }
 
     .time-controls {
-        right: 6px;
-        left: 6px;
-        flex-flow: row wrap;
-        gap: 6px 10px;
-        justify-content: center;
+        right: var(--right);
+        left: var(--left);
         width: fit-content;
+        max-width: none;
         margin: 0 auto;
         transform: none;
     }
@@ -1589,14 +1828,23 @@ kbd {
         gap: 6px;
     }
 
+    /* Next to the time controls: with its bars, Safari leaves less than 300 pixels */
     #flightPad {
         right: auto !important;
-        left: 6px;
+        bottom: var(--bottom) !important;
+        left: var(--left);
         grid-auto-rows: 38px;
+    }
+
+    @media (pointer: coarse) {
+        .in-space .time-controls {
+            left: calc(var(--left) + 170px);
+        }
     }
 
     #flightPad button {
         height: auto;
+        min-height: 0;
     }
 
     .help-window header {
@@ -1613,9 +1861,25 @@ kbd {
     }
 }
 
-@media (max-height: 500px) and (max-width: 790px) {
-    #timeAcceleration {
-        display: none; /* the menu next to it says the same */
+/* Phones on their side with all the bars of the browser: the button to fly there matters more than the time */
+@media (max-height: 380px) {
+    .in-space #currentDateTime,
+    .in-space #liveStatus {
+        display: none;
+    }
+}
+
+/* Too narrow for the info panel next to the icons */
+@media (max-height: 500px) and (max-width: 740px) {
+    .has-sheet .info-panel {
+        display: none;
+    }
+
+    .info-panel {
+        top: calc(var(--top) + 46px);
+        max-width: 250px;
+        max-height: calc(100vh - var(--time-height, 60px) - var(--top) - var(--bottom) - 54px);
+        max-height: calc(100dvh - var(--time-height, 60px) - var(--top) - var(--bottom) - 54px);
     }
 }
 
