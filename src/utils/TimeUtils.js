@@ -155,7 +155,7 @@ export class TimeUtils {
     static formatTime(date, timezone = 'local') {
         if (!this.isValidDate(date)) return 'Invalid date';
         if (timezone === 'UTC') {
-            return date.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+            return date.toISOString().replace('T', ' ').split('.')[0] + ' UTC';
         }
         if (timezone === 'local') return date.toLocaleString();
         try {

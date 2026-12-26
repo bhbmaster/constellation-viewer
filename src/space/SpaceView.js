@@ -513,7 +513,7 @@ export class SpaceView {
             }
             else if (before) {
                 const after = pair();
-                this.dolly(Math.log(after.distance / Math.max(before.distance, 1)) * 1.6);
+                this.dolly(Math.log(Math.max(after.distance, 1) / Math.max(before.distance, 1)) * 1.6);
                 this.camera.turn(0, 0, after.angle - before.angle);
                 const step = this.nearest.distance / this.focal();
                 this.camera.move(-(after.x - before.x) * step, (after.y - before.y) * step, 0);
@@ -528,7 +528,7 @@ export class SpaceView {
             if (this.spin && performance.now() - this.spin.time > 60) this.spin = null;
             if (moved || e.type !== 'pointerup' || e.button !== 0) return;
             const tap = { x: e.clientX, y: e.clientY, time: Date.now() };
-            if (this.map.onTap?.(tap)) return;
+            if (this.map.revealPanels() || this.map.onTap?.(tap)) return;
             const object = this.findObjectAt(tap.x, tap.y);
             const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
             const isDouble = lastTap && tap.time - lastTap.time < DOUBLE_CLICK_TIME &&

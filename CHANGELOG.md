@@ -5,6 +5,24 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.11.0] - 2026-12-26
+
+### Added
+- Open **Settings** with the gear beside **Find & fly** or the comma key. Manage sky layers, animated effects, scrolling, time zone and sound in one window. The browser remembers your choices.
+- Turn on **Show FPS** to see how many frames the sky draws each second, on the map and in flight.
+- Press **L** or choose **Night mode** for a dim red screen. Exported photos keep their colors.
+- Select a target on the map to see its compass bearing and height above or below the horizon at your home base.
+
+### Changed
+- The map reuses calculated planetary positions when you pan, zoom or select at the same moment.
+- Small screens show fewer crowded labels and keep playback controls on one line. Object details scroll when needed to keep the action buttons in reach.
+
+### Fixed
+- Tapping to bring hidden controls back preserves your selection.
+- Searching for Earth without WebGL leaves the map usable. Shots finish even when effects are disabled mid-flight or WebGL is unavailable.
+- Closing Share while a picture loads no longer interrupts the next panel.
+- UTC keeps seconds visible for years beyond 9999. A pinch with both fingers at the same point no longer gives an infinite zoom step.
+
 ## [3.10.0] - 2026-12-26
 
 ### Added

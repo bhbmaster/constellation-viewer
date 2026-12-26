@@ -10,21 +10,28 @@
     <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
+    <!-- Tint the display after compositing. Picture exports keep the original colors. -->
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+        <filter id="redLight" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feColorMatrix values=".24 .51 .11 0 0
+                                    0   0   0  0 0
+                                    0   0   0  0 0
+                                    0   0   0  1 0"/>
+        </filter>
+    </svg>
     <canvas id="skyCanvas" aria-hidden="true"></canvas>
     <canvas id="starCanvas" aria-label="Star map"></canvas>
 
     <details class="panel controls" open>
-        <summary>View Options</summary>
-        <label><input type="checkbox" id="showConstellations" checked> Constellations</label>
-        <label><input type="checkbox" id="showPlanets" checked> Sun and planets</label>
-        <label><input type="checkbox" id="showMoon" checked> Moon</label>
-        <label><input type="checkbox" id="showStarNames" checked> Star names</label>
-        <label><input type="checkbox" id="showGrid" checked> Coordinate grid</label>
-        <label><input type="checkbox" id="showDeepSky" checked> Deep sky and black holes</label>
-        <label><input type="checkbox" id="showOrbits" checked> Orbits</label>
-        <label><input type="checkbox" id="showHorizon"> Horizon at home base</label>
-        <label><input type="checkbox" id="showEffects" checked> Animated effects</label>
-
+        <summary>Find &amp; fly
+            <button id="settingsButton" aria-label="Settings" aria-haspopup="dialog" title="Settings (,)">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M10 2h4l.6 2.6 2.1 1.2 2.5-.8 2 3.5-1.9 1.8v3.4l1.9 1.8-2 3.5-2.5-.8-2.1 1.2L14 22h-4l-.6-2.6-2.1-1.2-2.5.8-2-3.5 1.9-1.8v-3.4L2.8 8.5l2-3.5 2.5.8 2.1-1.2Z"/>
+                </svg>
+                <span>Settings</span>
+            </button>
+        </summary>
         <label class="field">Search
             <input type="text" id="searchInput" placeholder="Saturn, black hole, M31..." autocomplete="off">
         </label>
@@ -40,38 +47,72 @@
         </label>
         <button id="spaceButton" class="main-button">Fly into space</button>
 
-        <label class="field">Timezone
-            <select id="timezoneSelect">
-                <option value="local">Local Time</option>
-                <option value="UTC">UTC</option>
-                <option value="America/New_York">Eastern Time</option>
-                <option value="America/Chicago">Central Time</option>
-                <option value="America/Denver">Mountain Time</option>
-                <option value="America/Los_Angeles">Pacific Time</option>
-                <option value="Europe/London">UK Time</option>
-                <option value="Europe/Paris">Central European Time</option>
-                <option value="Asia/Tokyo">Japan Time</option>
-            </select>
-        </label>
-
-        <label class="field">Scrolling
-            <select id="scrollingSelect">
-                <option value="auto">Wheel zooms, swipe pans</option>
-                <option value="zoom">Always zooms</option>
-                <option value="move">Always moves the view</option>
-            </select>
-        </label>
-
-        <div id="soundSettings">
-            <label class="field">Volume
-                <input type="range" id="soundVolume" min="5" max="100">
-            </label>
-            <label><input type="checkbox" id="soundAmbience"> Sound of space</label>
-            <label><input type="checkbox" id="soundEffects"> Sound of weapons</label>
-        </div>
-
         <button id="helpButton">? Help</button>
     </details>
+
+    <dialog id="settings" aria-labelledby="settingsTitle">
+        <header>
+            <h2 id="settingsTitle">Settings</h2>
+            <button class="close" id="closeSettings" aria-label="Close settings" autofocus>×</button>
+        </header>
+        <div class="settings-body">
+            <div>
+                <section>
+                    <h3>Display</h3>
+                    <label><input type="checkbox" id="showFps"> Show FPS <span id="sampleFps" aria-hidden="true" hidden></span></label>
+                    <label><input type="checkbox" id="nightMode"> Night mode <span aria-hidden="true">Red light</span></label>
+                    <label><input type="checkbox" id="showEffects" checked> Animated effects</label>
+                </section>
+                <section>
+                    <h3>Time &amp; navigation</h3>
+                    <label class="field">Time zone
+                        <select id="timezoneSelect">
+                            <option value="local">Local Time</option>
+                            <option value="UTC">UTC</option>
+                            <option value="America/New_York">Eastern Time</option>
+                            <option value="America/Chicago">Central Time</option>
+                            <option value="America/Denver">Mountain Time</option>
+                            <option value="America/Los_Angeles">Pacific Time</option>
+                            <option value="Europe/London">UK Time</option>
+                            <option value="Europe/Paris">Central European Time</option>
+                            <option value="Asia/Tokyo">Japan Time</option>
+                        </select>
+                    </label>
+
+                    <label class="field">Scrolling
+                        <select id="scrollingSelect">
+                            <option value="auto">Wheel zooms, swipe pans</option>
+                            <option value="zoom">Always zooms</option>
+                            <option value="move">Always moves the view</option>
+                        </select>
+                    </label>
+                </section>
+                <section id="soundSettings">
+                    <h3>Sound</h3>
+                    <label><input type="checkbox" id="soundOn"> Enable sound</label>
+                    <label class="field">Volume
+                        <input type="range" id="soundVolume" min="5" max="100">
+                    </label>
+                    <label><input type="checkbox" id="soundAmbience"> Sound of space</label>
+                    <label><input type="checkbox" id="soundEffects"> Sound of weapons</label>
+                </section>
+            </div>
+            <div>
+                <section>
+                    <h3>Sky layers</h3>
+                    <label><input type="checkbox" id="showConstellations" checked> Constellations</label>
+                    <label><input type="checkbox" id="showPlanets" checked> Sun and planets</label>
+                    <label><input type="checkbox" id="showMoon" checked> Moon</label>
+                    <label><input type="checkbox" id="showStarNames" checked> Star names</label>
+                    <label><input type="checkbox" id="showGrid" checked> Coordinate grid</label>
+                    <label><input type="checkbox" id="showDeepSky" checked> Deep sky and black holes</label>
+                    <label><input type="checkbox" id="showOrbits" checked> Orbits</label>
+                    <label><input type="checkbox" id="showHorizon"> Horizon at home base</label>
+                    <button id="resetLayers">Reset sky layers</button>
+                </section>
+            </div>
+        </div>
+    </dialog>
 
     <details id="weaponPanel" class="panel weapons">
         <summary>Sky weapons</summary>
@@ -91,14 +132,28 @@
     </details>
 
     <div class="panel info-panel">
-        <div id="currentDateTime"></div>
-        <div id="liveStatus"></div>
-        <div id="mouseCoords"></div>
-        <div id="selectedObject"></div>
-        <div id="followingObject"></div>
-        <div id="spaceStatus"></div>
+        <div class="info-text">
+            <div id="currentDateTime"></div>
+            <div class="status-line"><span id="liveStatus"></span><span id="fps" hidden></span></div>
+            <div id="mouseCoords"></div>
+            <div id="selectedObject"></div>
+            <div id="bearing" hidden>
+                <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <circle cx="20" cy="20" r="17"/>
+                    <path d="M20 2v5M2 20h4M34 20h4M20 34v4"/>
+                    <path id="needle" d="M20 8l6 21-6-4-6 4Z"/>
+                </svg>
+                <div>
+                    <div id="bearingPlace"></div>
+                    <strong id="bearingDirection"></strong>
+                    <div id="bearingAltitude"></div>
+                </div>
+            </div>
+            <div id="followingObject"></div>
+            <div id="spaceStatus"></div>
+            <div id="notice" role="status"></div>
+        </div>
         <button id="setHomeBase" hidden></button>
-        <div id="notice" role="status"></div>
         <button id="zoomToObject" hidden>Zoom in</button>
     </div>
 
@@ -214,6 +269,8 @@
                         <div><dt><kbd>X</kbd></dt><dd>Fire a sky weapon</dd></div>
                         <div><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Choose a weapon in Sky weapons</dd></div>
                         <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+                        <div><dt><kbd>,</kbd></dt><dd>Open Settings, including Show FPS</dd></div>
+                        <div><dt><kbd>L</kbd></dt><dd>Toggle red night mode</dd></div>
                         <div><dt><kbd>H</kbd></dt><dd>Hide all panels, or bring them back</dd></div>
                         <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or stop following</dd></div>
                         <div><dt><kbd>?</kbd></dt><dd>Open or close this help</dd></div>
@@ -249,7 +306,7 @@
                             <tr><td><kbd>Option</kbd> + swipe</td><td></td><td>Look around</td></tr>
                         </tbody>
                     </table>
-                    <p class="muted">Does your wheel move the view instead of zooming, or the other way around? Change <strong>Scrolling</strong> under View Options.</p>
+                    <p class="muted">Does your wheel move the view instead of zooming, or the other way around? Change <strong>Scrolling</strong> in Settings.</p>
                 </div>
                 <div id="helpTouch">
                     <h3>On a phone or tablet</h3>
@@ -360,6 +417,8 @@
                 </details>
                 <details>
                     <summary>Tonight's sky</summary>
+                    <p>Select an object on the map to see which way to face at your home base. The arrow points relative to true north at the top of the dial. Height is measured from the horizon, with 90° straight overhead. The reading follows the time on the map.</p>
+                    <p>For a dim red screen outdoors, turn on <strong>Night mode</strong> in Settings or press <kbd>L</kbd>. Saved pictures keep their colors.</p>
                     <p><strong>Tonight</strong> lists what you can see from your home base: the Moon and planets, bright stars, clusters and galaxies. Each curve shows how high something stands from sunset to sunrise. The yellow line is the shown time, the dashed one the best moment. Click a name to see where to look, with the horizon on.</p>
                     <ul>
                         <li><strong>For example:</strong> choose your city as home base, press Now, open Tonight and click "Best hour" to see what the sky will look like then.</li>
@@ -402,7 +461,7 @@
                 </details>
                 <details>
                     <summary>Sound</summary>
-                    <p>Press <strong>Sound</strong> or <kbd>M</kbd> to turn it on or off. The volume is under View Options, where you can also keep only the sound of space or only the weapons.</p>
+                    <p>Press <strong>Sound</strong> or <kbd>M</kbd> to turn it on or off. The volume is in Settings, where you can also keep only the sound of space or only the weapons.</p>
                     <ul>
                         <li><strong>Black holes:</strong> fly close to one, or zoom in on it. The abyss throbs and tones fall without end. You also hear a clock from far away. It ticks faster the closer you get, because your own time slows down.</li>
                         <li><strong>Also worth a visit:</strong> the Sun, which roars, and a fast flight between the stars.</li>
@@ -420,7 +479,7 @@
                         <li><strong>Live:</strong> the map follows the real clock until you change the time. Press Now to go back.</li>
                         <li><strong>Year, Month, Day and so on:</strong> step by one of them</li>
                         <li><strong>◀◀ and ▶▶:</strong> play at 10 times the selected speed</li>
-                        <li><strong>Timezone:</strong> sets the zone for the clock and for the date and time boxes</li>
+                        <li><strong>Time zone in Settings:</strong> sets the zone for the clock and for the date and time boxes</li>
                     </ul>
                 </details>
             </section>
