@@ -3,7 +3,8 @@ import { BLACK_HOLES, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.
 import { BODIES, MOONS } from './SolarSystem.js';
 import { MILKY_WAY } from '../space/SpaceView.js';
 
-const named = name => [...DEEP_SKY_OBJECTS, ...STARS.map(star => ({ ...star, type: 'star' }))]
+/** A star, nebula or galaxy by its name, or by its catalog number alone */
+export const named = name => [...DEEP_SKY_OBJECTS, ...STARS.map(star => ({ ...star, type: 'star' }))]
     .find(object => object.name === name || object.name.startsWith(`${name} `));
 const body = name => ({ name, type: (BODIES[name] ?? MOONS[name])?.type ?? 'planet' });
 

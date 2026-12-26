@@ -365,12 +365,14 @@ input:disabled {
 }
 
 /* A switch, not a panel: struck out while it is off */
-.explore button[aria-pressed="true"] {
+.explore button[aria-pressed="true"],
+.switch[aria-pressed="true"] {
     color: #bcd2ff;
     border-color: rgba(160, 190, 255, 0.6);
 }
 
-.explore button[aria-pressed="false"] .icon path + path {
+.explore button[aria-pressed="false"] .icon path + path,
+.switch[aria-pressed="false"] .icon path + path {
     display: none;
 }
 
@@ -593,6 +595,74 @@ button.small {
 
 .event .main-button {
     width: auto;
+}
+
+.tour {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+}
+
+.tour > div {
+    flex: 1;
+}
+
+.tour p {
+    margin: 2px 0;
+}
+
+.tour .main-button {
+    flex: none;
+    width: auto;
+    padding: 7px 16px;
+}
+
+.switch .icon {
+    display: block;
+}
+
+/* Points the phone at the sky */
+.finder {
+    bottom: 14px;
+    left: 50%;
+    z-index: 110;
+    width: min(520px, calc(100vw - 24px));
+    transform: translateX(-50%);
+}
+
+.finder header {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.finder h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 24px;
+}
+
+.finder p {
+    margin: 5px 0 0;
+}
+
+.finder-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 5;
+    width: 74px;
+    height: 74px;
+    margin: -37px 0 0 -37px;
+    border: 1.5px solid rgba(190, 215, 255, 0.55);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.warning {
+    color: #ffc37a;
 }
 
 /* Plays events and tours */
@@ -847,16 +917,20 @@ a.button {
 
     .explore {
         position: static;
-        justify-content: flex-start;
-        max-width: 100%;
-        overflow-x: auto;
-        scrollbar-width: none;
+        gap: 4px;
+        width: 100%;
         transform: none;
     }
 
     .explore button {
-        padding: 6px 12px 6px 9px;
+        flex: 1 1 0;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+        padding: 7px 0 5px;
+        font-size: 11px;
         background: rgba(150, 180, 255, 0.09);
+        border-radius: 11px;
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
     }

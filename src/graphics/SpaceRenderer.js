@@ -117,9 +117,9 @@ export class SpaceRenderer {
         }
         sky.bodies.draw(camera, bodies, lines, { time, ratio });
 
-        if (ground) this.drawGround(view, common, axes, time);
         gl.enable(gl.BLEND);
         for (const hole of view.holes) this.drawHole(hole, toCamera, common, ratio);
+        if (ground) this.drawGround(view, common, axes, time);
 
         if (view.warp > 0.01) {
             gl.enable(gl.BLEND);
@@ -173,7 +173,8 @@ export class SpaceRenderer {
         gl.blendFunc(gl.ONE, gl.SRC_ALPHA);
         sky.drawFullscreen(sky.scene, programs.air, {
             ...common, u_zenith: intoAxes(ground.up, axes), u_eastward: intoAxes(ground.east, axes),
-            u_sun: intoAxes(ground.sun, axes), u_light: ground.light, u_visible: ground.visible, u_filter: ground.filter
+            u_sun: intoAxes(ground.sun, axes), u_light: ground.light, u_visible: ground.visible, u_filter: ground.filter,
+            u_sheer: ground.sheer ?? 0
         });
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }

@@ -62,6 +62,12 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 
 `starMap.arsenal.listeners` holds functions that are called with `'fire'`, `'hit'` or `'restore'`, and the shot.
 
+## Tours and pointing
+
+A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at: { name, type }, caption, close, rate, turn }`. `planTour(starMap, tour)` prepares it for the player.
+
+`PhoneSensor` in `src/utils/Compass.js` reads the motion sensors and reports `{ forward, up }` as `[east, north, up]`. `declination({ latitude, longitude })` is the angle between magnetic and true north. `nameWhatIsThere(starMap, way)` finds what stands in a direction.
+
 ## Telescope (`src/space/Telescope.js`)
 
 `starMap.space.watch(place, object, field)` looks at something from a place on Earth, with a view that is `field` degrees wide. Air, ground and eclipses are drawn by `SpaceRenderer.drawGround`. With `place = null` the telescope floats above the air.

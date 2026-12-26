@@ -4,7 +4,8 @@ import { FULLSCREEN_VERTEX, SPRITE_VERTEX } from './shaders.js';
 import * as shaders from './bodyShaders.js';
 import { paintEarth } from './earthMap.js';
 import { SurfaceMaps } from './SurfaceMaps.js';
-import { dot, length, normalize, scale, subtract } from '../utils/Vector.js';
+import { MathUtils } from '../utils/MathUtils.js';
+import { dot, length, mix, normalize, scale, subtract } from '../utils/Vector.js';
 
 const KINDS = {
     Sun: 0, Moon: 1, Mercury: 2, Venus: 3, Mars: 4, Jupiter: 5, Saturn: 6, Uranus: 7, Neptune: 8, Earth: 9,
@@ -88,7 +89,7 @@ export class BodyRenderer {
         const { gl } = this.sky;
         const { name, type, center, radius, distance, axes, flat } = body;
         const pixels = radius / distance * camera.u_focal;
-        const tint = type === 'sun' ? sunTint(body.color) : toLight(body.color);
+        const tint = type === 'sun' ? sunTint(body.color, body.kelvin) : toLight(body.color);
         const isSun = type === 'sun';
         // A star as far away as the others is only a point. The Sun dazzles from anywhere near it.
         const glare = isSun ? ratio * Math.max(3, Math.min(14, 3 - (body.magnitude ?? -27) * 0.4)) : 1;
@@ -117,6 +118,8 @@ export class BodyRenderer {
             ...camera, u_kind: isSun ? 0 : KINDS[name] ?? PLAIN_MOON, u_center: toBody(center), u_radius: radius,
             u_axisX: axes[0], u_axisY: axes[1], u_axisZ: axes[2], u_flat: flat, u_light: light, u_tint: tint,
             u_time: time, u_pixels: pixels, u_boost: body.boost ?? 1,
+            // Giant stars boil in a few huge bubbles, and hot ones have no spots
+            u_surface: [radius > SUN_RADIUS * 60 ? 2.8 : 9, MathUtils.clamp((8500 - (body.kelvin ?? 5772)) / 1500, 0, 1)],
             u_sunSize: body.sun ? SUN_RADIUS / length(subtract(body.sun, center)) : 0
         };
         const shades = this.findShades(body, bodies).map(other => [
@@ -214,7 +217,13 @@ export class BodyRenderer {
 }
 
 /** Our Sun is drawn in its familiar warm colour. Other stars multiply it with their own. */
-const sunTint = color => (color === '#FFFF00' ? [1, 1, 1] : toLight(color).map((v, i) => v * [1.1, 1.9, 4][i]));
+/** Color of a star, compared with the Sun. Cool stars glow orange and red. */
+function sunTint(color, kelvin = 5772) {
+    if (color === '#FFFF00') return [1, 1, 1];
+    const tint = toLight(color).map((v, i) => v * [1.1, 1.9, 4][i]);
+    const warm = mix([1.05, 0.36, 0.07], [1, 1, 1], MathUtils.clamp((kelvin - 3300) / 2300, 0, 1));
+    return tint.map((v, i) => v * warm[i]);
+}
 
 /** Turn a vector into the axes of a camera */
 export const intoAxes = (vector, { right, up, forward }) => [dot(vector, right), dot(vector, up), dot(vector, forward)];

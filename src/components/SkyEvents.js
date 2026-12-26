@@ -3,7 +3,7 @@ import { findLowest, findLunarEclipses, findSolarEclipses, findTransits } from '
 import { SHOWERS } from '../data/Showers.js';
 import { DAY, MINUTE, altitudeOf, azimuthOf, crossings, litPart, sightLine, standOn } from '../utils/Horizon.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
-import { cross, direction, dot, length, scale, subtract } from '../utils/Vector.js';
+import { angleBetween, direction, scale, subtract } from '../utils/Vector.js';
 
 const RAD = Math.PI / 180;
 const HOUR = 60 * MINUTE;
@@ -15,7 +15,7 @@ const LOWEST = 4; // degrees above the horizon at which a planet can be seen
 const DUSK = -8; // height of the Sun when bright planets stand out
 const LINEUP_STEP = 3 * DAY;
 
-const angleBetween = (a, b) => Math.atan2(length(cross(a, b)), dot(a, b)) / RAD;
+const degreesBetween = (a, b) => angleBetween(a, b) / RAD;
 const daysAt = time => TimeUtils.getDaysSinceJ2000(new Date(time));
 
 /** Direction of the Sun along the ecliptic in degrees (J2000) */
@@ -68,7 +68,7 @@ export function measureGap(solarSystem, planets, time) {
     const days = daysAt(time);
     const earth = solarSystem.getEarth(days);
     const [a, b] = planets.map(name => subtract(solarSystem.getSeenPlanet(name, days, earth), earth));
-    return angleBetween(a, b);
+    return degreesBetween(a, b);
 }
 
 /** Moments at which two bright planets come close to each other in the sky */
@@ -83,14 +83,14 @@ export function findMeetings(solarSystem, from, to) {
         ways.forEach((way, i) => {
             for (let k = 0; k < i; k++) {
                 const line = (history[i][k] ??= []);
-                line.push(angleBetween(way, ways[k]));
+                line.push(degreesBetween(way, ways[k]));
                 const [before, middle, after] = line.slice(-3);
                 if (line.length < 3 || middle > CLOSE + 1.5 || middle > before || middle >= after) continue;
                 const names = [BRIGHT_PLANETS[k], BRIGHT_PLANETS[i]];
                 const apartAt = at => measureGap(solarSystem, names, at);
                 const moment = findLowest(apartAt, time - 2 * DAY, time, MINUTE);
                 const apart = apartAt(moment);
-                if (apart > CLOSE || angleBetween(sun, way) < FROM_SUN || moment < from || moment > to) continue;
+                if (apart > CLOSE || degreesBetween(sun, way) < FROM_SUN || moment < from || moment > to) continue;
                 found.push({ type: 'meeting', time: moment, planets: names, apart });
             }
         });

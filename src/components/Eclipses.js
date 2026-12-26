@@ -2,7 +2,7 @@
 // and works out what they look like from a place on Earth
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { DAY, EARTH_RADIUS, MINUTE, RISING, altitudeOf, azimuthOf, crossings, standOn } from '../utils/Horizon.js';
-import { cross, dot, length, normalize, scale, subtract } from '../utils/Vector.js';
+import { angleBetween, cross, dot, length, normalize, scale, subtract } from '../utils/Vector.js';
 
 const AU = 149597870.7; // km
 const SUN_RADIUS = 695700;
@@ -12,7 +12,6 @@ const NEW_MOON = Date.UTC(2000, 0, 6, 18, 14); // a new Moon to count from
 const RAD = Math.PI / 180;
 const SHADE_OF_AIR = 1.01; // the air of Earth makes its shadow a little wider
 
-const angleBetween = (a, b) => Math.atan2(length(cross(a, b)), dot(a, b));
 const daysAt = time => TimeUtils.getDaysSinceJ2000(new Date(time));
 
 /** Time at which a value with one lowest point between `from` and `to` is lowest */

@@ -1,7 +1,9 @@
 // Turns the sound on and off, follows the view, and gives the weapons their voices
 import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { objectRadius } from '../graphics/sizes.js';
+import { icon } from '../components/Explore.js';
 import { HOLES } from '../space/SpaceView.js';
+import { el } from '../utils/Dom.js';
 import { direction, dot, length, smoothstep, subtract } from '../utils/Vector.js';
 import { Ambience } from './Ambience.js';
 import { EFFECTS } from './effects.js';
@@ -162,8 +164,9 @@ export class Sound {
  * Add the button, the key M and the settings
  * @param {StarMap} starMap
  * @param {Explore} explore
+ * @param {Player} [player] - Gets a button too, since it hides the row
  */
-export function setupSound(starMap, explore) {
+export function setupSound(starMap, explore, player = null) {
     const group = document.getElementById('soundSettings');
     if (!Sound.isPossible) {
         group?.remove();
@@ -171,7 +174,12 @@ export function setupSound(starMap, explore) {
     }
     const sound = new Sound(starMap);
     const toggle = () => sound.set({ on: !sound.settings.on });
-    const button = explore.add({ id: 'sound', label: 'Sound', hint: 'Turn the sound on or off (M)', act: toggle });
+    const hint = 'Turn the sound on or off (M)';
+    const buttons = [explore.add({ id: 'sound', label: 'Sound', hint, act: toggle })];
+    if (player) {
+        buttons.push(el('button.small.switch', { title: hint, 'aria-label': 'Sound', click: toggle }, icon('sound')));
+        player.addButton(buttons[1]);
+    }
     starMap.onKeys.push((key) => {
         if (key !== 'm') return false;
         toggle();
@@ -182,7 +190,7 @@ export function setupSound(starMap, explore) {
     const boxes = { ambience: document.getElementById('soundAmbience'), effects: document.getElementById('soundEffects') };
     const show = () => {
         const { settings } = sound;
-        button.setAttribute('aria-pressed', String(settings.on));
+        for (const button of buttons) button.setAttribute('aria-pressed', String(settings.on));
         volume.value = Math.round(settings.volume * 100);
         for (const [name, box] of Object.entries(boxes)) box.checked = settings[name];
     };

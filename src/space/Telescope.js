@@ -4,13 +4,12 @@ import { coveredPart } from '../components/Eclipses.js';
 import { altitudeOf, azimuthOf, litPart, nameOfWind, standOn } from '../utils/Horizon.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { KM } from '../utils/Units.js';
-import { add, cross, dot, length, lookRotation, normalize, scale, smoothstep, subtract } from '../utils/Vector.js';
+import { turnAround } from '../utils/Compass.js';
+import { add, angleBetween, dot, length, lookRotation, mix, normalize, scale, smoothstep, subtract } from '../utils/Vector.js';
 
 const RAD = Math.PI / 180;
 export const FIELDS = { min: 0.01, max: 110 }; // degrees
 const DARK_FROM = 0.32; // brightness of the air above which only a part of the starlight gets through
-
-const angleBetween = (a, b) => Math.atan2(length(cross(a, b)), dot(a, b));
 
 /** Brightness of the air for a height of the Sun in degrees, on the scale of the eye: 0 at night, 1 by day */
 export const daylight = altitude => MathUtils.clamp((altitude + 17) / 25, 0, 1) ** 1.25;
@@ -32,6 +31,18 @@ export class Telescope {
         this.field = MathUtils.clamp(field, FIELDS.min, FIELDS.max);
         this.turned = [0, 0]; // how far the view is turned away from the object to the left and up, in radians
         this.isTouched = false; // whether the user has zoomed or turned
+        this.pose = null; // {forward, up} of a phone that points it, as [east, north, up]
+        this.correction = 0; // by how much the user has turned the sky to fit, in degrees
+        this.isClear = false; // show the stars by day too, and through the ground
+    }
+
+    /** Let a phone point it. The hand trembles, so follow small moves slowly and large ones at once. */
+    hold(pose) {
+        const last = this.pose;
+        const share = last ? MathUtils.clamp(0.12 + angleBetween(last.forward, pose.forward) * 6, 0, 1) : 1;
+        this.pose = last ? {
+            forward: normalize(mix(last.forward, pose.forward, share)), up: normalize(mix(last.up, pose.up, share))
+        } : pose;
     }
 
     /** Move the camera to the telescope and point it. earth: body from SolarSystem. */
@@ -48,6 +59,17 @@ export class Telescope {
         const way = this.aim ? null : normalize(subtract(target, camera.position));
         this.altitude = this.aim?.altitude ?? altitudeOf(way, this.stand);
         this.azimuth = this.aim?.azimuth ?? azimuthOf(way, this.stand);
+        if (this.pose) {
+            const { east, north, up } = this.stand;
+            const [forward, top] = [this.pose.forward, this.pose.up].map((vector) => {
+                const [e, n, u] = turnAround(vector, this.correction);
+                return add(add(scale(east, e), scale(north, n)), scale(up, u));
+            });
+            this.altitude = altitudeOf(forward, this.stand);
+            this.azimuth = azimuthOf(forward, this.stand);
+            camera.rotation = lookRotation(forward, top);
+            return;
+        }
         // Turn along the horizon and up or down, so that the ground stays level
         const { up, north, east } = this.stand;
         const height = MathUtils.clamp(this.altitude * RAD + this.turned[1], -1.5707, 1.5707);
@@ -58,12 +80,13 @@ export class Telescope {
 
     /** Whether the ground covers a direction. way: vector from the camera */
     isBelowGround(way) {
-        return Boolean(this.place) && dot(way, this.stand.up) < 0;
+        return Boolean(this.place) && !this.isClear && dot(way, this.stand.up) < 0;
     }
 
     /** Look a little to the left and up, in radians */
     turn(left, up) {
         this.isTouched = true;
+        if (this.pose) this.correction -= left / RAD / Math.max(Math.cos(this.altitude * RAD), 0.2);
         this.turned = [this.turned[0] + left, this.turned[1] + up];
     }
 
@@ -91,6 +114,7 @@ export class Telescope {
         const sun = look('Sun');
         const moon = look('Moon');
         const apart = angleBetween(sun.way, moon.way);
+        if (this.isClear) return { up, east, sun: normalize(sun.way), light: 0.04, filter: 1, visible: 1, stars: 1, front: null, moonBoost: 1, sheer: 0.45 };
         const visible = 1 - coveredPart(sun.size, moon.size, apart);
         const altitude = altitudeOf(sun.way, this.stand);
         const isUp = altitude > -0.9;

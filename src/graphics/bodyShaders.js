@@ -55,6 +55,7 @@ export const SPHERE_FRAGMENT = `${HEADER}${NOISE}${CAMERA}${DEPTH}${RINGS}
 out vec4 color;
 uniform int u_kind;
 uniform vec3 u_center, u_axisX, u_axisY, u_axisZ, u_light, u_tint;
+uniform vec2 u_surface; // of a star: how small its bubbles are, and how many dark spots it has
 uniform float u_radius, u_flat, u_time, u_sunSize, u_boost, u_pixels;
 uniform sampler2D u_earth; // red: land, green: dry land, blue: city lights
 uniform sampler2D u_map, u_night, u_clouds; // photos of the ground, of city lights and of clouds
@@ -246,8 +247,8 @@ void main() {
     float facing = max(dot(normal, look), 0.0);
 
     if (u_kind == 0) { // Sun
-        float grain = fbm(p * 9.0 + u_time * 0.03, 6) * (0.5 + fbm(p * 45.0 - u_time * 0.06, 3));
-        float spots = smoothstep(0.66, 0.74, fbm(p * 3.4 + 8.0, 5)) * smoothstep(0.75, 0.4, abs(p.z));
+        float grain = fbm(p * u_surface.x + u_time * 0.03, 6) * (0.5 + fbm(p * 45.0 - u_time * 0.06, 3));
+        float spots = smoothstep(0.66, 0.74, fbm(p * 3.4 + 8.0, 5)) * smoothstep(0.75, 0.4, abs(p.z)) * u_surface.y;
         float fire = pow(max(0.0, 1.0 - abs(2.0 * fbm(p * 5.0 + u_time * 0.02, 6) - 1.0)), 6.0);
         vec3 light = mix(vec3(1.0, 0.20, 0.02), vec3(1.0, 0.58, 0.14), smoothstep(0.12, 0.55, grain)) * (0.7 + 1.2 * grain);
         light = light * (1.0 - 0.85 * spots) + vec3(1.0, 0.45, 0.10) * fire * 0.5;

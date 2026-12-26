@@ -13,7 +13,7 @@ import { TimeUtils } from '../utils/TimeUtils.js';
 import { readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
-    add, cross, direction, dot, length, lookRotation, normalizeRotation, mix, normalize, scale, subtract, toSky
+    smoothstep, add, cross, direction, dot, length, lookRotation, normalizeRotation, mix, normalize, scale, subtract, toSky
 } from '../utils/Vector.js';
 import { intoAxes } from '../graphics/BodyRenderer.js';
 import { GALAXY_RADIUS, outsideGalaxy } from '../graphics/SpaceRenderer.js';
@@ -68,7 +68,7 @@ function describeStar({ mag, bv }, distance) {
     const absolute = mag - 5 * Math.log10(distance / PARSEC / 10);
     const temperature = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
     const suns = Math.sqrt(Math.pow(10, -0.4 * (absolute - 4.83))) * Math.pow(5772 / temperature, 2);
-    return { absolute, radius: Math.min(1500, Math.max(0.1, suns)) * 695700 * KM };
+    return { absolute, kelvin: temperature, radius: Math.min(1500, Math.max(0.1, suns)) * 695700 * KM };
 }
 
 export class SpaceView {
@@ -334,8 +334,13 @@ export class SpaceView {
         this.map.updateDisplay();
     }
 
-    /** Fly to an object and circle around it */
-    visit(object) {
+    /**
+     * Fly to an object and circle around it
+     * @param {Object} object
+     * @param {Object} [options] - {close: distance as a share of the usual one, calm: only move closer or farther, on a straight line,
+     *   lift: how far above the middle of the window the object ends up, as a share of its height}
+     */
+    visit(object, { close = 1, calm = false, lift = 0 } = {}) {
         const wasActive = this.active;
         this.enter();
         if (!this.active) return;
@@ -380,9 +385,22 @@ export class SpaceView {
         } else if (object.type === 'constellation') {
             share = 0.1;
         }
+        share *= close;
+        if (calm) {
+            side = fromHere;
+            up = camera.axes.up;
+        }
         const narrow = this.map.size.width < this.map.size.height ? 1.35 : 1; // narrow screens need more room
         const offset = scale(side, radius * share * narrow);
-        const target = () => this.locate(object).position;
+        const slope = lift * this.map.size.height / (Math.min(this.map.size.width, this.map.size.height) * VIEW_SHARE);
+        const target = () => {
+            const { position } = this.locate(object);
+            if (!lift) return position;
+            // Look below it, by the same angle all the way there
+            const way = subtract(position, camera.position);
+            const down = normalize(cross(way, cross(up, way)));
+            return add(position, scale(down, -length(way) * slope));
+        };
 
         this.target = object;
         this.map.selectedObject = object;
@@ -390,7 +408,7 @@ export class SpaceView {
         const distance = length(subtract(camera.position, place.position));
         // A name for the body that carries us only makes sense inside the solar system
         const trip = {
-            getGoal: () => add(target(), offset), getTarget: target, up,
+            getGoal: () => add(this.locate(object).position, offset), getTarget: target, up,
             room: Math.max(this.findNearest().distance, radius * 0.01, 1e-7), goalRoom: radius * share
         };
         if (this.map.animated && distance > 0) camera.flyTo(trip);
@@ -701,11 +719,11 @@ export class SpaceView {
             .map(body => ({ ...body, magnitude: body.type === 'sun' ? magnitude(sunDistance) : undefined }));
         if (nearest.star) {
             // A star close by turns from a point into a sphere
-            const { absolute, radius } = describeStar(nearest.star, length(nearest.center));
+            const { absolute, radius, kelvin } = describeStar(nearest.star, length(nearest.center));
             const distance = length(subtract(position, nearest.center));
             if (distance < 0.021 * PARSEC) {
                 bodies.push({
-                    name: nearest.name, type: 'sun', parent: null, position: nearest.center, radius, flat: 0,
+                    name: nearest.name, type: 'sun', parent: null, position: nearest.center, radius, kelvin, flat: 0,
                     axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], color: MathUtils.getStarColor(nearest.star.bv),
                     magnitude: absolute + 5 * Math.log10(distance / PARSEC / 10)
                 });
@@ -725,7 +743,7 @@ export class SpaceView {
 
         const orbits = map.showOrbits && !telescope && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
         if (this.path && !telescope) orbits.push(this.describePath(earth));
-        const strength = map.showConstellations && !(telescope?.field < 12) ? 0.16 / (1 + sunDistance / LIGHT_YEAR / 400) : 0;
+        const strength = map.showConstellations && !(telescope?.field < 12) ? 0.16 * (1 - smoothstep(60, 300, sunDistance / LIGHT_YEAR)) : 0; // farther out the figures fall apart
         const figures = strength > 0.01
             ? this.lines.flatMap(({ from, to }) => this.cutLine(from, to, strength))
             : [];
