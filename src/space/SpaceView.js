@@ -8,6 +8,7 @@ import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
+import { readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
     add, cross, direction, dot, length, lookRotation, mix, normalize, scale, subtract, toSky
@@ -21,8 +22,9 @@ const VIEW_SHARE = 0.95; // focal length as a share of the shorter side of the w
 const AMBIENT_INTERVAL = 1000 / 31;
 const HOLE_HORIZON = 2.953 * KM; // radius of a black hole for each Sun of mass
 const KEYS = {
-    w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back', a: 'left', arrowleft: 'left',
-    d: 'right', arrowright: 'right', r: 'up', f: 'down', q: 'rollLeft', e: 'rollRight', shift: 'boost'
+    w: 'forward', s: 'back', a: 'left', d: 'right', r: 'up', f: 'down', q: 'rollLeft', e: 'rollRight',
+    arrowup: 'lookUp', arrowdown: 'lookDown', arrowleft: 'lookLeft', arrowright: 'lookRight',
+    '+': 'closer', '=': 'closer', '-': 'farther', '_': 'farther', shift: 'boost', alt: 'careful'
 };
 const MOVES = ['forward', 'back', 'left', 'right', 'up', 'down'];
 
@@ -77,6 +79,8 @@ export class SpaceView {
         this.anchor = null; // name of the body that carries us along
         this.pressed = new Set();
         this.velocity = [0, 0, 0]; // smoothed movement along right, up and forward, from -1 to 1
+        this.push = 0; // way toward the target that the wheel still has to go, as in dolly
+        this.spin = null; // the last step of a drag, which runs on for a moment
         this.speed = 0;
         this.warp = 0;
         this.marks = [];
@@ -105,6 +109,13 @@ export class SpaceView {
         this.map.flight = null;
         this.map.followingObject = null;
         this.map.updateSpaceControls();
+        if (!this.hasExplained) {
+            this.hasExplained = true;
+            const isTouch = window.matchMedia?.('(pointer: coarse)')?.matches;
+            this.map.showNotice(isTouch
+                ? 'Drag to look around, pinch to move closer, and use the buttons to fly.'
+                : 'Drag or swipe to look around. Scroll or pinch to move closer. Fly with W A S D. Press ? for all controls.', 9000);
+        }
         this.previous = null;
         this.fade();
         cancelAnimationFrame(this.loop);
@@ -348,6 +359,8 @@ export class SpaceView {
 
     stopDrifting() {
         this.velocity = [0, 0, 0];
+        this.push = 0;
+        this.spin = null;
         this.camera.flight = null;
     }
 
@@ -381,6 +394,8 @@ export class SpaceView {
             document.activeElement?.blur?.();
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
             moved = pointers.size > 1;
+            this.isHeld = true;
+            this.spin = null;
         }));
         canvas.addEventListener('pointermove', active((e) => {
             const pointer = pointers.get(e.pointerId);
@@ -391,7 +406,10 @@ export class SpaceView {
             const [dx, dy] = [e.clientX - pointer.x, e.clientY - pointer.y];
             pointer.x = e.clientX;
             pointer.y = e.clientY;
-            if (pointers.size === 1) this.drag(dx, dy, e.buttons === 2);
+            if (pointers.size === 1) {
+                this.act(dx, dy, e);
+                this.spin = { x: dx, y: dy, time: performance.now(), event: e };
+            }
             else if (before) {
                 const after = pair();
                 this.dolly(Math.log(after.distance / Math.max(before.distance, 1)) * 1.6);
@@ -401,7 +419,10 @@ export class SpaceView {
             }
         }));
         const end = active((e) => {
+            // Turning runs on a little after a quick drag
+            if (this.spin && performance.now() - this.spin.time > 60) this.spin = null;
             const wasTap = pointers.delete(e.pointerId) && !moved && e.type === 'pointerup' && e.button === 0;
+            this.isHeld = pointers.size > 0;
             if (!wasTap) return;
             const tap = { x: e.clientX, y: e.clientY, time: Date.now() };
             const object = this.findObjectAt(tap.x, tap.y);
@@ -421,11 +442,15 @@ export class SpaceView {
         canvas.addEventListener('contextmenu', active(e => e.preventDefault()));
         canvas.addEventListener('wheel', active((e) => {
             e.preventDefault();
-            this.dolly(MathUtils.clamp(-e.deltaY, -120, 120) * 0.0022);
+            const { kind, x, y, notches } = readWheel(e, this.map.scrolling);
+            const { shift, option, command } = readModifiers(e);
+            this.spin = null;
+            if (kind === 'pinch') this.dolly(-y * 0.012);
+            else if (kind === 'swipe' && command) this.dolly(-y * 0.006);
+            else if (kind === 'swipe') this.act(-x, -y, e);
+            else if (shift) this.slide((x ? -Math.sign(x) : -notches) * 60, 0);
+            else this.push -= notches * (option ? 0.05 : 0.2);
         }), { passive: false });
-
-        document.addEventListener('keyup', e => this.pressed.delete(KEYS[e.key.toLowerCase()]));
-        window.addEventListener('blur', () => this.pressed.clear());
 
         for (const button of document.querySelectorAll('[data-move]')) {
             const { move } = button.dataset;
@@ -441,16 +466,49 @@ export class SpaceView {
     }
 
     /** Handle a key. Returns whether it belongs to the flight. */
-    keyDown(key) {
-        const action = KEYS[key.toLowerCase()];
+    keyDown(key, { shift, option } = {}) {
+        const action = KEYS[key];
         if (!action) return false;
+        // These may have gone down or up while another window had the keyboard
+        for (const [isDown, name] of [[shift, 'boost'], [option, 'careful']]) {
+            if (isDown) this.pressed.add(name);
+            else if (isDown === false) this.pressed.delete(name);
+        }
         this.press(action);
         return true;
+    }
+
+    keyUp(key) {
+        this.pressed.delete(KEYS[key]);
     }
 
     press(action) {
         this.pressed.add(action);
         if (MOVES.includes(action)) this.release();
+    }
+
+    /** Do what a drag means with the held buttons and modifier keys */
+    act(dx, dy, event) {
+        const { shift, option, command } = readModifiers(event);
+        const buttons = event.type === 'wheel' ? 0 : event.buttons;
+        if (shift || buttons & 4) this.slide(dx, dy);
+        else if (command && !(buttons & 2)) this.dolly(-dy * 0.008);
+        else this.drag(dx, dy, Boolean(option || buttons & 2));
+    }
+
+    /** Move sideways, so that things at the distance of the target follow the pointer */
+    slide(dx, dy) {
+        this.camera.flight = null;
+        const distance = this.target ? length(subtract(this.camera.position, this.locate(this.target).position)) : this.nearest.distance;
+        const step = distance / this.focal();
+        this.camera.move(-dx * step, dy * step, 0);
+        this.map.requestRender();
+    }
+
+    /** A pinch or twist on a trackpad, as Safari reports it */
+    pinch(zoom, turn) {
+        this.dolly(Math.log(zoom) * 1.6);
+        if (turn) this.camera.turn(0, 0, turn);
     }
 
     /** Circle around the target, or look around when flying freely */
@@ -477,20 +535,42 @@ export class SpaceView {
         this.map.requestRender();
     }
 
+    /** Keep turning for a moment after a drag, slower and slower */
+    spinOn(seconds) {
+        const { x, y, event } = this.spin;
+        this.act(x, y, event);
+        const slower = Math.exp(-seconds * 9);
+        this.spin = Math.hypot(x, y) < 0.3 ? null : { ...this.spin, x: x * slower, y: y * slower };
+    }
+
     /** Move and turn according to the pressed keys. Returns whether anything moved. */
     applyKeys(seconds) {
         const has = name => (this.pressed.has(name) ? 1 : 0);
+        const pace = has('boost') ? 4 : has('careful') ? 0.2 : 1;
         const roll = has('rollRight') - has('rollLeft');
         if (roll) this.camera.turn(0, 0, roll * seconds * 1.1);
+        const look = [has('lookLeft') - has('lookRight'), has('lookUp') - has('lookDown')];
+        const isLooking = Boolean(look[0] || look[1]);
+        const turning = 480 * seconds * Math.min(pace, 2);
+        if (isLooking) this.drag(look[0] * turning, look[1] * turning, !this.target);
+        if (this.spin && !this.isHeld) this.spinOn(seconds);
+        this.push += (has('closer') - has('farther')) * seconds * 1.6 * pace;
+        const isPushed = Math.abs(this.push) > 0.0005;
+        if (isPushed) {
+            const part = this.push * (1 - Math.exp(-seconds * 12));
+            this.dolly(part);
+            this.push -= part;
+        } else this.push = 0;
+        const isTurned = roll !== 0 || isLooking || Boolean(this.spin) || isPushed;
         const wanted = [has('right') - has('left'), has('up') - has('down'), has('forward') - has('back')];
         const follow = 1 - Math.exp(-seconds * 5);
         this.velocity = this.velocity.map((value, i) => value + (wanted[i] - value) * follow);
         const amount = length(this.velocity);
         if (amount < 0.002) {
             this.velocity = [0, 0, 0];
-            return roll !== 0;
+            return isTurned;
         }
-        const speed = this.nearest.distance * 1.1 * (has('boost') ? 4 : 1);
+        const speed = this.nearest.distance * 1.1 * pace;
         this.camera.move(...scale(this.velocity, speed * seconds));
         return true;
     }

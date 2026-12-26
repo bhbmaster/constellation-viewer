@@ -5,6 +5,24 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-26
+
+### Added
+- **Maps from space probes** on the Sun, all planets and 12 moons, up to 8,192 pixels wide. They load in steps, only for what you look at. Clouds cast shadows on Earth, and craters and mountains catch the light
+- **Movement for every device**: a mouse, a trackpad or the keyboard is enough on its own, on the map and in space. Swipe, pinch, or hold keys to glide. Shift goes faster, Option (Alt) slower or looks around, and Command (Control) moves closer. "Scrolling" under View Options decides what a wheel does
+- A short hint on the first takeoff, and a table of all controls in the help
+
+### Changed
+- **The Milky Way is a real volume** with dust lanes, glowing clouds, a bulge and 45,000 stars. It looks right from the side and from inside, and flying in and out has no visible switch any more
+- In space, W A S D fly and the arrow keys turn. Rolling stays on Q and E
+- The map keeps moving briefly after you let go, and zooms smoothly
+- Each release has its own folder on the server, so old and new files never mix
+- The README was rewritten and has pictures
+
+### Fixed
+- Names no longer float over the hole while the Skyeater is eating
+- On a Mac, one step of a mouse wheel moves as far as it does elsewhere
+
 ## [2.4.0] - 2026-12-25
 
 ### Added

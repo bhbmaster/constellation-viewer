@@ -118,7 +118,7 @@ export class SkyRenderer {
             if (!uniform) continue;
             const { location, type } = uniform;
             if (type === gl.FLOAT) gl.uniform1f(location, value);
-            else if (type === gl.INT || type === gl.SAMPLER_2D) gl.uniform1i(location, value);
+            else if ([gl.INT, gl.SAMPLER_2D, gl.SAMPLER_3D].includes(type)) gl.uniform1i(location, value);
             else if (type === gl.FLOAT_VEC2) gl.uniform2fv(location, value);
             else if (type === gl.FLOAT_VEC3) gl.uniform3fv(location, value);
             else gl.uniform4fv(location, value); // also takes a list of vectors

@@ -1,235 +1,143 @@
-# 🌟 Interactive Star Map & Constellation Viewer
+# Constellation Viewer
 
-**NOTE:** This was vibe-coded with Claude for version 1, and with Cursor for the later versions; see what the hype is about.
+A map of the night sky that you can leave. Look up from your own spot on Earth, then take off and fly past planets, moons and black holes until the whole Milky Way fits on your screen.
 
-[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live-brightgreen)](https://bhbmaster.github.io/constellation-viewer)
-[![GitHub](https://img.shields.io/badge/GitHub-Repository-blue)](https://github.com/bhbmaster/constellation-viewer)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/Node.js-20%2B-green)](https://nodejs.org/)
-[![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-yellow)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+**[Open it in your browser](https://bhbmaster.github.io/constellation-viewer)**. There is nothing to install, and it works on phones too.
 
-A modern, high-performance web application for exploring the night sky with real-time astronomical calculations, constellation visualization, and solar system object tracking.
+![The Milky Way seen from above, with the Sun marked in one of its arms](docs/images/milky-way.jpg)
 
-## 🌐 Live Demo
+|  |  |
+| --- | --- |
+| ![Saturn with its rings](docs/images/saturn.jpg) | ![A black hole bending the light of its glowing disk](docs/images/black-hole.jpg) |
+| ![Earth with the lights of Europe at dusk](docs/images/earth.jpg) | ![Io in front of Jupiter](docs/images/io.jpg) |
 
-**[Visit the live application →](https://bhbmaster.github.io/constellation-viewer)**
+## What you can do
 
-## ✨ Features
+### Read the sky
 
-### 🌟 Core Functionality
-- **All 88 Constellations** and 1,627 stars down to magnitude 5, plus 39,784 fainter ones that appear as you zoom in, based on the Hipparcos catalog
-- **Real-time Solar System** with planets within 0.2° of NASA JPL's positions (best between 1800 and 2050)
-- **Deep Sky Objects** including galaxies, nebulae, and star clusters from the Messier catalog
-- **Black Holes** that bend the light around them as in the film Interstellar. Search for "black hole" to visit one
-- **Interactive Navigation** with smooth panning, zooming, and object following
-- **Flight through Space** in every direction, from your home base on Earth past planets, 20 moons and black holes to the outside of our galaxy
-- **Orbits** of the planets and their moons, on the map and in space
-- **Moving Stars**: play thousands of years per second and watch the constellations change shape (proper motion)
-- **Sky Weapons**: eat, blow up, slice, twist or seed parts of the sky, then restore it
-- **Home Base**: choose a city, your location or any spot on Earth to take off from, and see its horizon
-- **Time Controls** with playback speeds from 1 second/second to 10,000 years/second
-- **Search Functionality** to quickly find stars, planets, and deep sky objects
+![The sky map around Orion](docs/images/sky-map.jpg)
 
-### 🚀 Performance Optimizations
-- **WebGL 2 Rendering** that lowers its resolution on slow graphics hardware, with a simple fallback where WebGL 2 is missing
-- **Mobile Support** with touch gestures and responsive design
-- **Accessibility** with keyboard navigation and high contrast support
+- See all 88 constellations and 41,411 stars. Faint stars and more names appear as you zoom in.
+- Find the Sun, the Moon and the planets for any moment from the year 1000 to 200,000. Between 1800 and 2050 the planets are within 0.2° of NASA's positions.
+- Look up galaxies, nebulae, star clusters and black holes by name.
+- Run time forward or backward, from real time to 10,000 years per second. Each star moves the way it really does, so the constellations slowly fall apart.
+- Set a home base anywhere on Earth and see which part of the sky is above its horizon.
 
-### 🎨 User Experience
-- **Rich Graphics** with a Milky Way, glowing stars, planets with real phases, galaxies and nebulae
-- **Modern UI** with dark glass panels
-- **Object Details** when you click a star, planet or deep sky object
-- **Help System** with comprehensive keyboard shortcuts and navigation guide
+### Fly through space
 
-## 🚀 Quick Start
+- Take off from your home base and move freely in every direction. Speed adapts to what is near: a few kilometers per second above a moon, thousands of light years per second between galaxies.
+- Visit eight planets and 20 moons, wrapped in maps made from photos of space probes. Moons cast shadows on their planets, clouds cast shadows on Earth, and cities light up at night.
+- Get close to a black hole. Its gravity bends the light of everything behind it, so you see the far side of its disk above and below it, as in the film *Interstellar*.
+- Dive through the Milky Way. Its disk has real depth, with dust lanes, glowing clouds and 45,000 single stars.
 
-### Prerequisites
-- Modern web browser with ES6 module support
-- Node.js 20+ (for development)
+### Break the sky, then fix it
 
-### Installation
+![The Skyeater swallowing stars in Orion](docs/images/skyeater.jpg)
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/bhbmaster/constellation-viewer.git
-   cd constellation-viewer
-   ```
+Five weapons fire across any number of light years and hit whatever you aim at.
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
+| Weapon | What it leaves behind |
+| --- | --- |
+| Skyeater | A black hole eats everything in its circle and collapses. That part of the sky stays empty. |
+| Supernova torpedo | A nebula that you can visit |
+| Gamma slicer | A long slit in the sky |
+| Star twister | Swirled constellations |
+| Genesis seed | A new star cluster |
 
-3. **Start development server**
-   ```bash
-   npm run dev
-   # or
-   ./scripts/dev.sh
-   ```
+**Restore the sky** brings everything back.
 
-4. **Open your browser**
-   Navigate to http://localhost:8000
+## Getting around
 
-## 🛠 Development
+A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower.
 
-### Available Scripts
+| | On the map | In space |
+| --- | --- | --- |
+| Drag, or swipe with two fingers | Move the sky | Circle around a place, or look around |
+| Mouse wheel or pinch | Zoom | Closer or farther |
+| Shift + drag or swipe | | Slide sideways |
+| Option + drag or swipe, right button | | Look around |
+| Command + drag or swipe | Zoom (swipe) | Closer or farther |
+| Double-click | Follow an object, or zoom in | Fly to an object |
+| W A S D | Move the sky | Fly |
+| Arrow keys | Move the sky | Turn |
+| + and − | Zoom | Closer or farther |
+| R F and Q E | | Rise and sink, roll |
 
-```bash
-# Development
-npm run dev          # Start development server
-npm run serve        # Alternative development server
+| Key | Action |
+| --- | --- |
+| G | Take off or land |
+| Z | Fly up close to the selected object |
+| Space | Play or pause time |
+| X, and 1 to 5 | Fire and choose a weapon |
+| ? | Show all controls |
 
-# Building
-npm run build        # Build for production
-npm run clean        # Clean build directory
+On Windows and Linux, use Control in place of Command. If a wheel moves the view when it should zoom, change **Scrolling** under View Options.
 
-# Testing
-npm test             # Run test suite
-npm run test:watch   # Run tests in watch mode
-npm run test:coverage # Run tests with coverage
+## Things to try
 
-# Code Quality
-npm run lint         # Run ESLint
-npm run lint:fix     # Fix ESLint issues
-```
+1. **See tonight's planets.** Choose your city under *Home base on Earth*, switch on *Horizon at home base* and press *Now*.
+2. **Watch the Big Dipper bend.** Search for Ursa Major, choose *1,000 years/sec* and press play.
+3. **See moon shadows on Jupiter.** Fly to Jupiter, choose *1 hr/sec* and press play.
+4. **Leave the galaxy.** Pick *Milky Way* under *Places to visit*, then move closer until you are inside it.
+5. **Turn off the Sun.** Fly to it, press X, then look at what is left of Earth.
 
-### Project Structure
+## How real is it?
 
-```
-constellation-viewer/
-├── src/                    # Source code
-│   ├── components/         # Map, solar system and search
-│   │   ├── StarMap.js     # Main rendering engine
-│   │   ├── SolarSystem.js # Solar system calculations
-│   │   ├── ObjectSearch.js # Search functionality
-│   │   ├── SearchBox.js   # Search box behavior
-│   │   ├── Places.js      # Menu of places to visit
-│   │   ├── WeaponPanel.js # Weapon controls
-│   │   └── HomeBase.js    # Home base on Earth
-│   ├── space/             # Flight through space
-│   │   ├── SpaceView.js   # Controls, travel and labels
-│   │   ├── Arsenal.js     # Weapons and their damage
-│   │   └── SpaceCamera.js # Free camera
-│   ├── data/              # Astronomical data
-│   │   ├── ConstellationData.js # Stars and deep sky objects
-│   │   ├── SkyCatalog.js  # Generated star catalog
-│   │   ├── faint-stars.bin # Generated faint stars
-│   │   ├── StarMotion.js  # Movement of the stars
-│   │   ├── MoonOrbits.js  # Generated moon orbits
-│   │   ├── Distances.js   # Distances of deep sky objects
-│   │   └── Earth.js       # Coastlines and cities
-│   ├── graphics/          # WebGL drawing
-│   │   ├── SkyRenderer.js # Draws the sky
-│   │   ├── SpaceRenderer.js # Draws the view in space
-│   │   ├── BodyRenderer.js # Draws planets, moons and orbits
-│   │   ├── shaders.js, bodyShaders.js, weaponShaders.js # GPU programs
-│   │   ├── sizes.js       # Object sizes on screen
-│   │   └── assets.js      # Addresses of fetched files
-│   ├── utils/             # Utility functions
-│   │   ├── Constants.js   # Configuration constants
-│   │   ├── CoordinateUtils.js # Coordinate transformations
-│   │   ├── MathUtils.js   # Mathematical utilities
-│   │   └── TimeUtils.js   # Time manipulation
-│   ├── tests/             # Test files
-│   ├── styles/            # CSS styles
-│   ├── index.html         # Main HTML file
-│   └── main.js           # Application entry point
-├── scripts/               # Development scripts
-├── dist/                  # Build output
-└── .github/workflows/     # CI/CD pipelines
-```
+Star positions, distances and motions come from the Hipparcos satellite. Planets follow orbits from NASA's Jet Propulsion Laboratory, and the moons are fitted to its Horizons system. Sizes and distances in space are true to scale.
 
-## 🧪 Testing
+Some things are drawn for beauty. The map shows planets, galaxies and nebulae much larger than they look from Earth. The outside of the Milky Way, the smaller moons and places no probe has photographed come from formulas. Distances of many faint stars are only roughly known.
 
-The project includes a comprehensive test suite using Jest:
+## Run it yourself
+
+You need [Node.js](https://nodejs.org/) 20 or newer.
 
 ```bash
-# Run all tests
-npm test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Generate coverage report
-npm run test:coverage
+git clone https://github.com/bhbmaster/constellation-viewer.git
+cd constellation-viewer
+npm install
+npm run dev
 ```
 
-Solar system positions are checked against NASA JPL Horizons.
+Then open http://localhost:8000.
 
-## 🚢 Releasing a New Version
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts a local server |
+| `npm test` | Runs the tests |
+| `npm run lint` | Checks the code style |
+| `npm run build` | Builds the site into `dist/` |
 
-Merging into `main` publishes the site. There is no separate release step.
+It is plain JavaScript with WebGL 2, without a framework or a bundler. The [API reference](API.md) describes the code, and [scripts/README.md](scripts/README.md) explains how the star catalog, the moon orbits and the maps are made. It runs in Chrome and Edge 108, Firefox 101 and Safari 15.4 or newer. Without WebGL 2 you get a simpler map and no flight.
 
-1. Change `version` in `package.json` and add an entry to `CHANGELOG.md`.
-2. Open a pull request. GitHub runs the tests but publishes nothing.
-3. Merge it. `.github/workflows/deploy.yml` tests, builds `dist/` and sends it to GitHub Pages.
-4. Watch the run in the [Actions tab](https://github.com/bhbmaster/constellation-viewer/actions).
-5. Open the site and check the version at the bottom of the legend, for example `v2.2.0 (abc1234)`. The second part is the commit.
+| Folder | Contents |
+| --- | --- |
+| `src/components/` | The sky map, its panels and the solar system |
+| `src/space/` | Flight, camera and weapons |
+| `src/graphics/` | Drawing with WebGL |
+| `src/data/` | Stars, orbits, distances and coastlines |
+| `src/textures/` | Maps of planets and moons |
 
-Browsers may keep the old page for up to 10 minutes. Reload to check for a newer one.
+## Release a new version
 
-To publish `main` again without a change, open the "Deploy to GitHub Pages" workflow in the Actions tab and choose **Run workflow**. To undo a release, revert its pull request and merge the revert.
+Merging into `main` publishes the site.
 
-## 📚 Documentation
+1. Change `version` in `package.json` and add an entry to [CHANGELOG.md](CHANGELOG.md).
+2. Open a pull request. GitHub runs the tests and publishes nothing yet.
+3. Merge it. The [deploy workflow](.github/workflows/deploy.yml) tests, builds and publishes the site. The [Actions tab](https://github.com/bhbmaster/constellation-viewer/actions) shows its progress.
+4. Open the site and check the version at the bottom of the legend, for example `v3.0.0 (abc1234)`. The second part is the commit.
 
-- **[API Documentation](API.md)** - Complete API reference
-- **[Changelog](CHANGELOG.md)** - Version history and changes
-- **[Project Summary](PROJECT_SUMMARY.md)** - Detailed feature overview
-- **[Scripts Guide](scripts/README.md)** - Development script documentation
+To undo a release, revert its pull request and merge the revert.
 
-## 🔧 Configuration
+## Credits
 
-### Customization
-- **Constants**: Modify `src/utils/Constants.js` for configuration
-- **Styling**: Update `src/styles/main.css` for visual changes
-- **Data**: Add deep sky objects in `src/data/ConstellationData.js`. Change the star limit in `scripts/build-catalog.mjs` and run `node scripts/build-catalog.mjs`. `node scripts/build-moons.mjs` fits the moon orbits again
+- Stars and constellations: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, and the Hipparcos mission of ESA in the new reduction by Floor van Leeuwen
+- Orbits: NASA JPL
+- Maps of the Sun and planets: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0
+- Maps of the moons: NASA, JPL, Space Science Institute, Lunar and Planetary Institute, and the US Geological Survey
+- Formulas: *Astronomical Algorithms* by Jean Meeus
 
-## 🌍 Browser Support
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details. The code is under the [MIT License](LICENSE).
 
-- **Chrome** and **Edge**: 108+
-- **Firefox**: 101+
-- **Safari**: 15.4+
+Questions and ideas are welcome in the [issues](https://github.com/bhbmaster/constellation-viewer/issues) or at [bhbmaster@gmail.com](mailto:bhbmaster@gmail.com). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-### Development Guidelines
-- Follow ES6+ standards
-- Write tests for new features
-- Update documentation
-- Follow the existing code style
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **[d3-celestial](https://github.com/ofrohn/d3-celestial)** by Olaf Frohn for star and constellation data based on the Hipparcos Catalog ([license](THIRD_PARTY_NOTICES.md))
-- **ESA Hipparcos mission**, new reduction by Floor van Leeuwen (2007), for the motions and distances of the stars
-- **NASA JPL** for planetary orbits, and Horizons for the moons
-- **Messier Catalog** for deep sky object data
-- **Astronomical Algorithms** by Jean Meeus
-- **Open source community** for inspiration and tools
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/bhbmaster/constellation-viewer/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/bhbmaster/constellation-viewer/discussions)
-- **Email**: [bhbmaster@gmail.com](mailto:bhbmaster@gmail.com)
-
-## 🗺 Roadmap
-
-- [ ] Offline support
-- [ ] Plugin system
-- [ ] Internationalization
-- [ ] Advanced search filters
-
----
-
-**Made with ❤️ and JavaScript by [bhbmaster](https://github.com/bhbmaster)**
+Made by [bhbmaster](https://github.com/bhbmaster), vibe-coded with Claude and Cursor.

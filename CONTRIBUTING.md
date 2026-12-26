@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to the Constellation Viewer! This document provides guidelines and information for contributors.
 
-## 🤝 How to Contribute
+## How to Contribute
 
 ### Reporting Issues
 - Use the [GitHub Issues](https://github.com/bhbmaster/constellation-viewer/issues) page
@@ -24,7 +24,7 @@ Thank you for your interest in contributing to the Constellation Viewer! This do
 5. Update documentation
 6. Submit a pull request
 
-## 🛠 Development Setup
+## Development Setup
 
 ### Prerequisites
 - Node.js 20 or higher
@@ -44,7 +44,7 @@ npm install
 npm run dev
 ```
 
-## 📝 Code Style Guidelines
+## Code Style Guidelines
 
 ### JavaScript
 - Use ES6+ features
@@ -64,7 +64,7 @@ npm run dev
 - Include proper accessibility attributes
 - Keep structure clean and logical
 
-## 🧪 Testing Guidelines
+## Testing Guidelines
 
 ### Writing Tests
 - Write tests for new features
@@ -84,7 +84,7 @@ npm run test:watch
 npm run test:coverage
 ```
 
-## 📚 Documentation
+## Documentation
 
 ### Code Documentation
 - Add JSDoc comments for functions
@@ -97,7 +97,7 @@ npm run test:coverage
 - Add screenshots for UI changes
 - Update changelog for significant changes
 
-## 🎯 Areas for Contribution
+## Areas for Contribution
 
 ### High Priority
 - Additional constellation data
@@ -117,7 +117,7 @@ npm run test:coverage
 - Export functionality
 - Advanced search features
 
-## 🐛 Bug Reports
+## Bug Reports
 
 ### Before Reporting
 - Check if the issue already exists
@@ -150,7 +150,7 @@ What actually happened.
 Any other relevant information.
 ```
 
-## ✨ Feature Requests
+## Feature Requests
 
 ### Feature Request Template
 ```markdown
@@ -170,7 +170,7 @@ Any alternative solutions you've considered.
 Any other relevant information.
 ```
 
-## 🔄 Pull Request Process
+## Pull Request Process
 
 ### Before Submitting
 - [ ] Code follows style guidelines
@@ -202,7 +202,7 @@ Brief description of changes.
 - [ ] No console errors
 ```
 
-## 📋 Commit Guidelines
+## Commit Guidelines
 
 ### Commit Message Format
 ```
@@ -229,7 +229,7 @@ fix(coordinates): correct sky-to-screen transformation
 docs(api): update StarMap class documentation
 ```
 
-## 🏷 Release Process
+## Release Process
 
 ### Version Numbering
 - **Major** (X.0.0): Breaking changes
@@ -243,7 +243,7 @@ docs(api): update StarMap class documentation
 - [ ] Version bumped
 - [ ] Tagged and released
 
-## 💬 Communication
+## Communication
 
 ### Getting Help
 - **GitHub Discussions**: For questions and discussions
@@ -256,11 +256,11 @@ docs(api): update StarMap class documentation
 - Help others learn and grow
 - Follow the golden rule
 
-## 🙏 Recognition
+## Recognition
 
 Contributors will be recognized in:
 - README.md contributors section
 - Release notes
 - Project documentation
 
-Thank you for contributing to the Constellation Viewer! 🌟
+Thank you for contributing to the Constellation Viewer! 

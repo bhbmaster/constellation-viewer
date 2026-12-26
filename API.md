@@ -58,6 +58,14 @@ Results can be passed to `starMap.followObject()`.
 
 `new SkyRenderer(canvas, onChange)` draws everything except lines and labels with WebGL 2. `available` is `false` when that is not possible, and `StarMap` then draws simple symbols. `draw(view, time)` draws one picture. The GPU programs are in `shaders.js`; `sizes.js` sets how large objects are at each zoom level.
 
+## Surface maps (`src/graphics/SurfaceMaps.js`)
+
+`new SurfaceMaps(gl, onLoad)` loads the maps in `src/textures/`. `get(name, pixels)` returns `{ texture, strength }` for a body with that radius on the screen, or `null`, and asks for a sharper map when it would show. `BodyRenderer` falls back to surfaces made by formulas until a map is there. `scripts/maps.mjs` makes the maps.
+
+## Our galaxy (`src/graphics/GalaxyRenderer.js`)
+
+`GalaxyRenderer` draws the Milky Way from outside and from within. `insideGalaxy(position)` is 1 in the disk near the Sun and 0 outside, and `inGalaxy(position)` gives the place in the galaxy in thousands of light years from its center.
+
 ## Space (`src/space/`)
 
 `starMap.space` is a `SpaceView`. `visit(object)`, `takeOff()` and `leave()` travel; `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.
@@ -66,6 +74,7 @@ Results can be passed to `starMap.followObject()`.
 
 ## Utilities (`src/utils/`)
 
+- **Pointing**: `readWheel(event, mode)` tells a mouse wheel, a swipe and a pinch apart. `readKey(event)` names a key by its place on the keyboard, and `readModifiers(event)` gives `{ shift, option, command }`
 - **Vector**: vectors and rotations. **Units**: distances in space as text
 - **CoordinateUtils**: `createProjector`, `skyToScreen`, `screenToSky`, `angularSeparation`, `interpolate`, `distance`, `normalizeRA`, `clampDec`, `format`
 - **TimeUtils**: `getJulianDay`, `getDaysSinceJ2000`, `getZonedParts`, `fromZonedParts`, `toInputValues`, `fromInputValues`, `shift`, `clamp`, `formatTime`, `isValidDate`. Timezones are `'local'` or IANA names such as `'Asia/Tokyo'`

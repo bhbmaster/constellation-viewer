@@ -30,8 +30,15 @@ void main() {
 }`;
 
 const RINGS = `
+uniform sampler2D u_rings;   // photo of the rings from the inner to the outer edge
+uniform float u_ringMapped;
+vec4 ringPhoto(float d, float width) {
+    const float FIRST = 1.236, WIDE = 1.091;
+    return textureLod(u_rings, vec2((d - FIRST) / WIDE, 0.5), log2(max(width / WIDE * 4096.0, 1.0))) * step(FIRST, d) * step(d, FIRST + WIDE);
+}
 // How much light Saturn's rings block at a distance from the centre
 float ringDensity(float d) {
+    if (u_ringMapped >= 1.0) return ringPhoto(d, 0.0008).a;
     float shape = smoothstep(1.235, 1.26, d) * (1.0 - smoothstep(2.262, 2.272, d));
     float grooves = 0.72 + 0.28 * noise(vec3(d * 60.0, 1.0, 1.0)) + 0.20 * (noise(vec3(d * 210.0, 5.0, 2.0)) - 0.5)
         + 0.12 * (noise(vec3(d * 640.0, 9.0, 4.0)) - 0.5);
@@ -50,11 +57,26 @@ uniform int u_kind;
 uniform vec3 u_center, u_axisX, u_axisY, u_axisZ, u_light, u_tint;
 uniform float u_radius, u_flat, u_time, u_sunSize, u_boost, u_pixels;
 uniform sampler2D u_earth; // red: land, green: dry land, blue: city lights
+uniform sampler2D u_map, u_night, u_clouds; // photos of the ground, of city lights and of clouds
+uniform float u_mapped, u_nightMapped, u_cloudMapped; // how far each has faded in, 0 to 1
 uniform vec4 u_shades[4]; // nearby bodies that may cast a shadow: position and radius
 
 vec3 earthAt(vec3 p) {
     vec2 uv = vec2(atan(p.y, p.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(p.z, -1.0, 1.0)) / 3.1415927);
     return textureLod(u_earth, uv, 0.0).rgb;
+}
+vec2 mapDx, mapDy; // how fast the place on the map changes from pixel to pixel
+vec2 mapPlace(vec3 p) { return vec2(atan(p.y, p.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(p.z, -1.0, 1.0)) / 3.1415927); }
+void measureMap(vec3 p) {
+    vec2 uv = mapPlace(p);
+    // The map edge would show as a line, so take the smaller of two ways to measure the slope there
+    float other = fract(uv.x + 0.5);
+    mapDx = vec2(abs(dFdx(uv.x)) < abs(dFdx(other)) + 1e-6 ? dFdx(uv.x) : dFdx(other), dFdx(uv.y));
+    mapDy = vec2(abs(dFdy(uv.x)) < abs(dFdy(other)) + 1e-6 ? dFdy(uv.x) : dFdy(other), dFdy(uv.y));
+}
+vec3 mapAt(sampler2D image, vec3 p) {
+    vec3 c = textureGrad(image, mapPlace(p), mapDx, mapDy).rgb;
+    return c * c * (0.3 * c + 0.7); // close to the exact curve from screen colour to light
 }
 float craters(vec3 p) {
     vec3 cell = floor(p), f = fract(p);
@@ -182,6 +204,24 @@ vec3 albedo(vec3 p) {
     return u_tint * (0.72 + 0.56 * ground);
 }
 
+// Colour of the ground: from the photo as soon as it is there
+vec3 groundAt(vec3 p) {
+    vec3 c = u_mapped < 1.0 ? albedo(p) : vec3(0.0);
+    if (u_mapped <= 0.0) return c;
+    vec3 q = p;
+    if (u_kind == 5 || u_kind == 6 || u_kind == 8) { // let the clouds of the gas planets flow
+        float flow = fbm(vec3(p.xy * 3.0, p.z * 14.0) + u_time * 0.01, 4) - 0.5;
+        q = normalize(p + vec3(-p.y, p.x, 0.0) * flow * 0.012);
+    }
+    vec3 photo = mapAt(u_map, q);
+    if (u_pixels > 500.0 && u_kind != 3) { // detail finer than the photo
+        float close = smoothstep(500.0, 2500.0, u_pixels);
+        photo *= 1.0 + close * 0.7 * (fbm(p * 240.0, 5) - 0.5);
+    }
+    if (u_kind == 14) photo = mix(photo, vec3(0.80, 0.46, 0.13), 0.55); // seen through the haze of Titan
+    return mix(c, photo, u_mapped);
+}
+
 void main() {
     vec3 ray = rayAt(gl_FragCoord.xy);
     // Squeeze space along the axis so that a flattened planet becomes a sphere
@@ -201,6 +241,7 @@ void main() {
     vec3 n = normalize(r * t - c);
     vec3 normal = normalize(n + u_axisZ * dot(n, u_axisZ) * stretch);
     vec3 p = vec3(dot(n, u_axisX), dot(n, u_axisY), dot(n, u_axisZ)); // turns with the body
+    measureMap(p);
     vec3 look = -normalize(ray);
     float facing = max(dot(normal, look), 0.0);
 
@@ -210,6 +251,7 @@ void main() {
         float fire = pow(max(0.0, 1.0 - abs(2.0 * fbm(p * 5.0 + u_time * 0.02, 6) - 1.0)), 6.0);
         vec3 light = mix(vec3(1.0, 0.20, 0.02), vec3(1.0, 0.58, 0.14), smoothstep(0.12, 0.55, grain)) * (0.7 + 1.2 * grain);
         light = light * (1.0 - 0.85 * spots) + vec3(1.0, 0.45, 0.10) * fire * 0.5;
+        if (u_mapped > 0.0) light = mix(light, mapAt(u_map, normalize(p + 0.004 * (grain - 0.3))) * vec3(1.9, 1.7, 1.4) * (0.55 + 0.9 * grain) + vec3(1.0, 0.45, 0.10) * fire * 0.25, 0.75 * u_mapped);
         light = light * u_tint * (0.40 + 0.75 * facing) + u_tint * vec3(1.0, 0.35, 0.08) * pow(1.0 - facing, 4.0) * 0.8;
         color = vec4(light * mix(2.6, 0.62, smoothstep(6.0, 80.0, u_pixels)), 1.0) * edge;
         return;
@@ -217,14 +259,33 @@ void main() {
 
     bool airy = u_kind == 3 || (u_kind >= 5 && u_kind <= 9) || u_kind == 14;
     bool rough = !airy;
-    vec3 surface = albedo(p);
+    vec3 surface = groundAt(p);
 
     if (rough && u_pixels > 12.0) { // tilt the ground by its slope
         float strength = smoothstep(12.0, 60.0, u_pixels);
         float e = max(1.5 * pixel, 0.0006);
-        float base = relief(p);
-        vec3 h = (vec3(relief(p + vec3(e, 0, 0)), relief(p + vec3(0, e, 0)), relief(p + vec3(0, 0, e))) - base) / e * 0.35;
-        h -= p * dot(h, p);
+        vec3 h = vec3(0.0);
+        if (u_mapped < 1.0) {
+            float base = relief(p);
+            h = (vec3(relief(p + vec3(e, 0, 0)), relief(p + vec3(0, e, 0)), relief(p + vec3(0, 0, e))) - base) / e * 0.35;
+            h -= p * dot(h, p);
+        }
+        if (u_mapped > 0.0) {
+            // Sunlit slopes show in the photo as light and shade, so take its brightness as height
+            vec3 east = normalize(vec3(-p.y, p.x, 1e-5)), north = cross(p, east);
+            float size = max(e, 0.0011), base = dot(mapAt(u_map, p), vec3(0.33));
+            vec3 g = (east * (dot(mapAt(u_map, normalize(p + east * size)), vec3(0.33)) - base)
+                    + north * (dot(mapAt(u_map, normalize(p + north * size)), vec3(0.33)) - base)) / size * (u_kind == 4 ? 0.010 : 0.016);
+            if (u_pixels > 600.0 && u_kind != 11 && u_kind != 10) { // small craters that the photo cannot show
+                float near = u_kind == 4 ? 0.3 : 1.0, low = craters(p * 60.0) + 0.4 * craters(p * 170.0);
+                vec3 s = vec3(craters((p + vec3(e, 0, 0)) * 60.0) + 0.4 * craters((p + vec3(e, 0, 0)) * 170.0),
+                              craters((p + vec3(0, e, 0)) * 60.0) + 0.4 * craters((p + vec3(0, e, 0)) * 170.0),
+                              craters((p + vec3(0, 0, e)) * 60.0) + 0.4 * craters((p + vec3(0, 0, e)) * 170.0)) - low;
+                s = s / e * 0.012 * near * smoothstep(600.0, 1800.0, u_pixels);
+                g += s - p * dot(s, p);
+            }
+            h = mix(h, g, u_mapped);
+        }
         h *= 0.65 * min(1.0, 1.1 / max(length(h), 1e-4));
         normal = normalize(normal - (u_axisX * h.x + u_axisY * h.y + u_axisZ * h.z) * strength);
     }
@@ -253,14 +314,31 @@ void main() {
 
     vec3 light = surface * sunlight * lit;
     if (u_kind == 9) { // Earth: sea glint, clouds and city lights
-        float water = smoothstep(0.5, 0.2, earthAt(p).r);
+        float water = mix(smoothstep(0.5, 0.2, earthAt(p).r), smoothstep(0.008, 0.03, surface.b - surface.r) * smoothstep(0.30, 0.12, surface.r), u_mapped);
         vec3 halfway = normalize(u_light + look);
-        light += vec3(1.0, 0.86, 0.62) * water * pow(max(dot(normal, halfway), 0.0), 140.0) * 0.6 * sunlight * step(0.0, sun);
+        light += vec3(1.0, 0.86, 0.62) * water * (0.10 * pow(max(dot(normal, halfway), 0.0), 70.0) + 0.16 * pow(max(dot(normal, halfway), 0.0), 600.0)) * sunlight * step(0.0, sun);
         vec3 drift = vec3(p.x * cos(u_time * 0.002) - p.y * sin(u_time * 0.002), p.x * sin(u_time * 0.002) + p.y * cos(u_time * 0.002), p.z);
         vec3 q = drift * 2.6 + fbm(drift * 3.0, 5) * 1.3;
         float cover = smoothstep(0.50, 0.80, fbm(q, 8) + 0.07 * exp(-sq(p.z * 6.0)) + 0.05 * exp(-sq((abs(p.z) - 0.8) * 6.0)));
+        if (u_cloudMapped > 0.0) {
+            float a = u_time * 0.0004;
+            vec3 c = vec3(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a), p.z);
+            float real = mapAt(u_clouds, c).r;
+            real = smoothstep(0.02, 0.75, real) * (1.0 + 0.5 * smoothstep(400.0, 2000.0, u_pixels) * (fbm(c * 130.0, 5) - 0.5));
+            // Clouds throw shadows on the ground, away from the Sun
+            vec3 toSun = vec3(dot(u_light, u_axisX), dot(u_light, u_axisY), dot(u_light, u_axisZ));
+            vec3 s = normalize(p + (toSun - p * dot(toSun, p)) * 0.006);
+            float above = mapAt(u_clouds, vec3(s.x * cos(a) - s.y * sin(a), s.x * sin(a) + s.y * cos(a), s.z)).r;
+            light *= 1.0 - 0.45 * smoothstep(0.05, 0.6, above) * u_cloudMapped;
+            cover = mix(cover, clamp(real, 0.0, 1.0), u_cloudMapped);
+        }
         light = mix(light, vec3(0.95) * lit * sunlight, cover * 0.92);
         vec3 lamps = vec3(1.0, 0.58, 0.22) * earthAt(p).b * (0.10 + 1.6 * smoothstep(0.42, 0.72, fbm(p * 220.0, 4)) * (0.4 + 1.4 * smoothstep(0.4, 0.7, fbm(p * 1500.0, 4)))) * 1.3;
+        if (u_nightMapped > 0.0) {
+            vec3 photo = mapAt(u_night, p);
+            photo *= vec3(3.4, 2.6, 1.7) * (1.0 + smoothstep(600.0, 2500.0, u_pixels) * (1.6 * smoothstep(0.35, 0.75, fbm(p * 900.0, 4)) - 0.6));
+            lamps = mix(lamps, photo, u_nightMapped);
+        }
         light += lamps * smoothstep(0.10, -0.12, sun) * (1.0 - 0.8 * cover);
         // Starlight and moonlight, stronger than in reality, keep the night side visible
         light += mix(min(surface, vec3(0.35)), vec3(0.4), cover * 0.7) * vec3(0.10, 0.15, 0.28) * 0.5 * smoothstep(0.25, -0.15, sun);
@@ -268,7 +346,7 @@ void main() {
     }
     float limb = pow(1.0 - facing, u_kind == 9 ? 2.6 : 3.2);
     if (airy) {
-        vec3 air = u_kind == 9 ? vec3(0.22, 0.48, 1.0) : u_kind == 14 ? vec3(0.75, 0.42, 0.60) : mix(u_tint, surface, 0.5);
+        vec3 air = u_kind == 9 ? vec3(0.22, 0.48, 1.0) : u_kind == 14 ? vec3(0.95, 0.55, 0.28) : mix(u_tint, surface, 0.5);
         light = mix(light, light * 0.55, u_kind == 9 ? 0.0 : limb * 0.8); // gas planets darken toward the edge
         light += air * limb * (smoothstep(-0.15, 0.6, sun) * shadow + (u_kind == 9 ? 0.12 : 0.0)) * (u_kind == 9 ? 0.75 : u_kind == 14 ? 0.35 : 0.10);
     } else if (u_kind == 4) {
@@ -349,6 +427,7 @@ void main() {
         density = 0.0;
         for (int i = -2; i <= 2; i++) density += ringDensity(d + float(i) * width * 0.35) * 0.2;
     }
+    if (u_ringMapped > 0.0) density = mix(density, ringPhoto(d, width).a, u_ringMapped);
     if (width < 0.0006) density *= 0.8 + 0.4 * noise(vec3(v_plane * 900.0, 3.0)); // single clumps of ice up close
     gl_FragDepth = logDepth(v_position.z * u_radius);
 
@@ -417,7 +496,8 @@ export const SPACE_BACKGROUND = `${HEADER}${CAMERA}${WOUNDS}
 out vec4 color;
 uniform sampler2D u_milkyWay;
 uniform vec3 u_right, u_up, u_forward;
-uniform float u_glow, u_far;
+uniform float u_glow, u_far, u_turn; // turn: how far the centre of the galaxy has moved around us
+uniform vec3 u_pole;
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p += dot(p, p.yxz + 33.33);
@@ -426,7 +506,8 @@ float hash(vec3 p) {
 void main() {
     vec3 ray = rayAt(gl_FragCoord.xy);
     vec3 seen = normalize(u_right * ray.x + u_up * ray.y + u_forward * ray.z), d = untwisted(seen);
-    vec2 uv = vec2(atan(d.y, d.x) / 6.2831853, asin(clamp(d.z, -1.0, 1.0)) / 3.1415927 + 0.5);
+    vec3 e = d * cos(u_turn) + cross(u_pole, d) * sin(u_turn) + u_pole * dot(u_pole, d) * (1.0 - cos(u_turn));
+    vec2 uv = vec2(atan(e.y, e.x) / 6.2831853, asin(clamp(e.z, -1.0, 1.0)) / 3.1415927 + 0.5);
     vec3 c = textureLod(u_milkyWay, uv, 0.0).rgb;
     c *= c * u_glow;
     if (u_far > 0.0) { // beyond the catalogue, made-up stars fill the sky
@@ -462,35 +543,6 @@ void main() {
     vec2 q = p - s;
     c += vec3(0.25, 0.45, 1.0) * exp(-abs(q.y) * 260.0) * exp(-abs(q.x) * 2.6) * 0.30; // wide streak
     color = vec4(c * u_strength, 0.0);
-}`;
-
-/** The Milky Way seen from outside: a flat spiral in the plane of u_axisX and u_axisY */
-export const GALAXY_FRAGMENT = `${HEADER}${NOISE}
-in vec2 v_plane;
-in vec3 v_position;
-out vec4 color;
-uniform float u_boost;
-void main() {
-    if (v_position.z <= 0.0) discard;
-    vec2 q = v_plane * 0.62;
-    float d = length(q);
-    if (d > 1.4) discard;
-    float a = atan(q.y, q.x);
-    float wind = a * 2.0 - 7.0 * log(max(d, 0.03)) + (fbm(vec3(q * 4.0, 1.0), 5) - 0.5) * 2.6;
-    float arms = pow(0.5 + 0.5 * cos(wind), 2.0) + 0.45 * pow(0.5 + 0.5 * cos(wind * 2.0 + 1.0), 3.0);
-    float disk = exp(-d * 2.9) * (1.0 - smoothstep(0.95, 1.4, d));
-    float cloud = fbm(vec3(q * 9.0, 3.0), 6);
-    vec3 tint = mix(vec3(0.38, 0.58, 1.0), vec3(1.0, 0.78, 0.52), exp(-d * 3.5));
-    vec3 light = tint * disk * (0.22 + 1.2 * arms) * (0.25 + 1.5 * cloud) * 2.0;
-    light += vec3(1.0, 0.22, 0.40) * smoothstep(0.60, 0.76, fbm(vec3(q * 16.0, 8.0), 5)) * arms * disk * 2.2;
-    float lane = smoothstep(0.5, 0.95, 0.5 + 0.5 * cos(wind + 1.2)) * smoothstep(0.06, 0.2, d);
-    light *= 1.0 - 0.72 * lane;
-    vec2 grid = q * 260.0, id = floor(grid);
-    vec2 off = fract(grid) - vec2(hash(vec3(id, 1.0)), hash(vec3(id, 2.0)));
-    light += vec3(0.8, 0.9, 1.0) * step(0.72, hash(vec3(id, 3.0))) * exp(-dot(off, off) * 40.0) * disk * 3.0;
-    vec2 bar = mat2(0.88, 0.47, -0.47, 0.88) * q * vec2(1.0, 2.0);
-    light += vec3(1.0, 0.80, 0.55) * (exp(-dot(bar, bar) * 60.0) * 1.7 + exp(-d * 12.0) * 0.5);
-    color = vec4(light * u_boost, 0.0);
 }`;
 
 /** A black hole in space, seen from wherever the camera is. Lengths are in radii of the horizon. */

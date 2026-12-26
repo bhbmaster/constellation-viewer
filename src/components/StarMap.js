@@ -7,10 +7,12 @@ import { CONSTANTS } from '../utils/Constants.js';
 import { SkyRenderer } from '../graphics/SkyRenderer.js';
 import { objectRadius } from '../graphics/sizes.js';
 import { formatPlace, loadHomeBase } from './HomeBase.js';
+import { MapGlide } from './MapGlide.js';
 import { SpaceView, placeOnBody } from '../space/SpaceView.js';
 import { Arsenal } from '../space/Arsenal.js';
 import { FIGURES, MOVING_STARS, moveStars, starPosition } from '../data/StarMotion.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
+import { listenForGestures, readKey, readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { direction, dot, mix, scale, subtract, toSky } from '../utils/Vector.js';
 import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
@@ -35,6 +37,15 @@ function isTyping(target) {
     return tag === 'INPUT' && target.type !== 'checkbox';
 }
 
+const SCROLLING_KEY = 'constellation-viewer.scrolling';
+function loadScrolling() {
+    try {
+        return localStorage.getItem(SCROLLING_KEY) ?? 'auto';
+    } catch {
+        return 'auto'; // storage is switched off
+    }
+}
+
 const setText = (id, text) => {
     const element = document.getElementById(id);
     if (element) element.textContent = text;
@@ -54,6 +65,8 @@ export class StarMap {
 
         this.sky = new SkyRenderer(document.getElementById('skyCanvas'), () => this.requestRender());
         this.solarSystem = new SolarSystem();
+        this.glide = new MapGlide(this);
+        this.scrolling = loadScrolling(); // what a wheel or a swipe does: 'auto', 'zoom' or 'move'
         this.orbits = new Map(); // shapes of orbits by name: {time, points}
 
         // View
@@ -167,8 +180,8 @@ export class StarMap {
     // ---------------------------------------------------------------- Input
 
     /**
-     * Mouse, touch and pen input: drag to pan, pinch or wheel to zoom,
-     * click to identify, double-click or double-tap to follow
+     * Mouse, trackpad, touch and pen: drag or swipe to pan, pinch or wheel to zoom,
+     * click to identify, double-click or double-tap to follow an object or to zoom in
      */
     setupPointerEvents() {
         const pointers = new Map();
@@ -186,6 +199,7 @@ export class StarMap {
             // Keep receiving events when the pointer leaves the canvas or window mid-drag
             this.canvas.setPointerCapture?.(e.pointerId);
             document.activeElement?.blur?.();
+            this.glide.stop();
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             if (pointers.size === 1) {
                 start = { x: e.clientX, y: e.clientY };
@@ -213,6 +227,7 @@ export class StarMap {
                     if (this.followingObject) this.unfollowObject(); // otherwise the view snaps back
                 }
                 this.panBy(point.x - previous.x, point.y - previous.y);
+                this.glide.track(point.x - previous.x, point.y - previous.y, performance.now());
             }
             pointers.set(e.pointerId, point);
 
@@ -227,6 +242,7 @@ export class StarMap {
             pointers.delete(e.pointerId);
             pinchDistance = 0;
             if (pointers.size === 0) {
+                if (this.isDragging) this.glide.letGo(performance.now());
                 this.isDragging = false;
                 this.canvas.style.cursor = CONSTANTS.CANVAS.CURSOR;
             }
@@ -245,6 +261,7 @@ export class StarMap {
                 CoordinateUtils.distance(lastClick, click) < MAX_CLICK_DISTANCE) {
                 lastClick = null;
                 if (object) this.followObject(object);
+                else this.glide.zoomBy(e.altKey ? 0.5 : 2, click.x, click.y);
             } else {
                 lastClick = click;
                 this.selectObject(object);
@@ -256,8 +273,24 @@ export class StarMap {
             if (this.space.active) return;
             e.preventDefault();
             const { ZOOM_STEP } = CONSTANTS.INTERACTION;
-            this.zoomAt(e.deltaY > 0 ? 1 / ZOOM_STEP : ZOOM_STEP, e.clientX, e.clientY);
+            const { command, shift, option } = readModifiers(e);
+            const { kind, x, y, notches } = readWheel(e, this.scrolling);
+            if (kind === 'pinch') {
+                this.zoomAt(Math.exp(-y * 0.012), e.clientX, e.clientY);
+            } else if ((kind === 'swipe' && !command) || shift) {
+                if (this.followingObject) this.unfollowObject();
+                this.panBy(...(kind === 'swipe' ? [-x, -y] : [(x ? -Math.sign(x) : -notches) * 60, 0]));
+            } else if (kind === 'swipe') {
+                this.zoomAt(Math.exp(-y * 0.006), e.clientX, e.clientY);
+            } else if (y) {
+                const step = option ? 1 + (ZOOM_STEP - 1) / 4 : ZOOM_STEP;
+                this.zoomAt(y > 0 ? 1 / step : step, e.clientX, e.clientY);
+            }
         }, { passive: false });
+        listenForGestures(this.canvas, ({ zoom, turn, x, y }) => {
+            if (this.space.active) this.space.pinch(zoom, turn);
+            else this.zoomAt(zoom, x, y);
+        });
     }
 
     /**
@@ -273,15 +306,18 @@ export class StarMap {
      */
     setupKeyboardEvents() {
         document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+            if (e.key === 'Meta') this.stopKeys(); // a Mac does not report letting go of keys while Command is down
+            if (e.ctrlKey || e.metaKey || isTyping(e.target)) return;
 
-            if (this.space.active && this.space.keyDown(e.key)) {
+            const key = readKey(e);
+            if (this.space.active ? this.space.keyDown(key, readModifiers(e)) : this.glide.press(key, readModifiers(e))) {
                 e.preventDefault();
                 return;
             }
+            if (e.altKey) return;
 
-            if (this.onKey?.(e.key.toLowerCase())) return;
-            switch (e.key.toLowerCase()) {
+            if (this.onKey?.(key)) return;
+            switch (key) {
                 case 'g':
                     this.toggleSpace();
                     break;
@@ -296,13 +332,16 @@ export class StarMap {
                     break;
                 case '+':
                 case '=':
-                    this.zoomAt(1.25);
+                    this.glide.zoomBy(1.35);
+                    break;
+                case '0':
+                    this.glide.zoomBy(1 / this.zoom);
                     break;
                 case 'z':
                     this.zoomToObject();
                     break;
                 case '-':
-                    this.zoomAt(0.8);
+                    this.glide.zoomBy(1 / 1.35);
                     break;
                 case ' ':
                     // Space already presses a focused button or checkbox
@@ -312,6 +351,18 @@ export class StarMap {
                     break;
             }
         });
+        document.addEventListener('keyup', (e) => {
+            const key = readKey(e);
+            this.glide.release(key);
+            this.space.keyUp(key);
+        });
+        window.addEventListener('blur', () => this.stopKeys());
+    }
+
+    /** Forget which keys are held */
+    stopKeys() {
+        this.glide.pressed.clear();
+        this.space.pressed.clear();
     }
 
     /**
@@ -325,6 +376,18 @@ export class StarMap {
             });
         }
 
+        const scrolling = document.getElementById('scrollingSelect');
+        if (scrolling) {
+            scrolling.value = this.scrolling;
+            scrolling.addEventListener('change', () => {
+                this.scrolling = scrolling.value;
+                try {
+                    localStorage.setItem(SCROLLING_KEY, scrolling.value);
+                } catch {
+                    // storage is switched off, so the choice lasts until the page closes
+                }
+            });
+        }
         document.getElementById('timezoneSelect')?.addEventListener('change', (e) => {
             this.selectedTimezone = e.target.value;
             this.updateDisplay();
@@ -723,7 +786,7 @@ export class StarMap {
         const button = document.getElementById('spaceButton');
         if (button) {
             button.hidden = !this.sky.available;
-            button.textContent = this.space.active ? '🌍 Back to the sky map' : '🚀 Fly into space';
+            button.textContent = this.space.active ? 'Back to the sky map' : 'Fly into space';
         }
         this.showSpaceStatus('');
         this.offerHomeBase(null);
@@ -1342,9 +1405,13 @@ export class StarMap {
     drawLabels() {
         const { ctx } = this;
         const placed = [];
+        const holes = this.arsenal.effects().filter(({ type, core }) => type === 'lens' && core > 0.1);
         this.labels.sort((a, b) => a.priority - b.priority);
 
         for (const label of this.labels) {
+            const isInHole = holes.some(({ x, y, radius, core }) =>
+                Math.hypot(label.x - this.size.width / 2 - x, this.size.height / 2 - label.y - y) < radius * core * 1.05);
+            if (isInHole) continue;
             ctx.font = label.font;
             const width = ctx.measureText(label.text).width;
             const height = parseInt(label.font.match(/(\d+)px/)[1], 10);

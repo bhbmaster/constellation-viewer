@@ -38,7 +38,7 @@
         <label class="field">Home base on Earth
             <select id="homeSelect"></select>
         </label>
-        <button id="spaceButton" class="main-button">🚀 Fly into space</button>
+        <button id="spaceButton" class="main-button">Fly into space</button>
 
         <label class="field">Timezone
             <select id="timezoneSelect">
@@ -51,6 +51,14 @@
                 <option value="Europe/London">UK Time</option>
                 <option value="Europe/Paris">Central European Time</option>
                 <option value="Asia/Tokyo">Japan Time</option>
+            </select>
+        </label>
+
+        <label class="field">Scrolling
+            <select id="scrollingSelect">
+                <option value="auto">Wheel zooms, trackpad moves</option>
+                <option value="zoom">Always zooms</option>
+                <option value="move">Always moves the view</option>
             </select>
         </label>
 
@@ -163,10 +171,33 @@
         <div class="help-content">
             <h2 id="helpTitle">Interactive Star Map - Help</h2>
 
-            <h3>Navigation</h3>
+            <h3>Moving around</h3>
+            <p><strong>On a phone or tablet:</strong> drag to move the sky and pinch to zoom. In space, drag to look around and pinch to move closer. Slide or twist with two fingers, and fly with the buttons on the right.</p>
+            <p><strong>On a computer:</strong> a mouse, a trackpad or the keyboard is enough on its own. Hold <strong>Shift</strong> to go faster and <strong>Option</strong> (Alt) to go slower. The map and space use the same gestures.</p>
+            <div class="help-table"><table>
+                <tr><th></th><th>Sky map</th><th>In space</th></tr>
+                <tr><th colspan="3">Mouse</th></tr>
+                <tr><td>Drag</td><td>Move the sky</td><td>Circle around the place you visit, or look around when flying freely</td></tr>
+                <tr><td>Wheel</td><td>Zoom</td><td>Closer or farther</td></tr>
+                <tr><td>Shift + drag, or middle button</td><td></td><td>Slide sideways, up and down</td></tr>
+                <tr><td>Option + drag, or right button</td><td></td><td>Look around</td></tr>
+                <tr><td>Command + drag (Control on Windows)</td><td></td><td>Up is closer, down is farther</td></tr>
+                <tr><td>Double-click</td><td>Follow an object, or zoom in. With Option, zoom out.</td><td>Fly to an object</td></tr>
+                <tr><th colspan="3">Trackpad</th></tr>
+                <tr><td>Swipe with two fingers</td><td>Move the sky</td><td>Circle or look around</td></tr>
+                <tr><td>Pinch, or Command + swipe</td><td>Zoom</td><td>Closer or farther</td></tr>
+                <tr><td>Shift + swipe</td><td></td><td>Slide</td></tr>
+                <tr><td>Option + swipe</td><td></td><td>Look around</td></tr>
+                <tr><th colspan="3">Keyboard</th></tr>
+                <tr><td>W A S D</td><td>Move the sky</td><td>Fly forward, left, back and right</td></tr>
+                <tr><td>Arrow keys</td><td>Move the sky</td><td>Turn</td></tr>
+                <tr><td>+ and −</td><td>Zoom. 0 shows the whole sky.</td><td>Closer or farther</td></tr>
+                <tr><td>R and F, Q and E</td><td></td><td>Rise and sink, roll</td></tr>
+            </table></div>
+            <p>If your wheel moves the view instead of zooming, or the other way around, change <strong>Scrolling</strong> under View Options.</p>
+
+            <h3>Objects and shortcuts</h3>
             <ul>
-                <li><strong>Drag:</strong> pan across the sky</li>
-                <li><strong>Mouse wheel, pinch, or + and −:</strong> zoom. Zooming in shows more names.</li>
                 <li><strong>Click an object:</strong> show its name, brightness and position</li>
                 <li><strong>Double-click an object, or pick a search result:</strong> follow it</li>
                 <li><strong>Z, or Zoom in under the object details:</strong> fly up close to the selected object</li>
@@ -178,10 +209,7 @@
             <h3>Flying through space</h3>
             <p>Press <strong>Fly into space</strong> (or G) to take off from your home base on Earth. To go straight to a place, pick it under <strong>Places to visit</strong>.</p>
             <ul>
-                <li><strong>Drag:</strong> circle around the place you visit. After you move away with the keys, dragging looks around instead. Drag with the right mouse button to look around at any time.</li>
-                <li><strong>Mouse wheel or pinch:</strong> move closer or farther</li>
-                <li><strong>W A S D or arrow keys:</strong> fly forward, left, back and right. <strong>R and F:</strong> rise and sink. <strong>Q and E:</strong> roll. Hold <strong>Shift</strong> to go 4 times faster.</li>
-                <li><strong>On a phone:</strong> use the buttons on the right. Drag with two fingers to slide, and twist them to roll.</li>
+                <li><strong>Circling and flying freely:</strong> while you visit a place, dragging circles around it. After you move away with the keys, dragging looks around instead.</li>
                 <li><strong>Double-click an object, or select it and press Z:</strong> fly there</li>
                 <li><strong>G:</strong> back to the sky map</li>
             </ul>
@@ -218,7 +246,7 @@
             <ul>
                 <li><strong>Visit a black hole:</strong> search for "black hole" and pick one, such as Sagittarius A* in the center of our galaxy.</li>
                 <li><strong>Eat Saturn:</strong> visit Saturn, open Sky weapons and press X. Then eat the Sun, and look at what is left of Earth.</li>
-                <li><strong>See our galaxy from outside:</strong> pick Milky Way under Places to visit, then turn the wheel to dive in.</li>
+                <li><strong>See our galaxy from outside:</strong> pick Milky Way under Places to visit, then move closer to dive in. The flat disk opens up into clouds of stars and dust.</li>
                 <li><strong>Watch constellations fall apart:</strong> look at the Big Dipper in Ursa Major, pick 1,000 years/sec and press play. Each star travels its own way (its proper motion).</li>
                 <li><strong>See the moons race around Jupiter:</strong> visit Jupiter, pick 1 hr/sec and press play. Their shadows cross the clouds.</li>
                 <li><strong>See what is up tonight:</strong> choose your home base, switch on its horizon and press Now.</li>
@@ -231,8 +259,11 @@
             <h3>About the sky view</h3>
             <p>The map shows the half of the sky around the point you look at, with north up and east to the left, as you see it when you look up. It is the same for everyone on Earth. It does not show your horizon, so some objects may be below it.</p>
             <p>Stars and positions are real. Planets, galaxies and nebulae are artistic drawings, and they are much larger than in the real sky, where most would be tiny dots. The phases of the Moon and planets follow the real direction of the Sun. Black holes cannot be seen like this from Earth: the map shows how light would bend around one up close.</p>
-            <p>In space, sizes and distances are real, except for the glow of small and distant things. The surfaces of planets and moons, the clouds and the outside of our galaxy are drawn by formulas, and the coastlines of Earth are simplified. Distances of many faint stars are only roughly known.</p>
+            <p>In space, sizes and distances are real, except for the glow of small and distant things. The surfaces of the Sun, the planets and most large moons are maps made from photos of space probes and telescopes. Parts that no probe has seen, smaller moons and the outside of our galaxy are drawn by formulas. Distances of many faint stars are only roughly known.</p>
             <p>Planet positions follow NASA JPL's approximate orbits and are best between 1800 and 2050. Moons are best between 1950 and 2050.</p>
+
+            <h3>Credits</h3>
+            <p>Maps of the Sun and planets: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), with corrected colors. Maps of the moons: NASA, JPL, Space Science Institute, Lunar and Planetary Institute, and the US Geological Survey. All sources are in the <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">notices</a>.</p>
 
             <button id="closeHelp">Close Help</button>
         </div>

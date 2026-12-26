@@ -92,3 +92,9 @@ export function lookRotation(forward, up) {
 export const axesOf = q => ({
     right: rotate(q, [1, 0, 0]), up: rotate(q, [0, 1, 0]), forward: rotate(q, [0, 0, -1])
 });
+
+/** Goes smoothly from 0 at `from` to 1 at `to`, as in GLSL */
+export function smoothstep(from, to, value) {
+    const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+}
