@@ -46,11 +46,25 @@ Five weapons fire across any number of light years and hit whatever you aim at.
 | --- | --- |
 | Skyeater | A black hole eats everything in its circle and collapses. That part of the sky stays empty. |
 | Supernova torpedo | A nebula that you can visit |
-| Gamma slicer | A long slit in the sky |
+| Gamma slicer | A long slit in the sky. The line turns, so fire when it fits. |
 | Star twister | Swirled constellations |
 | Genesis seed | A new star cluster |
 
-**Restore the sky** brings everything back.
+Giant stars explode when they are hit, and set off every other giant within 70 light years. In Centaurus, one torpedo can start a chain of 17. **Restore the sky** brings everything back.
+
+### Play for points
+
+![Rocks falling toward Earth in the challenge Save Earth](docs/images/challenge.jpg)
+
+**Challenges** in the weapons panel turns the arsenal into five short games. Each gives up to three stars, and your best results are kept in your browser.
+
+| Challenge | Goal |
+| --- | --- |
+| Lights out in Orion | Seven stars, five Skyeaters. Three are enough. |
+| Slice the Big Dipper | Cut out seven stars with a line that keeps turning |
+| Chain reaction | Find the crowd of giant stars that makes the longest chain |
+| Planet hunt | Find and eat the Sun, the Moon and seven planets in one minute |
+| Save Earth | Shoot 22 falling rocks before three of them hit |
 
 ### Watch eclipses and other events
 

@@ -42,7 +42,7 @@ export class SpaceRenderer {
     /**
      * Draw one picture
      * @param {Object} view - {size, ratio, focal (CSS px), position (AU), axes {right, up, forward},
-     *   years, bodies, orbits [{points, origin, color, strength}], figures [[a, b], ...] in AU,
+     *   years, bodies, orbits [{points, origin, color, strength, width}], figures [[a, b], ...] in AU,
      *   deepSky, holes [{center, radius, axes}], warp, warpFocus, swarm: see StationRenderer.drawSwarm}
      * @param {number} time - Animation time in seconds
      */
@@ -100,10 +100,10 @@ export class SpaceRenderer {
             ...body, center: toCamera(body.position), axes: body.axes.map(axis => intoAxes(axis, axes)),
             sun: body.type === 'sun' ? null : sun, dark: view.isDark && body.type !== 'sun'
         }));
-        const lines = view.orbits.map(({ points, origin, color, strength }) => {
+        const lines = view.orbits.map(({ points, origin, color, strength, width }) => {
             const offset = subtract(origin, position);
             return {
-                color: scale(color, strength),
+                color: scale(color, strength), width,
                 points: points.map(({ at, light }) => [...intoAxes([
                     at[0] + offset[0], at[1] + offset[1], at[2] + offset[2]
                 ], axes), light])

@@ -60,7 +60,7 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 
 `starMap.sound` is a `Sound`, or `null` where the browser has none. `set({ on, volume, ambience, effects })` changes and stores settings, `play(name, flight)` plays one of `EFFECTS`. `describeMood(starMap)` turns the view into `{ hole, clock, sun, speed }`, which `Ambience.follow` makes audible.
 
-`starMap.arsenal.listeners` holds functions that are called with `'fire'`, `'hit'` or `'restore'`, and the shot.
+`starMap.arsenal.listeners` holds functions that are called with `'fire'`, `'chain'`, `'hit'` or `'restore'`, and the shot.
 
 ## Satellites
 
@@ -69,6 +69,12 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 `Orbit` in `src/space/Sgp4.js` is the SGP4 model: `at(time)` gives position (km) and velocity (km/s). It leaves out the pull of the Moon and Sun, which matters for orbits longer than 225 minutes. `Lookout.find(from, to)` in `src/space/Passes.js` returns the passes over a place, and `watchPass` in `src/components/SatellitePanel.js` plays one.
 
 `StationRenderer` draws the models from `src/graphics/StationModels.js`.
+
+## Weapons and challenges
+
+`starMap.arsenal` is the `Arsenal` (`src/space/Arsenal.js`). `fire()` shoots at `pointer` (a point in the window), at what `guide(point)` returns, at the selected object, or at the middle of the window. A shot collects what it destroys in `tally` and the stars it sets off in `chain`. `keep()` returns a function that brings back the damage and all settings.
+
+`CHALLENGES` in `src/components/Challenges.js` describes each game: weapon, shots or seconds, targets, view and the points for one, two and three stars. `challenges.start(challenge)` plays one. `Rocks` (`src/space/Rocks.js`) moves the rocks of Save Earth. `starMap.space.guests` can return more bodies and lines to draw in space.
 
 ## Tours and pointing
 

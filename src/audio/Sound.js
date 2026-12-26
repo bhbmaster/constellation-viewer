@@ -121,6 +121,7 @@ export class Sound {
     /** Something happened in the arsenal */
     hear(event, shot) {
         if (event === 'fire') this.play(shot.weapon, this.map.animated ? shot.flight : 0.05);
+        if (event === 'chain') this.play('chain', 0, shot.chain.at(-1).link);
         if (event === 'restore') {
             this.silence();
             this.play('restore');
@@ -131,15 +132,16 @@ export class Sound {
      * Play a short sound
      * @param {string} name - One of EFFECTS
      * @param {number} [flight] - Seconds until a shot hits
+     * @param {number} [step] - For sounds that rise when something happens many times in a row
      */
-    play(name, flight = 0) {
+    play(name, flight = 0, step = undefined) {
         const { ctx, settings } = this;
         if (!ctx || !settings.on || !settings.effects || document.hidden) return;
         this.effects ??= gainOf(ctx, 0.8, this.master);
         const bus = gainOf(ctx, 1, this.effects);
         const wet = gainOf(ctx, 0.6, this.hall);
         const at = ctx.currentTime + 0.02;
-        const seconds = EFFECTS[name](ctx, { dry: bus, wet }, at, flight);
+        const seconds = EFFECTS[name](ctx, { dry: bus, wet }, at, flight, step);
         setTimeout(() => {
             bus.disconnect();
             wet.disconnect();
@@ -164,9 +166,9 @@ export class Sound {
  * Add the button, the key M and the settings
  * @param {StarMap} starMap
  * @param {Explore} explore
- * @param {Player} [player] - Gets a button too, since it hides the row
+ * @param {...(Player|Challenges)} hosts - Get a button too, since they hide the row
  */
-export function setupSound(starMap, explore, player = null) {
+export function setupSound(starMap, explore, ...hosts) {
     const group = document.getElementById('soundSettings');
     if (!Sound.isPossible) {
         group?.remove();
@@ -176,9 +178,10 @@ export function setupSound(starMap, explore, player = null) {
     const toggle = () => sound.set({ on: !sound.settings.on });
     const hint = 'Turn the sound on or off (M)';
     const buttons = [explore.add({ id: 'sound', label: 'Sound', hint, act: toggle })];
-    if (player) {
-        buttons.push(el('button.small.switch', { title: hint, 'aria-label': 'Sound', click: toggle }, icon('sound')));
-        player.addButton(buttons[1]);
+    for (const host of hosts) {
+        const button = el('button.small.switch', { title: hint, 'aria-label': 'Sound', click: toggle }, icon('sound'));
+        host.addButton(button);
+        buttons.push(button);
     }
     starMap.onKeys.push((key) => {
         if (key !== 'm') return false;

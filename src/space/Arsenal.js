@@ -31,7 +31,8 @@ export const WEAPONS = {
     genesis: {
         name: 'Genesis seed', icon: '🌱', duration: 4,
         note: 'Grows a new star cluster where it lands.'
-    }
+    },
+    breaker: { name: 'Rock breaker', duration: 2, flight: 0.3, isHidden: true, note: 'Only for saving Earth. See Challenges.js.' }
 };
 
 export const MAX_VOIDS = 40;
@@ -39,6 +40,10 @@ export const MAX_TWISTS = 4;
 const MAX_SHOTS = 4;
 const FLIGHT = 1.1; // seconds until impact, however far away
 const CUTS = 13; // balls that make up one slit of the slicer
+/** Stars brighter than this from 10 parsecs away explode when they are hit. That is 340 times as bright as the Sun. */
+const GIANT = -1.5;
+const REACH = 70 * LIGHT_YEAR; // of such an explosion, which can set off more
+const MAX_CHAIN = 24;
 const SOLID = ['sun', 'moon', 'planet', 'star', 'blackhole'];
 
 const clamp = x => Math.min(1, Math.max(0, x));
@@ -46,6 +51,9 @@ const smooth = (a, b, x) => {
     const t = clamp((x - a) / (b - a));
     return t * t * (3 - 2 * t);
 };
+
+/** Whether a star is large enough to explode. Stars without a known distance are not. */
+export const isGiant = ({ star: { mag, parallax } }) => parallax > 0.6 && mag + 5 * Math.log10(parallax / 100) < GIANT;
 
 export class Arsenal {
     /** @param {StarMap} map */
@@ -55,9 +63,13 @@ export class Arsenal {
         this.range = 100 * LIGHT_YEAR;
         this.size = 0.15; // radius of the blast as a share of the range
         this.lock = true; // hit the selected object instead of using the range
+        this.chains = true; // giant stars explode when they are hit
         this.armed = false; // show the crosshair
+        this.pointer = null; // {x, y} in the window to shoot at, or null for its middle
+        this.guide = null; // function that finds the target near a point: {position, radius, name, type} or null
         this.shots = [];
-        this.listeners = []; // called with 'fire', 'hit' (once the result is known) or 'restore', and the shot
+        this.fired = 0;
+        this.listeners = []; // called with 'fire', 'chain', 'hit' (once the result is known) or 'restore', and the shot
         this.made = 0; // clusters and nebulae so far, for their names
         this.version = 0; // changes with every bit of damage
         this.clear();
@@ -84,6 +96,15 @@ export class Arsenal {
         this.map.updateDisplay();
     }
 
+    /** Remember the damage and all settings. Returns a function that brings them back. */
+    keep() {
+        const { weapon, range, size, lock, chains, armed, voids, twists, clouds, eaten } = this;
+        return () => {
+            Object.assign(this, { weapon, range, size, lock, chains, armed, voids, twists, clouds, eaten, shots: [], pointer: null, guide: null });
+            this.version++;
+        };
+    }
+
     get isDamaged() {
         return this.voids.length + this.twists.length + this.clouds.length + this.eaten.size > 0;
     }
@@ -95,12 +116,12 @@ export class Arsenal {
         const { map } = this;
         const { space } = map;
         const origin = this.eye();
-        let forward = space.active ? space.camera.axes.forward : direction(map.viewCenter.ra, map.viewCenter.dec);
+        let forward = this.wayTo(this.pointer) ?? this.wayTo({ x: map.size.width / 2, y: map.size.height / 2 });
         let { range } = this;
         let radius = range * this.size;
-        let target = this.lock ? map.selectedObject : null;
+        let target = this.guide ? this.guide(this.pointer) : this.lock ? map.selectedObject : null;
         if (target && !this.eaten.has(target.name)) {
-            const place = space.locate(target);
+            const place = target.position ? target : space.locate(target);
             const offset = subtract(place.position, origin);
             const seen = length(offset) > 0 && this.project(place.position, 0);
             if (seen && Math.abs(seen.x) < map.size.width / 2 && Math.abs(seen.y) < map.size.height / 2) {
@@ -111,6 +132,15 @@ export class Arsenal {
             } else target = null;
         } else target = null;
         return { origin, direction: forward, range, radius, target };
+    }
+
+    /** Direction toward a point in the window, or null beside the map */
+    wayTo(point) {
+        if (!point) return null;
+        const { space } = this.map;
+        if (space.active) return space.wayTo(point.x, point.y);
+        const { ra, dec, visible } = this.map.screenToSky(point.x, point.y);
+        return visible ? direction(ra, dec) : null;
     }
 
     /** Where we look from: the camera, or Earth while the map is shown */
@@ -147,18 +177,28 @@ export class Arsenal {
         shot.center ??= add(shot.origin, scale(shot.direction, shot.range));
         const { flight = FLIGHT } = WEAPONS[this.weapon];
         this.shots.push({
-            ...shot, weapon: this.weapon, flight, start: null, landed: false, seed: Math.random() * 40,
-            years: this.map.years(), tally: { names: [], stars: 0 }
+            ...shot, weapon: this.weapon, flight, start: null, landed: false, seed: Math.random() * 40, tilt: this.tilt,
+            years: this.map.years(), tally: { names: [], stars: 0, taken: [] }, fuse: [], chain: []
         });
+        this.fired++;
         this.tell('fire', this.shots.at(-1));
         this.map.requestRender();
         if (!this.map.animated) this.step(0);
     }
 
+    /** An explosion out of nowhere that does no damage */
+    explode(center, radius) {
+        this.shots.push({
+            weapon: 'breaker', origin: this.eye(), direction: [1, 0, 0], range: 1, center, radius, flight: 0, start: null, landed: true, told: true, isCounted: true,
+            seed: Math.random() * 40, voids: [], tally: { names: [], stars: 0, taken: [] }, fuse: [], chain: []
+        });
+    }
+
     /** Advance all shots. Returns whether something is going on. */
     step(now) {
-        if (!this.shots.length) return false;
+        if (!this.shots.length) return this.armed && this.weapon === 'slicer' && this.map.animated; // its line turns
         for (const shot of this.shots) {
+            if (!shot.landed) shot.center = shot.target?.follow?.() ?? shot.center;
             shot.start ??= now;
             // Without animation everything has happened at once
             shot.time = this.map.animated ? (now - shot.start) / 1000 - shot.flight : Infinity;
@@ -167,31 +207,28 @@ export class Arsenal {
                 shot.landed = true;
                 this.land(shot);
             }
+            this.burn(shot);
             this.unfold(shot);
         }
-        this.shots = this.shots.filter(shot => shot.time < WEAPONS[shot.weapon].duration);
+        this.shots = this.shots.filter(({ weapon, time, chain, fuse }) =>
+            fuse.length || time < Math.max(WEAPONS[weapon].duration, (chain.at(-1)?.hole.delay ?? 0) + 3));
         this.version++;
         return true;
     }
 
     /** Make the damage of a shot, still without size */
     land(shot) {
-        const { center, radius, weapon, seed, years, range } = shot;
+        const { center, radius, weapon, seed, years } = shot;
         const open = (at, full, blocks, delay = 0) => ({ center: at, full, radius: 0, blocks, delay, seed, years });
         shot.voids = [];
+        if (weapon === 'breaker') return;
         if (weapon === 'skyeater') shot.voids = [open(center, radius, 1)];
         if (weapon === 'supernova') shot.voids = [open(center, radius * 0.8, 0)];
         if (weapon === 'slicer') {
-            const side = normalize(cross(shot.direction, rotate(rotation(shot.direction, seed), [0.2, 0.1, 1])));
-            for (let i = 0; i < CUTS; i++) {
-                const t = i / (CUTS - 1) * 2 - 1;
-                const angle = t * this.angleOf(shot) * 2.4;
-                const way = rotate(rotation(side, angle), shot.direction);
-                const width = this.angleOf(shot) * range * (0.40 - 0.22 * t * t);
-                shot.voids.push(open(add(shot.origin, scale(way, range)), width, 1, i / (CUTS - 1) * 1.1));
-            }
+            shot.voids = this.cuts(shot, shot.tilt).map(({ at, width }, i) => open(at, width, 1, i / (CUTS - 1) * 1.1));
         }
-        this.voids = [...this.voids, ...shot.voids].slice(-MAX_VOIDS);
+        const before = this.voids;
+        this.voids = [...before, ...shot.voids].slice(-MAX_VOIDS);
 
         if (weapon === 'twister') {
             shot.twist = { from: shot.origin, axis: shot.direction, angle: Math.min(1.2, this.angleOf(shot) * 1.8), turn: 0 };
@@ -209,8 +246,45 @@ export class Arsenal {
             };
             this.clouds.push(shot.cloud);
         }
-        for (const hole of shot.voids) this.swallow(hole, shot.tally);
+        shot.voids.forEach((hole, i) => this.swallow(hole, shot, [...before, ...shot.voids.slice(0, i)]));
         this.forgetEaten();
+    }
+
+    /** Giant stars that were hit explode one after another, and set off others within reach */
+    burn(shot) {
+        const { fuse, chain, years } = shot;
+        for (let next; (next = fuse.findIndex(({ at }) => at <= shot.time)) >= 0;) {
+            const [{ position, name, link, at }] = fuse.splice(next, 1);
+            if (chain.length >= MAX_CHAIN) continue;
+            const hole = { center: position, full: REACH, radius: 0, blocks: 0, delay: at, seed: Math.random() * 40, years };
+            const before = this.voids;
+            this.voids = [...before, hole].slice(-MAX_VOIDS);
+            chain.push({ hole, name, link });
+            this.swallow(hole, shot, before, link);
+            this.forgetEaten();
+            this.tell('chain', shot);
+        }
+    }
+
+    /** Angle of the slit that the slicer cuts. It turns, so that you can fire when it fits. */
+    get tilt() {
+        return this.map.animated ? performance.now() / 1000 * 0.75 % (Math.PI * 2) : this.fired * 0.75;
+    }
+
+    /** The places along the slit of the slicer: {at: middle, width: radius} */
+    cuts({ origin, direction: way, radius, range }, tilt) {
+        const { space } = this.map;
+        const up = space.active ? space.camera.axes.up : [0, 0, 1];
+        const right = cross(way, up);
+        const side = rotate(rotation(way, tilt), length(right) > 1e-6 ? normalize(right) : [1, 0, 0]);
+        const angle = this.angleOf({ radius, range });
+        return Array.from({ length: CUTS }, (_, i) => {
+            const t = i / (CUTS - 1) * 2 - 1;
+            return {
+                at: add(origin, scale(rotate(rotation(side, t * angle * 2.4), way), range)),
+                width: angle * range * (0.40 - 0.22 * t * t)
+            };
+        });
     }
 
     angleOf({ radius, range }) {
@@ -226,18 +300,25 @@ export class Arsenal {
         return Math.min(120, Math.max(5, pixels / 1.5 / Math.pow(Math.max(0.7, zoom), 0.75)));
     }
 
-    /** Note what a void takes */
-    swallow({ center, full, years }, tally) {
+    /**
+     * Note what a void takes
+     * @param {Object} hole - The void
+     * @param {Object} shot - Whose tally to fill
+     * @param {Array} before - Voids that were there first, so that nothing counts twice
+     * @param {number} [link] - How many explosions led to this one
+     */
+    swallow({ center, full, years, delay }, { tally, fuse }, before, link = 0) {
         const { space, sky } = this.map;
         const takes = ({ position, radius = 0 }, soft) => length(subtract(position, center)) - radius * soft < full;
         const things = [
             ...space.system.map(body => [body, takes(body, 0.4)]),
             ...[...HOLES, ...CLOUDS].map(item => [item, takes(item, 0)])
         ];
-        for (const [{ name }, isTaken] of things) {
+        for (const [{ name, type }, isTaken] of things) {
             if (!isTaken || this.eaten.has(name)) continue;
             this.eaten.add(name);
             tally.names.push(name);
+            tally.taken.push({ name, type });
         }
         for (const cloud of this.clouds) {
             if (takes(cloud, 0) && cloud.fade === 1) this.clouds = this.clouds.filter(other => other !== cloud);
@@ -245,10 +326,18 @@ export class Arsenal {
         const inside = entry => takes({ position: this.bend(scale(starPosition(entry, years), PARSEC)) }, 0);
         for (const entry of MOVING_STARS) {
             if (!inside(entry)) continue;
-            if (entry.star.name) tally.names.push(entry.star.name);
+            const position = this.place(entry, years, true, before);
+            if (!position) continue;
+            const { name, mag } = entry.star;
+            if (name) tally.names.push(name);
             else tally.stars++;
+            tally.taken.push({ name, type: 'star', mag, position });
+            if (this.chains && isGiant(entry)) fuse.push({ position, name, link: link + 1, at: delay + (link ? 0.3 : 0.5) + Math.random() * 0.35 });
         }
-        for (const star of sky.faintStars ?? []) if (inside(motionVectors(star))) tally.stars++;
+        for (const star of sky.faintStars ?? []) {
+            const entry = motionVectors(star);
+            if (inside(entry) && this.place(entry, years, true, before)) tally.stars++;
+        }
     }
 
     /** Do not follow or describe something that is gone */
@@ -265,22 +354,23 @@ export class Arsenal {
 
     /** Grow the damage while the blast plays */
     unfold(shot) {
-        const { time, weapon, voids, twist, cloud, tally } = shot;
+        const { time, weapon, voids, twist, cloud, chain, fuse } = shot;
         for (const hole of voids) {
             hole.radius = hole.full * smooth(0, weapon === 'slicer' ? 0.3 : 1.2, time - hole.delay);
         }
+        for (const { hole } of chain) hole.radius = hole.full * smooth(0, 0.9, time - hole.delay);
         if (twist) twist.turn = 3.4 * smooth(0, 3.4, time);
         if (cloud) cloud.fade = smooth(0.5, 3.2, time);
-        if (!shot.told && time > 1.3) {
+        if (!shot.told && time > 1.3 && !fuse.length && weapon !== 'breaker') {
             shot.told = true;
-            this.map.showNotice(this.describe(shot, tally), 9000);
+            this.map.showNotice(this.describe(shot), 9000);
             this.map.updateDisplay();
             this.tell('hit', shot);
         }
     }
 
     /** Tell what a shot did */
-    describe({ weapon, range, flight }, { names, stars }) {
+    describe({ weapon, range, flight, chain, tally: { names, stars } }) {
         const { name } = WEAPONS[weapon];
         const lightSpeeds = range / LIGHT_YEAR * 31557600 / flight;
         const speed = lightSpeeds > 100
@@ -294,7 +384,8 @@ export class Arsenal {
         if (rest) some.push(`${rest.toLocaleString('en-US')} ${some.length ? 'more' : rest === 1 ? 'star' : 'stars'}`);
         const list = some.length > 1 ? `${some.slice(0, -1).join(', ')} and ${some.at(-1)}` : some[0];
         const verb = weapon === 'supernova' ? 'Blew up' : 'Ate';
-        return `${flew} ${list ? `${verb} ${list}.` : 'Nothing was there but empty space.'}`;
+        const blasts = chain.length ? ` ${chain.length === 1 ? 'A giant star' : `A chain of ${chain.length} giant stars`} exploded.` : '';
+        return `${flew} ${list ? `${verb} ${list}.` : 'Nothing was there but empty space.'}${blasts}`;
     }
 
     // ---------------------------------------------------------------- What is left of the sky
@@ -312,10 +403,11 @@ export class Arsenal {
     /**
      * Where a star is now (AU), or null when it was eaten
      * @param {boolean} [atOnce] - Count voids at their final size
+     * @param {Array} [voids] - Only look at these
      */
-    place(entry, years, atOnce = false) {
+    place(entry, years, atOnce = false, voids = this.voids) {
         const position = this.bend(scale(starPosition(entry, years), PARSEC));
-        for (const { center, radius, full, years: then } of this.voids) {
+        for (const { center, radius, full, years: then } of voids) {
             const at = Math.abs(years - then) < 50 ? position : this.bend(scale(starPosition(entry, then), PARSEC));
             if (length(subtract(at, center)) < (atOnce ? full : radius)) return null;
         }
@@ -393,6 +485,15 @@ export class Arsenal {
         const gun = { x: 0, y: -height * 0.56 };
         for (const shot of this.shots) {
             const { weapon, center, radius, time = -shot.flight, seed, voids } = shot;
+            for (const { hole } of shot.chain) {
+                const age = time - hole.delay;
+                const blast = age < 3 && this.project(hole.center, hole.full);
+                if (!blast) continue;
+                list.push({
+                    type: 'burst', weapon: 'supernova', x: blast.x, y: blast.y, radius: Math.min(Math.max(blast.radius * 0.55, 12), height), seed: hole.seed,
+                    power: 0.42 * (1 - smooth(1, 2.9, age)), flash: 0.8 * Math.exp(-age * 3.5), shell: 1.7 * (1 - Math.exp(-age * 1.6))
+                });
+            }
             const at = this.project(center, radius);
             if (!at) continue;
             const { x, y } = at;
@@ -429,11 +530,11 @@ export class Arsenal {
                     ring: time > 3.1 ? (time - 3.1) * 3 : 0
                 });
             } else {
-                const power = weapon === 'supernova' ? 1 - smooth(2, 4.8, time) : smooth(0, 0.4, time) * (1 - smooth(2.6, 3.9, time));
+                const power = weapon === 'supernova' ? 1 - smooth(2, 4.8, time) : weapon === 'breaker' ? 1 - smooth(0.4, 1.9, time) : smooth(0, 0.4, time) * (1 - smooth(2.6, 3.9, time));
                 list.push({
                     type: 'burst', weapon, x, y, radius: size, power, seed,
-                    flash: weapon === 'twister' ? 0 : 3 * Math.exp(-Math.abs(time - (weapon === 'genesis' ? 1.1 : 0)) * (weapon === 'genesis' ? 5 : 2)),
-                    shell: weapon === 'supernova' ? 1.25 * (1 - Math.exp(-time * 1.3)) : Math.max(0, 1.9 - time * 1.7)
+                    flash: weapon === 'twister' ? 0 : weapon === 'breaker' ? 2 * Math.exp(-time * 6) : 3 * Math.exp(-Math.abs(time - (weapon === 'genesis' ? 1.1 : 0)) * (weapon === 'genesis' ? 5 : 2)),
+                    shell: weapon === 'supernova' ? 1.25 * (1 - Math.exp(-time * 1.3)) : weapon === 'breaker' ? 1.8 * (1 - Math.exp(-time * 3)) : Math.max(0, 1.9 - time * 1.7)
                 });
             }
         }
@@ -461,7 +562,20 @@ export class Arsenal {
         ctx.setLineDash([5, 7]);
         ctx.globalAlpha = 0.6;
         ctx.beginPath();
-        ctx.arc(x, y, Math.min(Math.max(at.radius, 24), 4000), 0, Math.PI * 2);
+        if (this.weapon === 'slicer') {
+            const edge = this.cuts(aim, this.tilt).map(cut => this.project(cut.at, cut.width)).filter(Boolean);
+            const [first, last] = [edge[0], edge.at(-1)];
+            const reach = first && last ? Math.hypot(last.x - first.x, last.y - first.y) || 1 : 1;
+            const [dx, dy] = first && last ? [(first.y - last.y) / reach, (last.x - first.x) / reach] : [0, 1]; // across the slit
+            const rim = side => cut => [size.width / 2 + cut.x + dx * cut.radius * side, size.height / 2 - cut.y - dy * cut.radius * side];
+            for (const [px, py] of [...edge.map(rim(1)), ...edge.reverse().map(rim(-1))]) ctx.lineTo(px, py);
+            ctx.closePath();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = 'rgba(120, 225, 255, 0.85)';
+            ctx.fillStyle = 'rgba(90, 200, 255, 0.13)';
+            ctx.fill();
+        } else ctx.arc(x, y, Math.min(Math.max(at.radius, 24), 4000), 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
     }
