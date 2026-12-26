@@ -4,7 +4,7 @@ import { CONSTELLATIONS } from '../data/SkyCatalog.js';
 import { el } from '../utils/Dom.js';
 import { PhoneSensor } from '../utils/Compass.js';
 import { nameOfWind } from '../utils/Horizon.js';
-import { LIGHT_YEAR } from '../utils/Units.js';
+import { LIGHT_YEAR, formatDistance } from '../utils/Units.js';
 import { angleBetween, direction, length, subtract } from '../utils/Vector.js';
 
 const RAD = Math.PI / 180;
@@ -56,6 +56,7 @@ export function nameWhatIsThere(starMap, way) {
     const { object } = best;
     const kind = { sun: 'Our star', moon: 'Our Moon', planet: 'Planet', star: 'Star', blackhole: 'Black hole, too dark to see', galaxy: 'Galaxy', nebula: 'Nebula', dark: 'Dark nebula', open: 'Star cluster', globular: 'Globular star cluster' }[object.type];
     const distance = length(subtract(space.locate(object).position, position));
+    if (object.type === 'satellite') return { name: object.name, object, text: `${object.note ?? 'Satellite'}. ${formatDistance(distance)} away.` };
     return { name: object.name, object, text: `${kind} in ${figure.name}. Its light took ${lightTime(distance)} to reach you.` };
 }
 

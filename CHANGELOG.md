@@ -5,6 +5,17 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0] - 2026-12-26
+
+### Added
+- **Satellites**: the International Space Station, Tiangong and Hubble at their real positions, as 3D models with shadows, and solar wings that follow the Sun
+- **Passes over your home base** for the next ten days, with time, height, direction and brightness. Watch them in the sky with their path, or through a telescope
+- **Swarms** around Earth: the brightest satellites, Starlink, GPS, and those that stand still in the sky. Click one for its name and orbit
+- The stations in the search, under Places to visit, in links and on the sky map while they are above the horizon
+
+### Changed
+- Names of stars no longer show through a station close by
+
 ## [3.4.0] - 2026-12-26
 
 ### Added

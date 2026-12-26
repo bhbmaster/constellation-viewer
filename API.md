@@ -62,6 +62,14 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 
 `starMap.arsenal.listeners` holds functions that are called with `'fire'`, `'hit'` or `'restore'`, and the shot.
 
+## Satellites
+
+`starMap.satellites` is a `Satellites` (`src/space/Satellites.js`). `start()` loads the orbits of the stations, `show(group)` one of `GROUPS`. Both ask CelesTrak at most once in some hours and keep a copy in the browser's cache. `bodies(date, earth)` returns the stations in the form of `SolarSystem.getSystem`, and `seenFrom(name, place, date)` where one stands in the sky.
+
+`Orbit` in `src/space/Sgp4.js` is the SGP4 model: `at(time)` gives position (km) and velocity (km/s). It leaves out the pull of the Moon and Sun, which matters for orbits longer than 225 minutes. `Lookout.find(from, to)` in `src/space/Passes.js` returns the passes over a place, and `watchPass` in `src/components/SatellitePanel.js` plays one.
+
+`StationRenderer` draws the models from `src/graphics/StationModels.js`.
+
 ## Tours and pointing
 
 A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at: { name, type }, caption, close, rate, turn }`. `planTour(starMap, tour)` prepares it for the player.

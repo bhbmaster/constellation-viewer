@@ -10,6 +10,7 @@ import { formatPlace, loadHomeBase } from './HomeBase.js';
 import { MapGlide } from './MapGlide.js';
 import { ObjectSearch } from './ObjectSearch.js';
 import { MILKY_WAY, SpaceView, placeOnBody } from '../space/SpaceView.js';
+import { Satellites } from '../space/Satellites.js';
 import { Arsenal } from '../space/Arsenal.js';
 import { FIGURES, MOVING_STARS, moveStars, starPosition } from '../data/StarMotion.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
@@ -103,6 +104,11 @@ export class StarMap {
         this.meteor = null;
         this.animated = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+        this.satellites = new Satellites(() => {
+            this.systemTime = null;
+            this.space.time = null;
+            this.updateDisplay();
+        });
         this.arsenal = new Arsenal(this);
         this.space = new SpaceView(this);
         this.resizeCanvas();
@@ -694,6 +700,7 @@ export class StarMap {
      * @returns {Object} {ra, dec}
      */
     locate(object) {
+        if (object.type === 'satellite') return this.satellites.seenFrom(object.name, this.homeBase, this.currentDate);
         return MOVING_TYPES.includes(object.type)
             ? this.solarSystem.getPosition(object.name, this.currentDate)
             : object;
@@ -720,6 +727,7 @@ export class StarMap {
         };
 
         for (const body of this.visibleBodies()) consider(body, body.type, objectRadius(body, this.zoom));
+        for (const satellite of this.satellites.isOn ? this.passing ?? [] : []) consider(satellite, 'satellite', 3);
         for (const star of this.objects.stars) consider(star, 'star', MathUtils.getStarSize(star.mag));
         if (this.showDeepSky) {
             for (const object of [...this.objects.deepSky, ...this.objects.blackHoles]) {
@@ -770,12 +778,30 @@ export class StarMap {
 
     /** Fly to a place from the menu: through space where possible, otherwise on the map */
     visit(object) {
-        if (this.sky.available) {
+        if (object.type === 'satellite') this.visitSatellite(object);
+        else if (this.sky.available) {
             this.space.visit(object);
         } else if (this.isOnMap(object) || MOONS[object.name]) {
             this.followObject(object);
             this.zoomToObject();
         }
+    }
+
+    /** Fly to a satellite, once its orbit is there. Orbits change, so this only works for a few weeks around now. */
+    async visitSatellite(object) {
+        if (!this.sky.available) return;
+        if (!this.satellites.has(object.name)) this.showNotice('Getting the latest orbits…');
+        await this.satellites.start();
+        if (!this.satellites.has(object.name)) {
+            this.showNotice('The orbits of satellites could not be loaded. Try again later.', 8000);
+            return;
+        }
+        if (!this.system().some(({ name }) => name === object.name)) {
+            this.stopPlayback();
+            this.setDate(new Date(), true);
+            this.showNotice('The clock went back to now, because orbits of satellites are only known for a few weeks.', 8000);
+        } else this.showNotice('');
+        this.space.visit(object);
     }
 
     /** Switch between the sky as seen from Earth and the flight through space */
@@ -919,7 +945,9 @@ export class StarMap {
         const time = this.currentDate.getTime();
         if (this.systemTime !== time) {
             this.systemTime = time;
-            this.bodies3D = this.solarSystem.getSystem(this.currentDate);
+            const bodies = this.solarSystem.getSystem(this.currentDate);
+            const earth = bodies.find(({ name }) => name === 'Earth');
+            this.bodies3D = earth ? [...bodies, ...this.satellites.bodies(this.currentDate, earth)] : bodies;
         }
         return this.bodies3D;
     }
@@ -1070,6 +1098,7 @@ export class StarMap {
         this.drawStars();
         this.eraseVoids();
         this.drawSolarSystemObjects();
+        if (this.satellites.isOn) this.drawSatellites();
         if (this.showHorizon) this.drawHorizon();
         this.drawSelection();
         this.drawLabels();
@@ -1129,7 +1158,7 @@ export class StarMap {
             blackHoles: this.showDeepSky ? this.objects.blackHoles : [],
             years: this.years(), damage: this.arsenal.uniforms(this.arsenal.eye()), effects: this.arsenal.effects(),
             isDark: this.arsenal.eaten.has('Sun'),
-            system: this.system().filter(({ name }) => !this.arsenal.eaten.has(name)), orbitOf: this.showOrbits ? name => this.orbit(name) : null
+            system: this.system().filter(({ name, type }) => type !== 'satellite' && !this.arsenal.eaten.has(name)), orbitOf: this.showOrbits ? name => this.orbit(name) : null
         };
     }
 
@@ -1429,6 +1458,22 @@ export class StarMap {
             this.addLabel(name, x, y - size - 6, {
                 font: `500 11px ${FONT}`, color: '#C9D6F2', align: 'center', priority: 1.5, fallbackY: y + size + 14
             });
+        }
+    }
+
+    /** Satellites above the horizon of the home base, where they stand in its sky */
+    drawSatellites() {
+        const { satellites, homeBase, currentDate } = this;
+        this.passing = satellites.tracked.flatMap(({ name, short, note }) => {
+            const seen = this.arsenal.eaten.has(name) ? null : satellites.seenFrom(name, homeBase, currentDate);
+            return seen?.altitude > 0 ? [{ name, type: 'satellite', note, short, ra: seen.ra, dec: seen.dec }] : [];
+        });
+        for (const { short, name, ra, dec } of this.passing) {
+            const at = this.projectOnScreen(ra, dec);
+            if (!at) continue;
+            this.fillCircle(at.x, at.y, 5, 'rgba(170, 210, 255, 0.25)');
+            this.fillCircle(at.x, at.y, 2.2, '#ffffff');
+            this.addLabel(short ?? name, at.x, at.y - 9, { font: `600 12px ${FONT}`, color: '#BFE0FF', align: 'center', priority: 0.5, fallbackY: at.y + 20 });
         }
     }
 

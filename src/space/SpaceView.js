@@ -1,6 +1,8 @@
 // Flight through space: input, movement, travel to objects, and labels. The picture itself comes from
 // SpaceRenderer. StarMap owns the date, the display options and the selected object.
 import { BODIES } from '../components/SolarSystem.js';
+import { magnitudeOf } from './Passes.js';
+import { GROUPS } from './Satellites.js';
 import { SpaceCamera } from './SpaceCamera.js';
 import { Telescope, focalFor } from './Telescope.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
@@ -13,7 +15,7 @@ import { TimeUtils } from '../utils/TimeUtils.js';
 import { readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
-    smoothstep, add, cross, direction, dot, length, lookRotation, normalizeRotation, mix, normalize, scale, subtract, toSky
+    smoothstep, add, angleBetween, cross, direction, dot, length, lookRotation, normalizeRotation, mix, normalize, scale, subtract, toSky
 } from '../utils/Vector.js';
 import { intoAxes } from '../graphics/BodyRenderer.js';
 import { GALAXY_RADIUS, outsideGalaxy } from '../graphics/SpaceRenderer.js';
@@ -81,6 +83,7 @@ export class SpaceView {
         this.anchor = null; // name of the body that carries us along
         this.telescope = null; // set while looking up from the surface of Earth
         this.meteors = null; // Meteors of a shower that is watched
+        this.track = null; // way of a satellite across the sky: {points: [{altitude, azimuth, light}], labels: [{text, altitude, azimuth}]}
         this.path = null; // places on Earth along which the shadow of the Moon runs: [{latitude, longitude}]
         this.pressed = new Set();
         this.velocity = [0, 0, 0]; // smoothed movement along right, up and forward, from -1 to 1
@@ -202,8 +205,9 @@ export class SpaceView {
         const before = this.anchor && this.system && this.body(this.anchor)?.position;
         this.time = time;
         this.system = this.map.system();
+        this.forgetLost();
         this.years = TimeUtils.getDaysSinceJ2000(this.map.currentDate) / 365.25;
-        if (before) {
+        if (before && this.anchor) {
             const shift = subtract(this.body(this.anchor).position, before);
             this.camera.position = add(this.camera.position, shift);
             if (this.camera.flight) this.camera.flight.start = add(this.camera.flight.start, shift);
@@ -218,6 +222,18 @@ export class SpaceView {
             this.lines = FIGURES.flatMap(({ lines }) => lines.flatMap(line =>
                 line.slice(1).map((point, i) => ({ from: place(line[i]), to: place(point) }))));
         }
+    }
+
+    /** Satellites are only there for a few weeks around the day of their orbits */
+    forgetLost() {
+        if (this.anchor && !this.body(this.anchor)) this.anchor = null;
+        const isLost = object => object?.type === 'satellite' && !this.body(object.name);
+        if (isLost(this.telescope?.object)) this.telescope = null;
+        if (isLost(this.map.selectedObject)) this.map.selectedObject = null;
+        if (!isLost(this.target)) return;
+        this.target = null;
+        this.camera.flight = null;
+        this.map.showNotice('The orbits of satellites are only known for a few weeks around today.', 8000);
     }
 
     body(name) {
@@ -287,6 +303,8 @@ export class SpaceView {
     /** Name of the body that carries us along: the target, or the one that looks largest from here */
     findAnchor() {
         if (this.target && this.body(this.target.name)) return this.target.name;
+        const station = this.system.find(({ type, position, radius }) => type === 'satellite' && length(subtract(position, this.camera.position)) < radius * 60);
+        if (station) return station.name;
         const size = body => body.radius / length(subtract(body.position, this.camera.position));
         const largest = this.system.reduce((a, b) => (size(b) > size(a) ? b : a));
         return size(largest) > 1 / 400 ? largest.name : null;
@@ -295,9 +313,9 @@ export class SpaceView {
     /** Keep the camera out of planets, stars and black holes */
     avoidCollision() {
         const { nearest, camera } = this;
-        if (!nearest.center || !['sun', 'moon', 'planet', 'star', 'blackhole'].includes(nearest.type)) return;
+        if (!nearest.center || !['sun', 'moon', 'planet', 'star', 'blackhole', 'satellite'].includes(nearest.type)) return;
         const offset = subtract(camera.position, nearest.center);
-        const closest = nearest.radius * (nearest.type === 'moon' || nearest.type === 'planet' ? 1.004 : 1.15);
+        const closest = nearest.radius * ({ moon: 1.004, planet: 1.004, satellite: 0.32 }[nearest.type] ?? 1.15);
         if (length(offset) < closest) camera.position = add(nearest.center, scale(normalize(offset), closest));
     }
 
@@ -364,7 +382,15 @@ export class SpaceView {
         let side = fromHere;
         let share = 3.4;
         let up = camera.axes.up;
-        if (isBody && object.name !== 'Sun') {
+        if (place.type === 'satellite') {
+            // From behind and above, so that it flies over Earth in front of us, on the sunny side
+            const [forward, right, down] = place.axes;
+            const toSun = normalize(scale(place.position, -1));
+            const [along, across] = [forward, right].map(axis => (dot(axis, toSun) < 0 ? -1 : 1));
+            side = normalize(add(add(scale(forward, along * 0.62), scale(right, across * 0.55)), scale(down, -0.40)));
+            up = scale(down, -1);
+            share = 2.5;
+        } else if (isBody && object.name !== 'Sun') {
             // Arrive over the day side, slightly to the north, with part of the night in view
             const pole = place.axes[2];
             const north = pole[2] < 0 ? scale(pole, -1) : pole;
@@ -601,7 +627,7 @@ export class SpaceView {
             const { position, radius } = this.locate(this.target);
             const offset = subtract(this.camera.position, position);
             const distance = length(offset);
-            const surface = radius * (this.target.type === 'blackhole' ? 1.6 : 1.004);
+            const surface = radius * ({ blackhole: 1.6, satellite: 0.35 }[this.target.type] ?? 1.004);
             const gap = Math.max(distance - surface, radius * 0.001) * Math.exp(-amount);
             this.camera.position = add(position, scale(offset, (surface + gap) / distance));
         } else {
@@ -657,6 +683,9 @@ export class SpaceView {
         this.loop = requestAnimationFrame(next => this.animate(next));
         const seconds = Math.min(0.1, (now - (this.previous ?? now)) / 1000);
         this.previous = now;
+        // Satellites are so fast that the clock must not jump from second to second
+        const { satellites, isLive, isPlaying } = this.map;
+        if (satellites.isOn && isLive && !isPlaying && this.isNearEarth) this.map.currentDate = new Date();
         if (!this.map.sky.available) {
             this.leave();
             return;
@@ -737,12 +766,14 @@ export class SpaceView {
                 body.isUnderfoot = body.name === 'Earth'; // drawn as the ground, but it still throws its shadow
                 if (BODIES[body.name]) body.shine = MathUtils.clamp(1.4 - BODIES[body.name].mag * 0.45, 0.2, 3);
                 if (body.name === 'Sun') body.boost = 0.95;
+                if (body.type === 'satellite') body.shine = this.shineOf(body);
                 if (body.name === 'Moon' && ground) body.boost = ground.moonBoost;
             }
         }
 
         const orbits = map.showOrbits && !telescope && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
         if (this.path && !telescope) orbits.push(this.describePath(earth));
+        if (this.track && telescope?.stand) orbits.push(this.describeTrack());
         const strength = map.showConstellations && !(telescope?.field < 12) ? 0.16 * (1 - smoothstep(60, 300, sunDistance / LIGHT_YEAR)) : 0; // farther out the figures fall apart
         const figures = strength > 0.01
             ? this.lines.flatMap(({ from, to }) => this.cutLine(from, to, strength))
@@ -758,10 +789,12 @@ export class SpaceView {
             damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,
             warpFocus: heading ? [heading.x - size.width / 2, size.height / 2 - heading.y] : [0, 0],
-            ground, sunVisible: !telescope && bodies.some(body => body.name === 'Sun') && !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
+            ground, swarm: this.describeSwarm(earth), sunVisible: !telescope && bodies.some(body => body.name === 'Sun') && !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
         }, map.animated ? now / 1000 : 20);
 
+        this.project = project;
         this.labelEverything(bodies, project, focal);
+        if (this.track && telescope?.stand) this.labelTrack(project);
         if (!telescope) this.markHomeBase(project, focal);
         this.drawSelection(project, focal);
         if (this.meteors && ground) this.meteors.draw(map.ctx, project, position, { now, up: ground.up, light: ground.light });
@@ -780,6 +813,88 @@ export class SpaceView {
             (seen[i] && seen[i + 1] ? [{ from: points[i], to: point, light }] : []));
     }
 
+    get isNearEarth() {
+        const earth = this.body('Earth');
+        return Boolean(earth) && length(subtract(this.camera.position, earth.position)) < 0.004;
+    }
+
+    /** How bright a satellite looks from the ground, for its dot */
+    shineOf({ bright, position, lit }) {
+        const way = subtract(position, this.camera.position);
+        const magnitude = magnitudeOf(bright, length(way) / KM, angleBetween(scale(way, -1), scale(position, -1)));
+        return lit > 0.01 ? MathUtils.clamp(1.3 - magnitude * 0.45, 0.2, 3) : 0;
+    }
+
+    /** Direction to a place in the sky of the telescope */
+    towardSky({ altitude, azimuth }) {
+        const { east, north, up } = this.telescope.stand;
+        const [height, side] = [altitude * RAD, azimuth * RAD];
+        return add(scale(add(scale(east, Math.sin(side)), scale(north, Math.cos(side))), Math.cos(height)), scale(up, Math.sin(height)));
+    }
+
+    /** The way of a satellite across the sky, on a dome above us */
+    describeTrack() {
+        return {
+            origin: this.camera.position, color: [0.30, 0.62, 1], strength: 1,
+            points: this.track.points.map(point => ({ at: scale(this.towardSky(point), 1e-3), light: point.light }))
+        };
+    }
+
+    labelTrack(project) {
+        for (const label of this.track.labels) {
+            const at = project(add(this.camera.position, scale(this.towardSky(label), 1e-3)));
+            if (!at) continue;
+            this.map.fillCircle(at.x, at.y, 2.4, 'rgba(150, 205, 255, 0.9)');
+            this.map.addLabel(label.text, at.x + 9, at.y + 17, { font: `600 12px ${FONT}`, color: '#A9CFFF', priority: -1 });
+        }
+    }
+
+    /** Many satellites as points in camera axes */
+    describeSwarm(earth) {
+        const { satellites, currentDate, arsenal } = this.map;
+        if (!satellites.isOn || !satellites.swarm.length || arsenal.eaten.has('Earth') || length(subtract(this.camera.position, earth.position)) > 0.02) return null;
+        const count = satellites.swarm.length;
+        if (!(this.swarmData?.length >= count * 4)) this.swarmData = new Float32Array(count * 4);
+        const { axes: { right, up, forward }, position } = this.camera;
+        const [x, y, z] = scale(subtract(earth.position, position), 1 / KM);
+        const data = this.swarmData;
+        let used = 0;
+        satellites.eachOfSwarm(currentDate, normalize(scale(earth.position, -1)), ([a, b, c], light) => {
+            // From the ground only those in sunlight show
+            if (this.telescope && light < 0.3) return;
+            const way = [a + x, b + y, c + z];
+            data[used++] = dot(way, right) * KM;
+            data[used++] = dot(way, up) * KM;
+            data[used++] = dot(way, forward) * KM;
+            data[used++] = light;
+        });
+        const { color } = GROUPS[satellites.group];
+        return { data, count: used / 4, color: this.telescope ? scale(color, 0.5) : color, size: this.telescope ? 1.7 : count > 1000 ? 1.8 : 2.8 };
+    }
+
+    /** The satellite of the swarm that is closest to a screen point */
+    findInSwarm(x, y, reach) {
+        const { satellites, currentDate } = this.map;
+        const earth = this.body('Earth');
+        if (!satellites.isOn || !satellites.swarm.length || !earth) return null;
+        let best = null;
+        let closest = reach;
+        satellites.eachOfSwarm(currentDate, normalize(scale(earth.position, -1)), (offset, light, item) => {
+            const point = add(earth.position, scale(offset, KM));
+            const at = this.project(point);
+            const away = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
+            if (away >= closest || this.isHidden(point, [earth]) || this.telescope?.isBelowGround(subtract(point, this.camera.position))) return;
+            closest = away;
+            best = item;
+        });
+        if (!best) return null;
+        const object = satellites.choose(best);
+        this.map.systemTime = null; // it becomes a body of its own
+        this.time = null;
+        this.updateWorld();
+        return object;
+    }
+
     /** The way of the shadow over Earth as a line just above the ground */
     describePath({ position, axes, radius }) {
         return {
@@ -790,20 +905,24 @@ export class SpaceView {
 
     describeOrbits(bodies, focal) {
         const lines = [];
+        const earth = this.body('Earth');
+        const height = (length(subtract(this.camera.position, earth.position)) - earth.radius) / KM;
         for (const { name, type, parent, color } of bodies) {
             if (type === 'sun' || this.map.arsenal.eaten.has(parent)) continue;
-            const origin = type === 'moon' ? this.body(parent).position : [0, 0, 0];
-            const points = this.map.orbit(name);
+            const isAround = type === 'moon' || type === 'satellite';
+            const origin = isAround ? this.body(parent).position : [0, 0, 0];
+            const points = type === 'satellite' ? this.map.satellites.path(name, this.map.currentDate) : this.map.orbit(name);
+            if (!points.length) continue;
             const reach = length(points[0]);
             const distance = length(subtract(this.camera.position, origin));
             // Orbits of moons fade in once their planet is near enough to tell them apart
             const pixels = reach / distance * focal;
-            const strength = Math.min(1, (pixels - 5) / 40) * (type === 'moon' ? 0.75 : 1);
+            const strength = Math.min(1, (pixels - 5) / 40) * (isAround ? 0.75 : 1) * (type === 'satellite' ? smoothstep(1200, 6000, height) : 1); // in the way when flying along
             if (strength <= 0) continue;
             const last = points.length - 1;
             const tint = [1, 3, 5].map(i => 0.25 + 0.75 * parseInt(color.slice(i, i + 2), 16) / 255);
             lines.push({
-                origin, strength, color: type === 'moon' ? [0.35, 0.6, 1] : tint.map(v => v * v),
+                origin, strength, color: isAround ? [0.35, 0.6, 1] : tint.map(v => v * v),
                 points: points.map((at, i) => ({ at, light: 0.05 + 0.34 * trail(i / last) }))
             });
         }
@@ -827,7 +946,8 @@ export class SpaceView {
         const { map } = this;
         const { size } = map;
         const large = bodies.filter(({ position, radius, isUnderfoot }) => !isUnderfoot &&
-            radius / length(subtract(position, this.camera.position)) * focal > 6);
+            radius / length(subtract(position, this.camera.position)) * focal > 6)
+            .map(body => (body.type === 'satellite' ? { ...body, radius: body.radius * 1.2 } : body)); // corners of the wings
         const place = (object, point, radius, label) => {
             const at = project(point);
             if (!at || at.x < -40 || at.y < -40 || at.x > size.width + 40 || at.y > size.height + 40) return;
@@ -845,13 +965,13 @@ export class SpaceView {
         for (const body of bodies) {
             if (body.isUnderfoot) continue;
             const { name, type, parent, color, position, radius } = body;
-            const isMoon = type === 'moon';
+            const isMoon = type === 'moon' || type === 'satellite';
             if (isMoon) {
                 const reach = length(subtract(position, this.body(parent).position)) /
                     length(subtract(position, this.camera.position)) * focal;
                 if (reach < 26) continue;
             }
-            place({ name, type: name === 'Sun' ? 'sun' : body.star ? 'star' : type }, position, radius, {
+            place({ name, type: name === 'Sun' ? 'sun' : body.star ? 'star' : type, note: body.note }, position, radius, (type !== 'satellite' || !this.telescope || body.shine > 0) && {
                 font: `600 ${isMoon ? 12 : 14}px ${FONT}`, color: isMoon ? '#C9D6F2' : color,
                 priority: isMoon ? 1 - radius : 0
             });
@@ -963,7 +1083,7 @@ export class SpaceView {
                 best = mark.object;
             }
         }
-        return best;
+        return best && best.type !== 'constellation' && best.name !== 'Earth' ? best : this.findInSwarm(x, y, 14) ?? best;
     }
 
     updateStatus() {
@@ -975,6 +1095,10 @@ export class SpaceView {
         const object = this.map.selectedObject;
         const distanceTo = place => Math.max(0, length(subtract(place.position, this.camera.position)) - place.radius);
         if (object && object.type !== 'constellation') lines.push(`Distance: ${formatDistance(distanceTo(this.locate(object)))}`);
+        if (object?.type === 'satellite') {
+            const { height, speed, lit } = this.body(object.name);
+            lines.push(`${Math.round(height).toLocaleString('en-US')} km above Earth, ${(Math.round(speed * 36) * 100).toLocaleString('en-US')} km/h`, lit > 0.5 ? 'In sunlight' : 'In the shadow of Earth');
+        }
         if (this.nearest.name && this.nearest.name !== object?.name) {
             lines.push(`Nearest: ${this.nearest.name}, ${formatDistance(this.nearest.distance)}`);
         }

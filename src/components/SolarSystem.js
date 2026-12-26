@@ -75,16 +75,24 @@ const fromEcliptic = (longitude, latitude) => rotateToEquator({
     x: Math.cos(latitude) * Math.cos(longitude), y: Math.cos(latitude) * Math.sin(longitude), z: Math.sin(latitude)
 });
 
+// The small second terms were fitted to a few thousand years
+const slowCenturies = days => Math.max(-30, Math.min(30, days / DAYS_PER_CENTURY));
+
+/** Axes that do not turn with Earth but follow its pole: x to the equinox of the day, z through the north pole */
+export function frameOfDate(days) {
+    const shift = (1.396971 * days / DAYS_PER_CENTURY + 0.0003086 * slowCenturies(days) ** 2) * RAD;
+    const equinox = fromEcliptic(-shift, 0);
+    const pole = fromEcliptic(Math.PI / 2 - shift, Math.PI / 2 - OBLIQUITY);
+    return [equinox, cross(pole, equinox), pole];
+}
+
 /**
  * Axes of Earth: x through Greenwich, z through the north pole. The pole circles once in about 26,000 years.
  * @param {number} days - Days since J2000 on ordinary clocks
  */
 export function axesOfEarth(days) {
-    const T = days / DAYS_PER_CENTURY;
-    const slow = Math.max(-30, Math.min(30, T)); // the small second term was fitted to a few thousand years
-    const shift = (1.396971 * T + 0.0003086 * slow * slow) * RAD;
-    const equinox = fromEcliptic(-shift, 0);
-    const pole = fromEcliptic(Math.PI / 2 - shift, Math.PI / 2 - OBLIQUITY);
+    const slow = slowCenturies(days);
+    const [equinox, , pole] = frameOfDate(days);
     const angle = ((280.46061837 + 360.98564736629 * days + 0.000387933 * slow * slow) % 360) * RAD;
     const x = add(scale(equinox, Math.cos(angle)), scale(cross(pole, equinox), Math.sin(angle)));
     return [x, cross(pole, x), pole];

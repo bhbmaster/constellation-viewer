@@ -43,7 +43,7 @@ export class SpaceRenderer {
      * Draw one picture
      * @param {Object} view - {size, ratio, focal (CSS px), position (AU), axes {right, up, forward},
      *   years, bodies, orbits [{points, origin, color, strength}], figures [[a, b], ...] in AU,
-     *   deepSky, holes [{center, radius, axes}], warp, warpFocus}
+     *   deepSky, holes [{center, radius, axes}], warp, warpFocus, swarm: see StationRenderer.drawSwarm}
      * @param {number} time - Animation time in seconds
      */
     draw(view, time) {
@@ -115,7 +115,7 @@ export class SpaceRenderer {
                 points: view.figures.flatMap(({ from, to, light }) => [[...toCamera(from), light], [...toCamera(to), light]])
             });
         }
-        sky.bodies.draw(camera, bodies, lines, { time, ratio });
+        sky.bodies.draw(camera, bodies, lines, { time, ratio, swarm: view.swarm });
 
         gl.enable(gl.BLEND);
         for (const hole of view.holes) this.drawHole(hole, toCamera, common, ratio);
