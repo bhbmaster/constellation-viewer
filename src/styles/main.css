@@ -256,7 +256,7 @@ button:active {
     .in-space #flightPad {
         position: absolute;
         right: 10px;
-        bottom: 150px;
+        bottom: 175px;
         z-index: 100;
         display: grid;
         grid-template-columns: repeat(3, 46px);
@@ -325,6 +325,254 @@ button:disabled,
 input:disabled {
     opacity: 0.5;
     cursor: default;
+}
+
+/* Things to do: a row of buttons and the panel they open */
+.explore {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    z-index: 100;
+    display: flex;
+    gap: 6px;
+    transform: translateX(-50%);
+}
+
+.explore button {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    padding: 7px 13px 7px 10px;
+    background: var(--glass);
+    border-radius: 999px;
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
+    white-space: nowrap;
+}
+
+.explore button:hover {
+    background: rgba(60, 84, 150, 0.6);
+}
+
+.explore button[aria-expanded="true"] {
+    background: rgba(80, 120, 230, 0.55);
+    border-color: rgba(160, 190, 255, 0.6);
+}
+
+.icon {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sheet {
+    top: 10px;
+    left: 10px;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    width: 340px;
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 0;
+    background: rgba(12, 18, 38, 0.82);
+}
+
+.sheet header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 12px 8px 18px;
+}
+
+.sheet h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.sheet h3 {
+    margin: 20px 0 4px;
+    font-size: 13px;
+    color: #9fc4ff;
+}
+
+.sheet p {
+    margin: 4px 0;
+}
+
+.sheet .close {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+}
+
+.sheet-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 18px 18px;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.has-sheet .controls,
+.has-sheet .weapons {
+    display: none;
+}
+
+.night,
+.curve {
+    display: block;
+    width: 100%;
+}
+
+.night {
+    height: 22px;
+    margin-top: 8px;
+    border-radius: 6px;
+}
+
+.night .best {
+    fill: rgba(143, 216, 255, 0.25);
+    stroke: #8fd8ff;
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.night .now,
+.curve .now {
+    stroke: #ffd48a;
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.ends {
+    display: flex;
+    justify-content: space-between;
+    margin: 3px 0 8px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.best-hour {
+    display: grid;
+    width: 100%;
+    margin: 8px 0;
+    padding: 9px 12px;
+    text-align: left;
+    line-height: 1.45;
+    border-color: rgba(143, 216, 255, 0.45);
+}
+
+.target {
+    padding: 9px 0 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.target .name {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: baseline;
+    width: 100%;
+    padding: 3px 9px;
+    text-align: left;
+    font-size: 14px;
+}
+
+.need {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.curve {
+    height: 26px;
+    margin: 4px 0 5px;
+    border-bottom: 1px solid var(--line);
+}
+
+.curve .area {
+    fill: rgba(110, 160, 255, 0.16);
+}
+
+.curve .line {
+    fill: none;
+    stroke: rgba(150, 190, 255, 0.75);
+    stroke-width: 1.3;
+    vector-effect: non-scaling-stroke;
+}
+
+.curve .peak {
+    stroke: #8fd8ff;
+    stroke-width: 1.5;
+    stroke-dasharray: 2 3;
+    vector-effect: non-scaling-stroke;
+}
+
+button.small {
+    margin-top: 5px;
+    padding: 2px 9px;
+    font-size: 12px;
+}
+
+.sheet input[type="text"],
+.sheet select {
+    width: 100%;
+}
+
+.sheet label {
+    display: block;
+    margin-top: 6px;
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+a.button {
+    padding: 5px 12px;
+    color: inherit;
+    text-decoration: none;
+    background: rgba(90, 130, 255, 0.45);
+    border: 1px solid rgba(160, 180, 255, 0.45);
+    border-radius: 9px;
+}
+
+.preview {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.no-panels .panel,
+.no-panels .explore,
+.no-panels #flightPad {
+    display: none !important;
+}
+
+/* The row needs less width when the window is narrow */
+@media (max-width: 1240px) {
+    .explore button span {
+        display: none;
+    }
+
+    .explore button {
+        padding: 8px 10px;
+    }
 }
 
 /* Search results */
@@ -462,6 +710,41 @@ input:disabled {
         display: none;
     }
 
+    .explore {
+        position: static;
+        justify-content: flex-start;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+        transform: none;
+    }
+
+    .explore button {
+        padding: 6px 12px 6px 9px;
+        background: rgba(150, 180, 255, 0.09);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .explore button span {
+        display: inline;
+    }
+
+    .sheet {
+        top: auto;
+        right: 6px;
+        bottom: 6px;
+        left: 6px;
+        width: auto;
+        max-height: 62vh;
+        max-height: 62dvh;
+    }
+
+    .has-sheet .controls,
+    .has-sheet .weapons {
+        display: block;
+    }
+
     .time-controls {
         left: 6px;
         right: 6px;
@@ -481,7 +764,7 @@ input:disabled {
 
 /* Small screens in space: leave out the step buttons to make room for the flight buttons */
 @media (max-width: 768px) {
-    .in-space .control-row:first-child {
+    .in-space .steps {
         display: none;
     }
 }

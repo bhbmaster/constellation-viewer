@@ -23,7 +23,7 @@ Motions and parallaxes of the stars in `src/data/SkyCatalog.js` and `src/data/fa
 
 ## NASA JPL Horizons
 
-`src/data/MoonOrbits.js` is fitted to positions from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/).
+`src/data/MoonOrbits.js` and `src/data/EphemerisTerms.js` are fitted to positions from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/).
 
 ## Maps of the Sun, planets and moons
 

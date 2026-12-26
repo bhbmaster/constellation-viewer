@@ -21,10 +21,10 @@ const HORIZONS = {
 describe('SolarSystem', () => {
     const solarSystem = new SolarSystem();
 
-    test.each(Object.entries(HORIZONS))('%s is within 0.25° of JPL Horizons', (name, positions) => {
+    test.each(Object.entries(HORIZONS))('%s is within 0.02° of JPL Horizons', (name, positions) => {
         positions.forEach(([ra, dec], i) => {
             const position = solarSystem.getPosition(name, new Date(DATES[i]));
-            expect(CoordinateUtils.angularSeparation(position, { ra, dec })).toBeLessThan(0.25);
+            expect(CoordinateUtils.angularSeparation(position, { ra, dec })).toBeLessThan(0.02);
         });
     });
 
@@ -32,7 +32,7 @@ describe('SolarSystem', () => {
         // Positions relative to the planet in km on 2026-12-26 from JPL Horizons, and the largest error in degrees
         ['Io', 'Jupiter', [231792.6, -317585.6, -147886.6], 1], ['Titan', 'Saturn', [-1214115.3, 313485.7, 86551.9], 0.5],
         ['Triton', 'Neptune', [-190357.3, 6522.8, 299244.8], 9], ['Deimos', 'Mars', [-20924.9, -8829.3, 5857.3], 2.5],
-        ['Moon', 'Earth', [-186905.7, 277042.9, 131970.9], 0.25]
+        ['Moon', 'Earth', [-186905.7, 277042.9, 131970.9], 0.01]
     ])('%s is where JPL Horizons has it', (name, planet, expected, limit) => {
         const system = solarSystem.getSystem(new Date('2026-12-26T00:00:00Z'));
         const find = wanted => system.find(body => body.name === wanted).position;

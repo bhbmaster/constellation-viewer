@@ -18,10 +18,16 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 ![The sky map around Orion](docs/images/sky-map.jpg)
 
 - See all 88 constellations and 41,411 stars. Faint stars and more names appear as you zoom in.
-- Find the Sun, the Moon and the planets for any moment from the year 1000 to 200,000. Between 1800 and 2050 the planets are within 0.2° of NASA's positions.
+- Find the Sun, the Moon and the planets for any moment from the year 1000 to 200,000. Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions, and eclipses start and end within seconds of the published times.
 - Look up galaxies, nebulae, star clusters and black holes by name.
 - Run time forward or backward, from real time to 10,000 years per second. Each star moves the way it really does, so the constellations slowly fall apart.
 - Set a home base anywhere on Earth and see which part of the sky is above its horizon.
+
+### Plan a night outside
+
+![Tonight's sky for Denver, with the best hour and height curves](docs/images/tonight.jpg)
+
+**Tonight** tells you what you can see from your home base. Every planet, bright star, cluster and galaxy has a curve that shows how high it stands from sunset to sunrise, with the times it rises, sets and looks best. It also finds the best hour of the night, when the sky is dark, the Moon is out of the way and the most is up.
 
 ### Fly through space
 
@@ -46,6 +52,10 @@ Five weapons fire across any number of light years and hit whatever you aim at.
 
 **Restore the sky** brings everything back.
 
+### Keep and share it
+
+**Share** copies a link to exactly what you see: the place, the direction and the moment. It also takes pictures up to 7680 × 4320, with or without names and lines, for a wallpaper or a poster.
+
 ## Getting around
 
 A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower.
@@ -69,13 +79,14 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Z | Fly up close to the selected object |
 | Space | Play or pause time |
 | X, and 1 to 5 | Fire and choose a weapon |
+| H | Hide all panels |
 | ? | Show all controls |
 
 On Windows and Linux, use Control in place of Command. If a wheel moves the view when it should zoom, change **Scrolling** under View Options.
 
 ## Things to try
 
-1. **See tonight's planets.** Choose your city under *Home base on Earth*, switch on *Horizon at home base* and press *Now*.
+1. **Plan tonight.** Choose your city under *Home base on Earth*, open *Tonight* and click *Best hour*. Then click a planet to see where to look.
 2. **Watch the Big Dipper bend.** Search for Ursa Major, choose *1,000 years/sec* and press play.
 3. **See moon shadows on Jupiter.** Fly to Jupiter, choose *1 hr/sec* and press play.
 4. **Leave the galaxy.** Pick *Milky Way* under *Places to visit*, then move closer until you are inside it.
@@ -83,7 +94,7 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 
 ## How real is it?
 
-Star positions, distances and motions come from the Hipparcos satellite. Planets follow orbits from NASA's Jet Propulsion Laboratory, and the moons are fitted to its Horizons system. Sizes and distances in space are true to scale.
+Star positions, distances and motions come from the Hipparcos satellite. The Moon, the planets and their moons are fitted to the Horizons system of NASA's Jet Propulsion Laboratory. Sizes and distances in space are true to scale.
 
 Some things are drawn for beauty. The map shows planets, galaxies and nebulae much larger than they look from Earth. The outside of the Milky Way, the smaller moons and places no probe has photographed come from formulas. Distances of many faint stars are only roughly known.
 
@@ -112,6 +123,7 @@ It is plain JavaScript with WebGL 2, without a framework or a bundler. The [API 
 | Folder | Contents |
 | --- | --- |
 | `src/components/` | The sky map, its panels and the solar system |
+| `src/utils/` | Astronomy, time, vectors and input |
 | `src/space/` | Flight, camera and weapons |
 | `src/graphics/` | Drawing with WebGL |
 | `src/data/` | Stars, orbits, distances and coastlines |

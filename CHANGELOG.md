@@ -5,6 +5,22 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-26
+
+### Added
+- **Tonight's sky**: what you can see from your home base, when each planet, bright star, cluster and galaxy rises, sets and stands highest, and the best hour of the night. One click shows where to look
+- **Share**: a link to exactly what you see, and pictures up to 7680 × 4320 with or without names and lines
+- **H** hides all panels
+- The pole of the sky moves over the centuries, so Polaris is only the pole star of our time
+
+### Changed
+- The Moon is within a few arcseconds of NASA's position, the planets within half an arcminute (before: up to 0.2°). Two eclipses checked against published times start and end within 10 seconds
+- The Sun and the Moon also run on the clock of the slowing Earth in past and future centuries
+
+### Fixed
+- Zooming in on the Sun no longer draws planets as if they were its moons
+- On phones, the flight buttons no longer cover the time controls
+
 ## [3.0.0] - 2026-12-26
 
 ### Added

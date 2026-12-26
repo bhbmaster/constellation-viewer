@@ -11,7 +11,7 @@ import { TimeUtils } from '../utils/TimeUtils.js';
 import { readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
-    add, cross, direction, dot, length, lookRotation, mix, normalize, scale, subtract, toSky
+    add, cross, direction, dot, length, lookRotation, normalizeRotation, mix, normalize, scale, subtract, toSky
 } from '../utils/Vector.js';
 import { intoAxes } from '../graphics/BodyRenderer.js';
 import { GALAXY_RADIUS, outsideGalaxy } from '../graphics/SpaceRenderer.js';
@@ -120,6 +120,26 @@ export class SpaceView {
         this.fade();
         cancelAnimationFrame(this.loop);
         this.loop = requestAnimationFrame(now => this.animate(now));
+    }
+
+    /**
+     * Go straight to a place in space
+     * @param {Object} view - {position: AU from the anchor or the Sun, rotation, anchor: name of a body or null}
+     * @param {Object|null} target - What to circle around
+     */
+    jumpTo({ position, rotation, anchor }, target) {
+        this.enter();
+        if (!this.active) return;
+        this.stopDrifting();
+        this.updateWorld();
+        const center = anchor && this.body(anchor)?.position;
+        this.camera.flight = null;
+        this.camera.position = center ? add(center, position) : position;
+        this.camera.rotation = normalizeRotation(rotation);
+        this.anchor = center ? anchor : null;
+        // Only circle around it if it is in the middle of the view, as when visiting it
+        const way = target && subtract(this.locate(target).position, this.camera.position);
+        this.target = way && dot(normalize(way), this.camera.axes.forward) > 0.999 ? target : null;
     }
 
     /** Go back to the sky as seen from Earth, looking the same way */
@@ -662,7 +682,7 @@ export class SpaceView {
             ? project(camera.flight.getTarget())
             : { x: size.width / 2, y: size.height / 2 };
         sky.drawSpace({
-            size, ratio: window.devicePixelRatio || 1, focal, position, axes, years: this.years,
+            size, ratio: map.ratio, focal, position, axes, years: this.years,
             bodies, orbits, figures, deepSky: things.clouds, holes: things.holes,
             damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,

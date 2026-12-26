@@ -8,7 +8,8 @@ import { SkyRenderer } from '../graphics/SkyRenderer.js';
 import { objectRadius } from '../graphics/sizes.js';
 import { formatPlace, loadHomeBase } from './HomeBase.js';
 import { MapGlide } from './MapGlide.js';
-import { SpaceView, placeOnBody } from '../space/SpaceView.js';
+import { ObjectSearch } from './ObjectSearch.js';
+import { MILKY_WAY, SpaceView, placeOnBody } from '../space/SpaceView.js';
 import { Arsenal } from '../space/Arsenal.js';
 import { FIGURES, MOVING_STARS, moveStars, starPosition } from '../data/StarMotion.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
@@ -94,6 +95,8 @@ export class StarMap {
         this.offeredPlace = null; // clicked place on Earth that can become the home base
 
         this.renderRequest = null;
+        this.listeners = []; // called when the time or the home base changes
+        this.onKeys = []; // called for keys the map does not use itself; true means the key was used
         this.labels = [];
         this.scene = null; // what the sky renderer drew last
         this.flight = null; // running camera move
@@ -121,13 +124,60 @@ export class StarMap {
      * Fit the canvas to the window at the screen's full resolution
      */
     resizeCanvas() {
-        const ratio = window.devicePixelRatio || 1;
-        this.size = { width: window.innerWidth, height: window.innerHeight };
+        this.setSize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+        this.render();
+    }
+
+    /** Draw at a size in CSS pixels, with `ratio` real pixels for each of them */
+    setSize(width, height, ratio) {
+        this.ratio = ratio;
+        this.size = { width, height };
         this.canvas.width = Math.round(this.size.width * ratio);
         this.canvas.height = Math.round(this.size.height * ratio);
         // Draw in CSS pixels; the browser canvas holds more pixels on high density screens
         this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        this.render();
+    }
+
+    /**
+     * Draw the current view at any size
+     * @param {Object} options - {width, height (real pixels), names, lines (whether to draw them)}
+     * @returns {Promise<HTMLCanvasElement>} The picture
+     */
+    async takePicture({ width, height, names, lines }) {
+        const { sky, canvas } = this;
+        const wanted = { showConstellations: lines, showGrid: lines, showOrbits: lines };
+        const before = Object.fromEntries(Object.keys(wanted).map(name => [name, this[name]]));
+        // Keep texts and glows as large as on this screen, unless it is tiny
+        const ratio = Math.min(width, height) / Math.max(640, Math.min(window.innerWidth, window.innerHeight));
+        const draw = () => {
+            for (const name of Object.keys(wanted)) this[name] = before[name] && wanted[name];
+            this.withoutNames = !names;
+            sky.isExact = true;
+            this.setSize(width / ratio, height / ratio, ratio);
+            this.render();
+            if (sky.available && (sky.canvas.width !== width || sky.isLost)) throw new Error('The graphics hardware gave up');
+        };
+        const restore = () => {
+            Object.assign(this, before);
+            this.withoutNames = false;
+            sky.isExact = false;
+            this.resizeCanvas();
+        };
+        try {
+            draw(); // asks for the sharpest maps
+            restore();
+            await sky.whenLoaded(6000);
+            draw();
+            const picture = document.createElement('canvas');
+            picture.width = width;
+            picture.height = height;
+            const ctx = picture.getContext('2d');
+            if (sky.available) ctx.drawImage(sky.canvas, 0, 0, width, height);
+            ctx.drawImage(canvas, 0, 0, width, height);
+            return picture;
+        } finally {
+            restore();
+        }
     }
 
     /**
@@ -316,7 +366,7 @@ export class StarMap {
             }
             if (e.altKey) return;
 
-            if (this.onKey?.(key)) return;
+            if (this.onKeys.some(listener => listener(key))) return;
             switch (key) {
                 case 'g':
                     this.toggleSpace();
@@ -477,6 +527,7 @@ export class StarMap {
         this.currentDate = date;
         this.isLive = live;
         this.updateDisplay();
+        for (const listener of this.listeners) listener();
     }
 
     /**
@@ -746,17 +797,57 @@ export class StarMap {
         this.homeBase = place;
         this.offerHomeBase(null);
         this.onHomeBase?.(place);
+        for (const listener of this.listeners) listener();
         if (this.space.active) {
             this.space.takeOff();
             return;
         }
-        this.showHorizon = true;
-        const box = document.getElementById('showHorizon');
-        if (box) box.checked = true;
+        this.lookFromHome(null);
+    }
+
+    /**
+     * Look at the sky above the home base
+     * @param {Object|null} object - What to center, or null for the sky overhead
+     * @param {number|Date|null} time - Moment to show, or null for the shown one
+     */
+    lookFromHome(object, time = null, zoom = object ? 1.6 : 1) {
+        this.space.leave();
+        if (time !== null) {
+            this.stopPlayback();
+            this.setDate(new Date(time));
+        }
+        this.setOption('showHorizon', true);
         this.followingObject = null;
-        const { ra, dec } = toSky(this.zenith());
-        this.flyTo({ ra, dec: CoordinateUtils.clampDec(dec) }, 1);
+        this.selectObject(object);
+        const { ra, dec } = object ? this.locate(object) : toSky(this.zenith());
+        this.flyTo({ ra, dec: CoordinateUtils.clampDec(dec) }, zoom);
         this.updateDisplay();
+    }
+
+    /** Use a home base from a link for this visit only */
+    visitHomeBase(place) {
+        this.homeBase = place;
+        this.onHomeBase?.(place, false);
+    }
+
+    /** The object that a link names, or null */
+    findObject({ type, name }) {
+        this.search ??= new ObjectSearch();
+        const found = [MILKY_WAY, { name: 'Earth', type: 'planet' }].find(object => object.name === name) ?? this.search.findByName(name);
+        return found?.type === type ? found : null;
+    }
+
+    /** Change a display option and its checkbox */
+    setOption(option, value) {
+        this[option] = value;
+        const box = document.getElementById(option);
+        if (box) box.checked = value;
+        this.requestRender();
+    }
+
+    /** Call a function whenever the shown time or the home base has changed */
+    onChange(listener) {
+        this.listeners.push(listener);
     }
 
     /** Direction straight up at the home base */
@@ -1009,7 +1100,7 @@ export class StarMap {
     describeScene() {
         return {
             viewCenter: this.viewCenter, zoom: this.zoom, size: this.size, project: this.project,
-            scale: CoordinateUtils.getScale(this.zoom, this.size), ratio: window.devicePixelRatio || 1,
+            scale: CoordinateUtils.getScale(this.zoom, this.size), ratio: this.ratio,
             bodies: this.visibleBodies(),
             deepSky: this.showDeepSky ? this.objects.deepSky : [],
             blackHoles: this.showDeepSky ? this.objects.blackHoles : [],
@@ -1405,6 +1496,7 @@ export class StarMap {
     drawLabels() {
         const { ctx } = this;
         const placed = [];
+        if (this.withoutNames) return;
         const holes = this.arsenal.effects().filter(({ type, core }) => type === 'lens' && core > 0.1);
         this.labels.sort((a, b) => a.priority - b.priority);
 

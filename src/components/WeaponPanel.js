@@ -92,12 +92,12 @@ export function setupWeapons(starMap) {
     });
 
     /** Keys: X fires, numbers choose a weapon while the panel is open */
-    starMap.onKey = (key) => {
+    starMap.onKeys.push((key) => {
         if (key === 'x') fire();
         else if (panel.open && keys[Number(key) - 1]) choose(keys[Number(key) - 1]);
         else return false;
         return true;
-    };
+    });
     starMap.onUpdate = () => {
         if (panel.open) update();
     };
