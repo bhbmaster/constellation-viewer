@@ -7,6 +7,22 @@ const float REACH = 181.0; // width of the map of the disk
 const float FACE_LIGHT = 2.5; // light that the map stores as 1
 `;
 
+/** Light of a round, soft cloud of stars along a stretch of the line of sight */
+export const BALL = `
+float erfOf(float x) { // close enough to the error function
+    float s = sign(x);
+    x = abs(x);
+    float t = 1.0 + x * (0.278393 + x * (0.230389 + x * (0.000972 + x * 0.078108)));
+    t *= t;
+    return s * (1.0 - 1.0 / (t * t));
+}
+float ball(vec3 o, vec3 d, vec3 size, float from, float to) {
+    vec3 a = o / size, b = d / size;
+    float len = length(b), along = dot(a, b) / len;
+    return exp(-max(dot(a, a) - along * along, 0.0)) * 0.8862 / len * (erfOf(len * to + along) - erfOf(len * from + along));
+}
+`;
+
 /** One slice of a block of clouds that repeats in all directions: soft clouds in red, torn sheets in green */
 export const CLOUD_BLOCK = `${HEADER}
 in vec2 v_uv;
@@ -60,7 +76,7 @@ void main() {
 }`;
 
 /** Follows each line of sight through the disk */
-export const GALAXY_VOLUME = `${HEADER}${WOUNDS}${SHAPE}
+export const GALAXY_VOLUME = `${HEADER}${WOUNDS}${SHAPE}${BALL}
 in vec2 v_uv;
 out vec4 color;
 uniform sampler2D u_face;
@@ -73,19 +89,6 @@ uniform vec3 u_right, u_up, u_forward;
 const float HALF = 2.4; // half the thickness that is followed
 const int STEPS = 56;
 
-float erfOf(float x) { // close enough to the error function
-    float s = sign(x);
-    x = abs(x);
-    float t = 1.0 + x * (0.278393 + x * (0.230389 + x * (0.000972 + x * 0.078108)));
-    t *= t;
-    return s * (1.0 - 1.0 / (t * t));
-}
-// Light of a round, soft cloud of stars along a stretch of the line of sight
-float ball(vec3 o, vec3 d, vec3 size, float from, float to) {
-    vec3 a = o / size, b = d / size;
-    float len = length(b), along = dot(a, b) / len;
-    return exp(-max(dot(a, a) - along * along, 0.0)) * 0.8862 / len * (erfOf(len * to + along) - erfOf(len * from + along));
-}
 vec3 bulge(vec3 o, vec3 d, float from, float to) {
     const mat2 BAR = mat2(0.88, 0.47, -0.47, 0.88);
     vec3 p = vec3(BAR * o.xy, o.z), v = vec3(BAR * d.xy, d.z);

@@ -66,7 +66,7 @@ void main() {
 export const NEBULA_VOLUME = `${HEADER}${GAS}
 out vec4 color;
 uniform vec2 u_resolution;
-uniform float u_focal, u_fade, u_steps;
+uniform float u_focal, u_fade, u_steps, u_glow;
 uniform vec3 u_center;                  // middle of the nebula as the camera sees it
 uniform vec3 u_axisX, u_axisY, u_axisZ; // its axes as the camera sees them
 uniform vec3 u_inner, u_outer, u_edge;  // colours of the gas from the middle outward
@@ -130,7 +130,7 @@ void main() {
         }
         vec3 pass = exp(-dust * width * vec3(0.75, 1.0, 1.25)); // dust reddens
         // Gas right in front of the camera would only be fog
-        light += clear * glow * width * smoothstep(0.0, 0.7, s + along);
+        light += clear * u_glow * glow * width * smoothstep(0.0, 0.7, s + along);
         clear *= pass;
         if (clear.g < 0.01) break;
     }
