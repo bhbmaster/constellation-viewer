@@ -3,6 +3,7 @@
 import { FULLSCREEN_VERTEX, SPRITE_VERTEX } from './shaders.js';
 import * as shaders from './bodyShaders.js';
 import { paintEarth } from './earthMap.js';
+import { SurfaceMaps } from './SurfaceMaps.js';
 import { dot, length, normalize, scale, subtract } from '../utils/Vector.js';
 
 const KINDS = {
@@ -15,7 +16,7 @@ const AIR = {
     Earth: [[0.20, 0.45, 1.0], 0.014, 1.12], Venus: [[1.0, 0.80, 0.50], 0.012, 1.08], Mars: [[0.85, 0.50, 0.32], 0.008, 1.06],
     Jupiter: [[0.80, 0.62, 0.42], 0.006, 1.04], Saturn: [[0.85, 0.70, 0.45], 0.006, 1.04],
     Uranus: [[0.45, 0.85, 0.95], 0.008, 1.05], Neptune: [[0.25, 0.45, 1.0], 0.008, 1.05],
-    Titan: [[0.90, 0.50, 0.75], 0.045, 1.30]
+    Titan: [[0.75, 0.50, 0.55], 0.035, 1.24]
 };
 const SUN_RADIUS = 0.00465; // AU
 const SMALLEST_DISC = 0.8; // px radius below which a body is drawn as a dot
@@ -37,6 +38,7 @@ export class BodyRenderer {
             dot: program(SPRITE_VERTEX, shaders.DOT_FRAGMENT),
             flare: program(FULLSCREEN_VERTEX, shaders.FLARE_FRAGMENT)
         };
+        this.maps = new SurfaceMaps(gl, () => sky.onChange());
         this.earthMap = { texture: gl.createTexture() };
         gl.bindTexture(gl.TEXTURE_2D, this.earthMap.texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintEarth());
@@ -118,6 +120,7 @@ export class BodyRenderer {
         ]);
         while (shades.length < 4) shades.push([0, 0, 0, 0]);
 
+        Object.assign(uniforms, this.bindMaps(name, isSun && name !== 'Sun' ? 0 : pixels));
         this.sky.bindTexture(3, this.earthMap);
         this.sky.drawSprite(this.programs.sphere, { ...uniforms, u_extent: 1, u_earth: 3, 'u_shades[0]': shades.flat() });
 
@@ -131,6 +134,24 @@ export class BodyRenderer {
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         }
         gl.depthMask(true);
+    }
+
+    /** Make the photo maps of a body available to the shaders */
+    bindMaps(name, pixels) {
+        const key = name.toLowerCase();
+        const uniforms = {};
+        const maps = { u_map: [key, 4], u_night: ['earth-night', 5], u_clouds: ['earth-clouds', 6], u_rings: ['saturn-ring', 7] };
+        const strengths = { u_map: 'u_mapped', u_night: 'u_nightMapped', u_clouds: 'u_cloudMapped', u_rings: 'u_ringMapped' };
+        for (const [uniform, [map, unit]] of Object.entries(maps)) {
+            const isNeeded = map === key || map.startsWith(`${key}-`);
+            const found = isNeeded ? this.maps.get(map, pixels) : null;
+            uniforms[uniform] = unit;
+            uniforms[strengths[uniform]] = found?.strength ?? 0;
+            if (!found) continue;
+            this.sky.bindTexture(unit, found);
+            if (found.strength < 1) this.sky.onChange(); // draw again until it has faded in
+        }
+        return uniforms;
     }
 
     /** The bodies most likely to throw a shadow on this one: its planet, its moons and its neighbours */

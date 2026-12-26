@@ -50,6 +50,9 @@ body {
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     backdrop-filter: blur(16px) saturate(150%);
+    /* Dragging across the sky must not mark the text in the panels */
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .panel summary {
@@ -363,13 +366,36 @@ input:disabled {
 }
 
 .help-content {
-    max-width: 640px;
+    max-width: 720px;
     max-height: 100%;
     overflow-y: auto;
     padding: 10px 28px 24px;
     background: rgba(14, 20, 42, 0.94);
     border: 1px solid var(--line);
     border-radius: 18px;
+}
+
+.help-table {
+    overflow-x: auto;
+}
+
+.help-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.help-table th,
+.help-table td {
+    padding: 5px 12px 5px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.help-table th[colspan] {
+    padding-top: 14px;
+    color: #9fc4ff;
 }
 
 .error-message {

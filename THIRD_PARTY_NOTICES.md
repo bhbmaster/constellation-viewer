@@ -24,3 +24,28 @@ Motions and parallaxes of the stars in `src/data/SkyCatalog.js` and `src/data/fa
 ## NASA JPL Horizons
 
 `src/data/MoonOrbits.js` is fitted to positions from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/).
+
+## Maps of the Sun, planets and moons
+
+The pictures in `src/textures/` are smaller copies of the maps below. They were changed: colors and contrast were corrected, some maps were turned so that longitude 0 is in the middle, parts that no spacecraft has seen were filled in, and all were made smaller and saved as WebP. `scripts/maps.mjs` does this.
+
+### Solar System Scope
+
+Sun, Mercury, Venus, Earth (day, night and clouds), our Moon, Mars, Jupiter, Saturn, its rings, Uranus and Neptune: textures by [Solar System Scope](https://www.solarsystemscope.com/textures/) (INOVE), based on NASA data, licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The originals were taken from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Solar_System_Scope), where their names start with `Solarsystemscope_texture`.
+
+### NASA
+
+Enceladus, Tethys, Dione, Rhea and Iapetus: global color maps from the Cassini mission, credit NASA / JPL-Caltech / Space Science Institute / Lunar and Planetary Institute, in the public domain. The originals were taken from Wikimedia Commons (`Enceladus_Color_Map.jpg` and so on).
+
+### US Geological Survey
+
+These maps come from the USGS Astrogeology Science Center, which lists them without restrictions on use:
+
+- Io: [Galileo SSI / Voyager Color Merged Global Mosaic 1km](https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km)
+- Europa: [Voyager - Galileo SSI Global Mosaic 500m](https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m)
+- Ganymede: [Voyager - Galileo SSI Color Global Mosaic 1.4km](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km)
+- Callisto: [Galileo/Voyager Global Mosaic 1km](https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km)
+- Titan: [Cassini ISS Global Mosaic 4005m](https://astrogeology.usgs.gov/search/map/titan_cassini_iss_global_mosaic_4005m), PIA19658, NASA / JPL-Caltech / Space Science Institute / USGS
+- Triton: [Voyager 2 Global Color Mosaic 600m](https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m), PIA18668, NASA / JPL-Caltech / Lunar and Planetary Institute
+
+NASA and the USGS do not endorse this project.

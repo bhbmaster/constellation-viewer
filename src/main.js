@@ -13,6 +13,9 @@ function showError(message) {
     document.body.appendChild(box);
 }
 
+// The page reloads itself this way when it was older than the files on the server (see scripts/build.mjs)
+if (/fresh/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+
 try {
     // Panels cover most of a small screen, so start with them folded
     if (window.matchMedia?.('(max-width: 768px)').matches) {
