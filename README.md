@@ -108,7 +108,7 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 3. **See moon shadows on Jupiter.** Fly to Jupiter, choose *1 hr/sec* and press play.
 4. **Listen to a black hole.** Turn the sound on, pick *Sagittarius A\** under *Places to visit* and move closer.
 5. **Leave the galaxy.** Pick *Milky Way* under *Places to visit*, then move closer until you are inside it.
-5. **Turn off the Sun.** Fly to it, press X, then look at what is left of Earth.
+6. **Turn off the Sun.** Fly to it, press X, then look at what is left of Earth.
 
 ## How real is it?
 
