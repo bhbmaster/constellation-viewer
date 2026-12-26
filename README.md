@@ -68,6 +68,26 @@ Fly close to a black hole and the abyss begins to throb. Tones fall without end,
 
 Sound is off until you turn it on. All of it is computed in the browser, there are no recordings.
 
+### Take a tour
+
+![Close to the black hole at the center of the galaxy, with a caption](docs/images/tour.jpg)
+
+**Tours** flies you from place to place with short captions. Start with *Earth to the center of the galaxy*: past the Moon, the Sun and Neptune, through two nebulae, down to the black hole that everything turns around, and back out until the whole Milky Way fits on the screen. Pause whenever you want to look around, or skip ahead.
+
+| Tour | Stops |
+| --- | --- |
+| Earth to the center of the galaxy | 10 |
+| Grand tour of the planets | 9 |
+| Worlds of ice and fire | 9 moons |
+| The life of a star | 8, from a birthplace of stars to a black hole |
+| How far is far? | 8, from Earth to a black hole of 40 billion Suns |
+
+### Point your phone at the sky
+
+<img src="docs/images/point.jpg" alt="A phone that faces south, with Sirius in the middle" width="260">
+
+Open the page on a phone, press **Point** and hold it up. The map turns with the phone and names what you face, by day too, and even through the ground. It corrects the compass for the magnetic field at your home base. If the sky is still off, drag it into place.
+
 ### Keep and share it
 
 **Share** copies a link to exactly what you see: the place, the direction and the moment. It also takes pictures up to 7680 × 4320, with or without names and lines, for a wallpaper or a poster.
@@ -96,6 +116,7 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Space | Play or pause time |
 | X, and 1 to 5 | Fire and choose a weapon |
 | M | Sound on or off |
+| N and B | Next and previous stop of a tour |
 | H | Hide all panels |
 | ? | Show all controls |
 

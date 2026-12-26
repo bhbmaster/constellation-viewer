@@ -37,6 +37,11 @@ export class Player {
         return Boolean(this.current);
     }
 
+    /** Add a button next to Share */
+    addButton(button) {
+        this.clock.after(button);
+    }
+
     /**
      * Play an event. Time runs from start to end.
      * @param {Object} show - {title, from, to (ms), start (ms, where to begin), rate(time): how many times faster than real,
@@ -50,7 +55,8 @@ export class Player {
 
     /**
      * Play a tour from stop to stop
-     * @param {Object} show - {title, stops: [{caption, seconds, go(): moves the camera, act(share): optional, called while it lasts}], onClose()}
+     * @param {Object} show - {title, stops: [{caption, name, seconds, go(): moves the camera and returns how long that takes in seconds,
+     *   act(share, seconds): optional, called for each picture}], onClose()}
      */
     playTour(show) {
         this.open({ ...show, kind: 'tour', time: 0 });
@@ -71,7 +77,7 @@ export class Player {
         this.clock.textContent = '';
         for (const button of [this.back, this.next]) button.hidden = show.kind !== 'tour';
         const length = show.kind === 'tour' ? show.stops.length : show.to - show.from;
-        const marks = show.kind === 'tour' ? show.stops.map((_, i) => ({ time: i })) : (show.marks ?? []).map(({ time, label }) => ({ time: time - show.from, label }));
+        const marks = show.kind === 'tour' ? show.stops.map(({ name }, i) => ({ time: i, label: name })) : (show.marks ?? []).map(({ time, label }) => ({ time: time - show.from, label }));
         this.marks.replaceChildren(...marks.map(({ time, label }) => el('i', { style: `left: ${(time / length * 100).toFixed(2)}%`, title: label })));
         this.panel.hidden = false;
         document.body.classList.add('has-player');
@@ -136,8 +142,8 @@ export class Player {
             const { stops } = current;
             current.time += seconds;
             const stop = stops[this.stop];
-            stop.act?.(Math.min(1, current.time / stop.seconds));
-            if (current.time >= stop.seconds) {
+            stop.act?.(Math.min(1, current.time / current.length), seconds);
+            if (current.time >= current.length) {
                 if (this.stop < stops.length - 1) this.goTo(this.stop + 1);
                 else this.pause();
             }
@@ -153,7 +159,7 @@ export class Player {
     position() {
         const { current } = this;
         if (current.kind === 'tour') {
-            return (this.stop + Math.min(1, current.time / current.stops[this.stop].seconds)) / current.stops.length;
+            return (this.stop + Math.min(1, current.time / current.length)) / current.stops.length;
         }
         return (current.time - current.from) / (current.to - current.from);
     }
@@ -181,7 +187,7 @@ export class Player {
         this.stop = MathUtils.clamp(index, 0, current.stops.length - 1);
         current.time = 0;
         const stop = current.stops[this.stop];
-        stop.go?.();
+        current.length = (stop.go?.() ?? 0) + stop.seconds;
         this.write(stop.caption);
         this.clock.textContent = `${this.stop + 1} of ${current.stops.length}`;
         this.updateSlider();

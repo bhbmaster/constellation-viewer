@@ -16,6 +16,7 @@ uniform float u_focal;
 uniform vec3 u_zenith, u_eastward, u_sun; // directions in camera axes
 uniform float u_light;    // brightness of the air as the eye sees it: 0 at night, 1 by day
 uniform float u_visible;  // part of the Sun that is not covered
+uniform float u_sheer;    // how much shines through the ground
 uniform float u_filter;   // share of the daylight that shows, less in a telescope with a solar filter
 void main() {
     vec3 ray = normalize(vec3((gl_FragCoord.xy - u_resolution * 0.5) / u_focal, 1.0));
@@ -43,7 +44,7 @@ void main() {
     float soft = 1.5 / u_focal;
     float ground = 1.0 - smoothstep(hills - soft, hills + soft, height);
     vec3 soil = vec3(0.010, 0.016, 0.014) * (0.25 + 2.0 * u_light * u_light);
-    color = vec4(mix(light, soil, ground), 1.0 - ground);
+    color = vec4(mix(light, soil, ground), 1.0 - ground * (1.0 - u_sheer));
 }`;
 
 /**

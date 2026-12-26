@@ -12,7 +12,7 @@ const ICONS = {
     photo: ['M4 8h3l1.500-2.500h7L17 8h3v11H4Z', 'M12 16.500a3.250 3.250 0 1 0 0-6.500 3.250 3.250 0 0 0 0 6.500Z'],
     share: ['M12 15V4M8 7.500 12 3.500l4 4', 'M6 11v9h12v-9']
 };
-const icon = name => svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, ...ICONS[name].map(d => ['path', { d }]));
+export const icon = name => svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, ...ICONS[name].map(d => ['path', { d }]));
 
 export class Explore {
     /**

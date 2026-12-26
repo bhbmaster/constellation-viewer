@@ -5,6 +5,22 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0] - 2026-12-26
+
+### Added
+- **Tours**: five flights with captions, from Earth to the center of the galaxy, to all planets, nine moons, through the life of a star, and out to TON 618. With pause, next and previous stop
+- **Point**: hold up a phone, and the map follows it and names what you face. Corrected for magnetic north with the IGRF-14 model
+- A sound button in the player
+- Tests that start the whole app and check every import
+
+### Changed
+- Stars seen up close have the color of their temperature: Betelgeuse and Antares glow orange, and giants boil in huge bubbles
+- Constellation lines fade out between 60 and 300 light years from the Sun, where the figures fall apart
+- The row of features fits on phones, with labels below the icons
+
+### Fixed
+- A dot of a black hole no longer shines through the ground in views from Earth
+
 ## [3.3.0] - 2026-12-26
 
 ### Added

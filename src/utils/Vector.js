@@ -11,6 +11,8 @@ export const normalize = (a) => {
     const size = length(a);
     return size > 0 ? scale(a, 1 / size) : [0, 0, 1];
 };
+/** Angle between two vectors in radians, also exact for tiny ones */
+export const angleBetween = (a, b) => Math.atan2(length(cross(a, b)), dot(a, b));
 export const mix = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
 
 /** Unit vector toward a sky position. RA in hours, Dec in degrees. */
