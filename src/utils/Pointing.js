@@ -59,6 +59,10 @@ export function pick(marks, x, y) {
     return findNearest(rivals, Math.min(NEAR_EDGE, smallest.pixels / 4)) ?? smallest;
 }
 
+/** How far a mouse, pen or finger may move before a press counts as a drag, in pixels */
+export const dragThreshold = event =>
+    CONSTANTS.INTERACTION[event.pointerType === 'touch' ? 'TOUCH_THRESHOLD' : 'DRAG_THRESHOLD'];
+
 /** The modifier keys of an event: Command on a Mac and Control elsewhere are the same thing */
 export const readModifiers = event => ({
     shift: event.shiftKey, option: event.altKey, command: event.metaKey || event.ctrlKey

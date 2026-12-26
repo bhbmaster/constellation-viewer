@@ -1,5 +1,5 @@
 // The help window: a page each for the controls, the game modes, a guide to everything else, and who made this
-import { isSmall } from '../utils/Dom.js';
+import { foldOptions } from '../utils/Dom.js';
 
 const $ = id => document.getElementById(id);
 
@@ -85,7 +85,7 @@ export function setupHelp(starMap, explore, player, challenges) {
         map: () => space.active && space.leave(),
         space: () => space.active || starMap.toggleSpace(),
         weapons: () => {
-            if (isSmall()) document.querySelector('.controls').open = false; // there is no room for both
+            foldOptions(); // there is no room for both
             $('weaponPanel').open = true;
         },
         challenges: () => challenges.open()

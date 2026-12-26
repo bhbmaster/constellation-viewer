@@ -3,7 +3,7 @@ import { jest } from '@jest/globals';
 import { $, addGraphics, click, closePage, openPage, pointer, press, release } from './page.js';
 import { Explore } from '../components/Explore.js';
 import { setupWeapons } from '../components/WeaponPanel.js';
-import { pick, readWheel } from '../utils/Pointing.js';
+import { dragThreshold, pick, readWheel } from '../utils/Pointing.js';
 import { dot, length, lookRotation, normalize, scale, subtract } from '../utils/Vector.js';
 
 let starMap;
@@ -177,6 +177,23 @@ describe('what a click means', () => {
 });
 
 describe('fingers and buttons', () => {
+    test('a finger may roll a little during a tap, a mouse may not', () => {
+        expect(dragThreshold({ pointerType: 'touch' })).toBeGreaterThan(dragThreshold({ pointerType: 'mouse' }));
+    });
+
+    test('the 4× button stays on until the next tap, and going back to the map turns it off', () => {
+        addGraphics(starMap);
+        starMap.toggleSpace();
+        const button = document.querySelector('[data-move="boost"]');
+        button.click();
+        expect([starMap.space.isFast, button.getAttribute('aria-pressed')]).toEqual([true, 'true']);
+        button.click();
+        expect([starMap.space.isFast, button.getAttribute('aria-pressed')]).toEqual([false, 'false']);
+        button.click();
+        starMap.toggleSpace();
+        expect(starMap.space.isFast).toBe(false);
+    });
+
     test('the finger that is left after a pinch drags the map, stops following and does not click', () => {
         starMap.followObject({ name: 'Mars', type: 'planet' });
         pointer('pointerdown', 700, 600, 1);

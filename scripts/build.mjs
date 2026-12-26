@@ -3,6 +3,8 @@
 //     addresses, so neither a visitor's browser nor the servers of GitHub Pages can mix it with files
 //     of an older one, not even in the minutes while a release goes out
 //  2. writes the version into the page, so you can see which release is live
+//  3. lists all scripts in the page. Otherwise the browser finds them one import after the other, which takes
+//     several round trips on a phone
 // Pictures in textures/ keep their address, because they hardly ever change and are large.
 import { execSync } from 'node:child_process';
 import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
@@ -38,13 +40,27 @@ for (const entry of await readdir(dist)) {
     if (entry !== build && !STAYS.includes(entry)) await rename(path.join(dist, entry), path.join(dist, build, entry));
 }
 
+/** The scripts that the page starts with, in the order in which they import each other */
+async function listScripts(file, found = new Set()) {
+    if (found.has(file)) return found;
+    found.add(file);
+    const code = await readFile(path.join(src, file), 'utf8');
+    for (const [, target] of code.matchAll(/^(?:import|export)\s[^;]*?from\s+'(\.[^']+)'/gm)) {
+        await listScripts(path.join(path.dirname(file), target), found);
+    }
+    return found;
+}
+const preloads = [...await listScripts('main.js')]
+    .map(file => `    <link rel="modulepreload" href="${build}/${file.split(path.sep).join('/')}">\n`).join('');
+
 const page = path.join(dist, 'index.html');
 const html = (await readFile(page, 'utf8'))
     .replace('href="styles/main.css"', `href="${build}/styles/main.css"`)
     // A page kept from before the last release asks for a folder that is gone, so it gets the new page once
     .replace('src="main.js"', `src="${build}/main.js" onerror="${"if (!/fresh/.test(location.search)) location.replace('?fresh=' + Date.now() + location.hash)"}"`)
+    .replace('</head>', `${preloads}</head>`)
     .replace('<div id="appVersion">development</div>', `<div id="appVersion">v${version} (${commit()})</div>`);
-if (html.split(build).length !== 3 || !html.includes(`v${version} (`)) {
+if (html.split(build).length !== 3 + preloads.split(build).length - 1 || !preloads || !html.includes(`v${version} (`)) {
     throw new Error('index.html no longer matches what scripts/build.mjs expects');
 }
 await writeFile(page, html);

@@ -4,6 +4,7 @@ import { setupChallenges } from './components/Challenges.js';
 import { setupHomeBase } from './components/HomeBase.js';
 import { Explore } from './components/Explore.js';
 import { setupEvents } from './components/Events.js';
+import { keepPanelsApart } from './components/PanelRoom.js';
 import { Player } from './components/Player.js';
 import { setupPointing } from './components/PointPhone.js';
 import { setupHelp } from './components/Help.js';
@@ -15,7 +16,6 @@ import { setupSound } from './audio/Sound.js';
 import { setupTonight } from './components/Tonight.js';
 import { setupTours } from './components/Tours.js';
 import { setupWeapons } from './components/WeaponPanel.js';
-import { SMALL } from './utils/Dom.js';
 
 function showError(message) {
     const box = document.createElement('div');
@@ -29,10 +29,7 @@ function showError(message) {
 if (/fresh/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 
 try {
-    // Panels cover most of a small screen or window, so start with them folded
-    if (window.matchMedia?.(`${SMALL}, (max-width: 960px) and (max-height: 1000px)`).matches) {
-        document.querySelectorAll('details.panel').forEach(panel => { panel.open = false; });
-    }
+    keepPanelsApart(); // first, because panels cover most of a small screen
     const starMap = new StarMap();
     setupSearch(starMap);
     setupPlaces(starMap);

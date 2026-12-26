@@ -2,9 +2,11 @@ import { jest } from '@jest/globals';
 import { CHALLENGES } from '../components/Challenges.js';
 import { Explore } from '../components/Explore.js';
 import { setupHelp } from '../components/Help.js';
-import { setupWeapons } from '../components/WeaponPanel.js';
+import { keepPanelsApart } from '../components/PanelRoom.js';
+import { setupPlaces } from '../components/Places.js';
+import { setupSearch } from '../components/SearchBox.js';
 import { WEAPONS } from '../space/Arsenal.js';
-import { $, addGraphics, click, closePage, openPage, press } from './page.js';
+import { $, addGraphics, change, click, closePage, openPage, press } from './page.js';
 
 describe('Help', () => {
     let starMap;
@@ -106,22 +108,87 @@ describe('Room for the panels', () => {
         closePage(starMap);
     });
 
-    test('options and weapons stay open together only where both fit', () => {
-        setupWeapons(starMap);
+    /** Put the panels at fixed places, as the browser would */
+    const place = (selector, { left = 10, right = 250, top, bottom }) => {
+        const element = document.querySelector(selector);
+        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({ left, right, top, bottom, width: right - left, height: bottom - top });
+        return element;
+    };
+    const open = (panel) => {
+        panel.open = true;
+        panel.dispatchEvent(new Event('toggle'));
+    };
+
+    test('of two panels that cover each other, the one opened last stays open', () => {
+        const options = place('.controls', { top: 10, bottom: 778 });
+        const weapons = place('.weapons', { top: 800, bottom: 850 });
+        place('.info-panel', { left: 1300, right: 1500, top: 10, bottom: 80 });
+        const legend = place('.legend', { left: 1360, right: 1500, top: 570, bottom: 850 });
+        keepPanelsApart();
+        open(weapons);
+        expect([options.open, weapons.open, legend.open]).toEqual([true, true, true]);
+        place('.weapons', { top: 324, bottom: 850 });
+        open(weapons);
+        expect([options.open, weapons.open]).toEqual([false, true]);
+        open(options);
+        expect([options.open, weapons.open]).toEqual([true, false]);
+    });
+
+    test('panels fold when the window gets small or low, and come back with the room', () => {
+        let isSmall = false;
+        window.matchMedia = () => ({ matches: isSmall, addEventListener: () => {} });
+        const options = place('.controls', { top: 10, bottom: 778 });
+        const weapons = place('.weapons', { top: 800, bottom: 850 });
+        const legend = place('.legend', { left: 1360, right: 1500, top: 570, bottom: 850 });
+        place('.info-panel', { left: 1300, right: 1500, top: 10, bottom: 80 });
+        const resize = () => window.dispatchEvent(new Event('resize'));
+        keepPanelsApart();
+        expect([options.open, weapons.open, legend.open]).toEqual([true, false, true]);
+        isSmall = true;
+        resize();
+        expect([options.open, weapons.open, legend.open]).toEqual([false, false, false]);
+        open(options); // someone wants it on the small screen, and it stays
+        resize();
+        expect(options.open).toBe(true);
+        isSmall = false;
+        resize();
+        expect([options.open, weapons.open, legend.open]).toEqual([true, false, true]);
+        place('.info-panel', { left: 1300, right: 1500, top: 10, bottom: 600 }); // over the legend
+        resize();
+        expect(legend.open).toBe(false);
+        place('.info-panel', { left: 1300, right: 1500, top: 10, bottom: 80 });
+        resize();
+        expect(legend.open).toBe(true);
+    });
+
+    test('small screens make room for what was chosen in the options', () => {
+        setupPlaces(starMap);
+        setupSearch(starMap);
         const options = document.querySelector('.controls');
-        const weapons = $('weaponPanel');
-        const open = (panel, bottom, top) => {
-            jest.spyOn(options, 'getBoundingClientRect').mockReturnValue({ bottom });
-            jest.spyOn(weapons, 'getBoundingClientRect').mockReturnValue({ top });
-            panel.open = true;
-            panel.dispatchEvent(new Event('toggle'));
-            return [options.open, weapons.open];
+        const search = () => {
+            $('searchInput').value = 'saturn';
+            $('searchInput').dispatchEvent(new Event('input'));
+            document.querySelector('.search-result-item').click();
         };
-        weapons.open = false;
-        expect(open(weapons, 778, 800)).toEqual([true, true]);
-        weapons.open = false;
-        expect(open(weapons, 778, 324)).toEqual([false, true]);
-        expect(open(options, 778, 324)).toEqual([true, false]);
+        const ways = [search, () => change('placesSelect', '0'), () => click('spaceButton')];
+        for (const isSmall of [false, true]) {
+            window.matchMedia = () => ({ matches: isSmall });
+            for (const choose of ways) {
+                options.open = true;
+                choose();
+                expect(options.open).toBe(!isSmall);
+            }
+        }
+    });
+
+    test('small screens show the date and the steps on request', () => {
+        new Explore(starMap);
+        const controls = document.querySelector('.time-controls');
+        click('moreTime');
+        expect(controls.classList.contains('expanded')).toBe(true);
+        expect($('moreTime').getAttribute('aria-expanded')).toBe('true');
+        click('moreTime');
+        expect(controls.classList.contains('expanded')).toBe(false);
     });
 
     test('the row stands on top of the time controls while a phone is held upright', () => {

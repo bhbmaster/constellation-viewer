@@ -94,7 +94,7 @@ A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at:
 
 `explore.add({ id, label, title, hint, render(body), onClose })` adds a button and its panel. `render` fills the panel each time it opens and on `explore.refresh()`. `explore.refreshLater()` does the same once time stands still, for lists that take long to make. `starMap.onChange(listener)` is called when the time or the home base changes.
 
-`main.css` has three layouts: one for large windows, one for phones held upright and one for phones on their side. `SMALL` and `UPRIGHT` in `src/utils/Dom.js` name the same window sizes for the code.
+`main.css` has three layouts: one for large windows, one for phones held upright and one for phones on their side. `SMALL` and `UPRIGHT` in `src/utils/Dom.js` name the same window sizes for the code. `keepPanelsApart()` in `src/components/PanelRoom.js` folds panels that would cover each other when the window changes, and opens them again once they fit. Sizes under `(pointer: coarse)` are for fingers. `--top`, `--right`, `--bottom` and `--left` keep panels clear of the camera and the round corners of a phone.
 
 ## Help (`src/components/Help.js`)
 

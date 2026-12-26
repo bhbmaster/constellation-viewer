@@ -3,6 +3,7 @@ import { BLACK_HOLES, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.
 import { BODIES, MOONS } from './SolarSystem.js';
 import { STATIONS } from '../space/Satellites.js';
 import { MILKY_WAY } from '../space/SpaceView.js';
+import { foldOptions } from '../utils/Dom.js';
 
 /** A star, nebula or galaxy by its name, or by its catalog number alone */
 export const named = name => [...DEEP_SKY_OBJECTS, ...STARS.map(star => ({ ...star, type: 'star' }))]
@@ -44,6 +45,7 @@ export function setupPlaces(starMap) {
         const place = all[Number(menu.value)];
         menu.value = '';
         menu.blur();
+        foldOptions();
         starMap.visit(place);
     });
 }

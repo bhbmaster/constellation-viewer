@@ -120,7 +120,9 @@ Open the page on a phone, press **Point** and hold it up. The map turns with the
 
 ## Getting around
 
-A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower. On a phone, drag with one finger and pinch with two, and hold it upright or sideways as you like.
+A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower. On a phone, drag with one finger and pinch with two, and hold it upright or sideways as you like. **Date** next to the play button opens the date, the time and the steps.
+
+<img src="docs/images/phone.jpg" alt="Three phones: the sky map, the view from space, and Tonight's sky" width="720">
 
 | | On the map | In space |
 | --- | --- | --- |

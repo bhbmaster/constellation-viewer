@@ -32,6 +32,12 @@ export class Explore {
         this.placeRow();
         window.matchMedia?.(UPRIGHT).addEventListener?.('change', () => this.placeRow());
         this.measureControls();
+        // Small screens show the steps, date and time only when asked
+        const more = document.getElementById('moreTime');
+        more?.addEventListener('click', () => {
+            const isOpen = document.querySelector('.time-controls').classList.toggle('expanded');
+            more.setAttribute('aria-expanded', String(isOpen));
+        });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && this.current && !this.map.help.isOpen) {
                 this.close();

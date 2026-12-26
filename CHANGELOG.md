@@ -5,6 +5,27 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0] - 2026-12-26
+
+### Added
+- A layout made for phones: the time controls take one line and leave the whole sky in view. **Date** opens the steps, the date and the time
+- Larger buttons, boxes and menus wherever you use your fingers
+- The 4× button for flights is a switch, so that one thumb can fly fast and steer
+
+### Changed
+- On phones, View Options uses the full width and folds after you search, pick a place or take off, so that you see what you chose
+- Tonight, Events and the other lists stand above the row of buttons on phones, so that one tap leads from one to the next
+- Panels fold when they would cover each other in a window that gets smaller, and open again when it grows
+- The page fills the screen around the camera of a phone held sideways, with every button clear of it
+- The page starts a little sooner on slow connections
+
+### Fixed
+- Panels no longer cover each other when a window gets narrower or lower, when the page is zoomed in, or on tablets
+- In low windows, Sky weapons no longer covers View Options or reaches beyond the top of the window
+- Quick taps on a button no longer zoom the page on an iPhone, and neither do menus and the date
+- A tap counts as a tap when the finger rolls a little
+- Open panels no longer flash up while the page loads on a phone
+
 ## [3.7.0] - 2026-12-26
 
 ### Added

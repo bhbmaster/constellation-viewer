@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Interactive map of the night sky: 88 constellations, planets, moons and black holes at any date and time. Fly through space in 3D.">
     <meta name="theme-color" content="#000011">
     <title>Interactive Star Map & Constellation Viewer</title>
@@ -85,7 +85,7 @@
         </label>
         <label><input type="checkbox" id="weaponLock" checked> Hit the selected object</label>
         <label><input type="checkbox" id="weaponChains" checked> Chain reactions</label>
-        <button id="fireWeapon" class="main-button">Fire (X)</button>
+        <button id="fireWeapon" class="main-button">Fire<span class="key-hint"> (X)</span></button>
         <button id="restoreSky" disabled>Restore the sky</button>
         <button id="openChallenges">Challenges</button>
     </details>
@@ -118,6 +118,16 @@
         <div id="appVersion">development</div>
     </details>
 
+    <script>
+        // Start folded where open panels would cover the sky, before the rest has loaded (the sizes are in PanelRoom.js too)
+        if (window.matchMedia && matchMedia('(max-width: 768px), (max-height: 500px), (max-width: 960px) and (max-height: 1000px)').matches) {
+            document.querySelectorAll('details.panel[open]').forEach(function (panel) {
+                panel.open = false;
+                panel.dataset.folded = '';
+            });
+        }
+    </script>
+
     <div class="panel time-controls">
         <div class="control-row steps">
             <span class="step">
@@ -139,12 +149,12 @@
                 <button id="prevSecond" aria-label="Back one second">◀</button>Sec<button id="nextSecond" aria-label="Forward one second">▶</button>
             </span>
         </div>
-        <div class="control-row">
+        <div class="control-row moment">
             <input type="date" id="dateInput" aria-label="Date">
             <input type="time" id="timeInput" step="1" aria-label="Time">
             <button id="resetToNow">Now</button>
         </div>
-        <div class="control-row">
+        <div class="control-row playback">
             <button id="fastRewind" aria-label="Fast rewind">◀◀</button>
             <button id="rewind" aria-label="Rewind">◀</button>
             <button id="playPause" aria-label="Play">▶</button>
@@ -161,6 +171,7 @@
                 <option value="31556952000">1,000 years/sec</option>
                 <option value="315569520000">10,000 years/sec</option>
             </select>
+            <button id="moreTime" aria-expanded="false" aria-label="Set date and time">Date</button>
             <div id="timeAcceleration">Speed: 1x</div>
         </div>
     </div>
@@ -173,7 +184,7 @@
         <button data-move="back" aria-label="Back">▼</button>
         <button data-move="right" aria-label="Right">▶</button>
         <button data-move="up" aria-label="Rise">Up</button>
-        <button data-move="boost" aria-label="Faster">4×</button>
+        <button data-move="boost" aria-label="Four times faster" aria-pressed="false">4×</button>
         <button data-move="down" aria-label="Sink">Down</button>
     </div>
 
@@ -250,7 +261,7 @@
                             <tr><td>Tap</td><td>Show name, brightness and distance</td><td>The same</td></tr>
                             <tr><td>Tap twice</td><td>Follow an object, or zoom in on empty sky</td><td>Fly to an object</td></tr>
                             <tr><td>Slide or twist with two fingers</td><td></td><td>Slide and roll</td></tr>
-                            <tr><td>Buttons on the right</td><td></td><td>Fly, rise, sink and roll. 4× is faster.</td></tr>
+                            <tr><td>Flight buttons</td><td></td><td>Fly, rise, sink and roll. 4× switches to a higher speed until you tap it again.</td></tr>
                         </tbody>
                     </table>
                 </div>
