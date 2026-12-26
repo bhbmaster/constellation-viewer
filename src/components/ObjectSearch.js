@@ -1,6 +1,6 @@
 // Object search functionality
 import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
-import { BODIES } from './SolarSystem.js';
+import { BODIES, MOONS } from './SolarSystem.js';
 
 /** Lower case without accents, so 'bootes' finds 'Boötes' */
 const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -18,6 +18,8 @@ export class ObjectSearch {
     buildSearchIndex() {
         const items = [
             ...Object.entries(BODIES).map(([name, { type, mag }]) => ({ name, type, magnitude: mag })),
+            { name: 'Earth', type: 'planet' },
+            ...Object.entries(MOONS).map(([name, { mag, parent }]) => ({ name, type: 'moon', magnitude: mag, parent })),
             ...CONSTELLATIONS.map(({ name, ra, dec }) => ({ name, type: 'constellation', ra, dec })),
             ...STARS.filter(star => star.name).map(({ name, designation, constellation, ra, dec, mag }) => (
                 { name, designation, type: 'star', constellation, ra, dec, magnitude: mag }
@@ -28,7 +30,7 @@ export class ObjectSearch {
         return items.map(item => ({
             item,
             names: [item.name, item.designation].filter(Boolean).map(normalize),
-            other: [item.constellation, item.type === 'blackhole' ? 'black hole' : item.type].filter(Boolean).map(normalize)
+            other: [item.constellation, item.parent, item.type === 'blackhole' ? 'black hole' : item.type].filter(Boolean).map(normalize)
         }));
     }
 

@@ -15,6 +15,9 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 | `followObject(object)`, `unfollowObject()` | Keep an object centered |
 | `zoomToObject()` | Fly up close to the selected object and follow it |
 | `flyTo({ ra, dec }, zoom)` | Glide to a view. Jumps when animation is off |
+| `visit(object)` | Fly to an object through space |
+| `toggleSpace()` | Take off from the home base, or return to the map |
+| `setHomeBase({ name, latitude, longitude })` | Change where we are on Earth, in degrees |
 | `selectObject(object)` | Show details of an object, or clear them with `null` |
 | `findObjectAt(x, y)` | Closest object to a screen point, or `null` |
 | `panBy(dx, dy)`, `zoomAt(factor, x, y)` | Move the view, in pixels |
@@ -22,7 +25,7 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 | `requestRender()` | Draw on the next frame. Use this after changing state |
 | `render()` | Draw immediately |
 
-Display options are the boolean properties `showConstellations`, `showPlanets`, `showMoon`, `showStarNames`, `showGrid`, `showDeepSky` (also black holes) and `animated`.
+Display options are the boolean properties `showConstellations`, `showPlanets`, `showMoon`, `showStarNames`, `showGrid`, `showDeepSky` (also black holes), `showOrbits`, `showHorizon` and `animated`.
 
 ```javascript
 // Where was Mars on 1 July 2018?
@@ -34,9 +37,11 @@ starMap.followObject({ name: 'Mars', type: 'planet' });
 
 | Method | Returns |
 | --- | --- |
-| `getPosition(name, date)` | `{ ra, dec, name }` for `'Sun'`, `'Moon'` or a planet. `null` if unknown or the date is invalid |
+| `getPosition(name, date)` | `{ ra, dec, name }` for `'Sun'`, a planet or a moon. `null` if unknown or the date is invalid |
 | `getLightDirection(name, date)` | Unit vector from the Moon or a planet toward the Sun, `[x, y, z]` |
 | `getAllObjects(date)` | All nine bodies with position, `light`, `type`, `color`, `size` and `symbol` |
+| `getSystem(date)` | Sun, planets and moons in 3D: `{ name, type, parent, position, radius, flat, axes, color }`, in AU from the Sun |
+| `getOrbit(name, date)` | Points of an orbit in AU, around the Sun or the planet of a moon |
 
 Planets use the JPL elements for 1800 to 2050. Accuracy drops outside those years.
 
@@ -53,8 +58,13 @@ Results can be passed to `starMap.followObject()`.
 
 `new SkyRenderer(canvas, onChange)` draws everything except lines and labels with WebGL 2. `available` is `false` when that is not possible, and `StarMap` then draws simple symbols. `draw(view, time)` draws one picture. The GPU programs are in `shaders.js`; `sizes.js` sets how large objects are at each zoom level.
 
+## Space (`src/space/`)
+
+`starMap.space` is a `SpaceView`. `visit(object)`, `takeOff()` and `leave()` travel; `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.
+
 ## Utilities (`src/utils/`)
 
+- **Vector**: vectors and rotations. **Units**: distances in space as text
 - **CoordinateUtils**: `createProjector`, `skyToScreen`, `screenToSky`, `angularSeparation`, `interpolate`, `distance`, `normalizeRA`, `clampDec`, `format`
 - **TimeUtils**: `getJulianDay`, `getDaysSinceJ2000`, `getZonedParts`, `fromZonedParts`, `toInputValues`, `fromInputValues`, `shift`, `clamp`, `formatTime`, `isValidDate`. Timezones are `'local'` or IANA names such as `'Asia/Tokyo'`
 - **MathUtils**: `getStarSize`, `getStarColor`, `clamp`, `degToRad`, `radToDeg`
@@ -65,10 +75,12 @@ Results can be passed to `starMap.followObject()`.
 `ConstellationData.js` exports:
 
 ```javascript
-STARS            // { name, designation, constellation, ra, dec, mag, bv }, brightest first
+STARS            // { name, designation, constellation, ra, dec, mag, bv, motionRa, motionDec, parallax }, brightest first
 CONSTELLATIONS   // { abbr, name, genitive, ra, dec, lines }; each line is a list of [ra, dec]
 DEEP_SKY_OBJECTS // { name, ra, dec, type, mag, size }
-BLACK_HOLES      // { name, ra, dec, type, size, note }
+BLACK_HOLES      // { name, ra, dec, type, size, note, lightYears, suns }
 ```
+
+`moveStars(years)` in `StarMotion.js` moves `STARS` and `CONSTELLATIONS` to their places a number of years after 2000. Motions are in thousandths of an arcsecond per year.
 
 Stars and constellations come from `SkyCatalog.js`, and the stars that are too faint to name from `faint-stars.bin`. Both are generated. Change `scripts/build-catalog.mjs` instead of editing them.

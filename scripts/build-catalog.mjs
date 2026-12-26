@@ -1,4 +1,5 @@
-// Regenerates src/data/SkyCatalog.js and faint-stars.bin from the d3-celestial data set.
+// Regenerates src/data/SkyCatalog.js and faint-stars.bin from the d3-celestial data set. Motions and
+// distances of the stars come from the Hipparcos mission (new reduction), through ESA's archive.
 // Usage: node scripts/build-catalog.mjs
 //
 // The output is committed, so the app and CI never need network access.
@@ -33,6 +34,31 @@ function centreOf(points) {
     return [hours(Math.atan2(y, x) / RAD), round(Math.atan2(z, Math.hypot(x, y)) / RAD, 2)];
 }
 
+// Hipparcos number: [motion in RA, motion in Dec (mas per year), parallax (mas)]
+const motions = new Map();
+for (const range of ['hp_mag < 7.2', 'hp_mag >= 7.2 AND hp_mag < 7.9', 'hp_mag >= 7.9 AND hp_mag < 8.6']) {
+    const request = () => fetch('https://gea.esac.esa.int/tap-server/tap/sync', {
+        method: 'POST',
+        body: new URLSearchParams({
+            REQUEST: 'doQuery', LANG: 'ADQL', FORMAT: 'csv',
+            QUERY: `SELECT hip, pm_ra, pm_de, plx FROM public.hipparcos_newreduction WHERE ${range}`
+        })
+    });
+    let response = await request();
+    for (let attempt = 1; !response.ok; attempt++) {
+        if (attempt === 5) throw new Error(`Hipparcos: HTTP ${response.status}`);
+        await new Promise(resolve => setTimeout(resolve, 2000 * attempt));
+        response = await request();
+    }
+    const lines = (await response.text()).trim().split('\n').slice(1);
+    if (lines.length >= 50000) throw new Error('Hipparcos: the answer was cut off');
+    for (const line of lines) {
+        const [hip, ...values] = line.split(',').map(Number);
+        motions.set(hip, values);
+    }
+}
+const motionOf = star => motions.get(Number(star.id)) ?? [0, 0, 0];
+
 const stars = await load('stars.6.json');
 const names = await load('starnames.json');
 const figures = await load('constellations.lines.json');
@@ -46,7 +72,7 @@ const starRows = stars.features
         const info = names[star.id] ?? {};
         return [
             hours(ra), round(dec, 4), star.properties.mag, round(Number(star.properties.bv) || 0, 2),
-            info.name ?? '', info.bayer ?? '', info.c ?? ''
+            info.name ?? '', info.bayer ?? '', info.c ?? '', ...motionOf(star).map(value => round(value, 1))
         ];
     });
 
@@ -75,7 +101,10 @@ await writeFile(new URL('../src/data/SkyCatalog.js', import.meta.url), `// GENER
 // the Hipparcos catalogue. Copyright (c) 2015, Olaf Frohn. All rights reserved.
 // Used under the BSD 3-Clause License; full text in THIRD_PARTY_NOTICES.md.
 
-/** [RA hours, Dec degrees, magnitude, B-V colour index, name, Bayer letter, constellation], brightest first */
+/**
+ * [RA hours, Dec degrees, magnitude, B-V colour index, name, Bayer letter, constellation,
+ * motion in RA and in Dec (thousandths of an arcsecond per year), parallax (same unit)], brightest first
+ */
 export const STAR_ROWS = [
 ${rows(starRows)}
 ];
@@ -86,17 +115,23 @@ ${rows(constellationRows)}
 ];
 `);
 // Fainter stars are only drawn, never named, so they go in a compact binary file.
-// 6 bytes each: RA and Dec as 16-bit fractions of their range, then magnitude and B-V colour as bytes.
+// 12 bytes each: RA and Dec as 16-bit fractions of their range, magnitude and B-V colour as bytes,
+// motion in RA and Dec as signed 16-bit numbers in mas per year, and parallax in 0.02 mas.
 const faint = (await load('stars.8.json')).features
     .filter(star => star.properties.mag > MAGNITUDE_LIMIT)
     .sort((a, b) => a.properties.mag - b.properties.mag);
-const packed = new DataView(new ArrayBuffer(faint.length * 6));
+const packed = new DataView(new ArrayBuffer(faint.length * 12));
 const byte = value => Math.max(0, Math.min(255, Math.round(value)));
-faint.forEach(({ geometry: { coordinates: [ra, dec] }, properties: { mag, bv } }, i) => {
-    packed.setUint16(i * 6, Math.round(((ra + 360) % 360) / 360 * 65535), true);
-    packed.setUint16(i * 6 + 2, Math.round((dec + 90) / 180 * 65535), true);
-    packed.setUint8(i * 6 + 4, byte((mag - MAGNITUDE_LIMIT) * 60));
-    packed.setUint8(i * 6 + 5, byte(((Number(bv) || 0) + 0.5) * 100));
+faint.forEach((star, i) => {
+    const { geometry: { coordinates: [ra, dec] }, properties: { mag, bv } } = star;
+    const [motionRa, motionDec, parallax] = motionOf(star);
+    packed.setUint16(i * 12, Math.round(((ra + 360) % 360) / 360 * 65535), true);
+    packed.setUint16(i * 12 + 2, Math.round((dec + 90) / 180 * 65535), true);
+    packed.setUint8(i * 12 + 4, byte((mag - MAGNITUDE_LIMIT) * 60));
+    packed.setUint8(i * 12 + 5, byte(((Number(bv) || 0) + 0.5) * 100));
+    packed.setInt16(i * 12 + 6, Math.round(motionRa), true);
+    packed.setInt16(i * 12 + 8, Math.round(motionDec), true);
+    packed.setUint16(i * 12 + 10, Math.max(0, Math.min(65535, Math.round(parallax * 50))), true);
 });
 await writeFile(new URL('../src/data/faint-stars.bin', import.meta.url), packed);
 

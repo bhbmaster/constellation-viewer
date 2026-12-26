@@ -1,13 +1,13 @@
 // GLSL programs for SkyRenderer. Colours are linear light; the final pass maps them to the screen.
 // Every program writes premultiplied alpha: light that adds up (glow, stars) has alpha 0.
 
-const HEADER = `#version 300 es
+export const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
 float sq(float x) { return x * x; } // pow() is undefined for negative numbers
 `;
 
-const NOISE = `
+export const NOISE = `
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p += dot(p, p.yxz + 33.33);
@@ -166,9 +166,23 @@ vec3 project(vec3 d) { // xy: pixels from the middle, z: positive when in front
 }
 `;
 
-export const STAR_VERTEX = `${HEADER}${PROJECT}
+/** The same for a camera in space (see bodyShaders.js for its axes) */
+const PROJECT_SPACE = `
+uniform vec2 u_resolution;
+uniform float u_focal;
+uniform vec3 u_right, u_up, u_forward;
+vec3 project(vec3 d) {
+    float z = dot(d, u_forward);
+    return vec3(vec2(dot(d, u_right), dot(d, u_up)) * u_focal / max(z, 1e-4), z);
+}
+`;
+
+const starVertex = (projection, inSpace) => `${HEADER}${projection}
 layout(location = 0) in vec3 a_direction;
 layout(location = 1) in vec2 a_light; // magnitude, B-V colour
+layout(location = 2) in vec4 a_motion; // change of direction per year, and 1 / distance (parsecs)
+uniform float u_years;
+uniform vec3 u_camera; // parsecs from the Sun
 uniform float u_time, u_ratio, u_zoom, u_twinkle;
 out vec3 v_color;
 out float v_radius, v_core, v_spikes;
@@ -180,15 +194,18 @@ vec3 temperature(float bv) {
     return mix(yellow, red, smoothstep(0.95, 1.8, bv));
 }
 void main() {
-    vec3 p = project(a_direction);
+    vec3 d = a_direction + a_motion.xyz * u_years;
+    float mag0 = a_light.x;
+${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; mag0 += 5.0 * log2(max(length(d) * a_motion.w, 1e-4)) / log2(10.0);' : ''}
+    vec3 p = project(normalize(d));
     // A small map, as on a phone, would be crowded with faint stars
-    float mag = a_light.x + 0.8 * max(0.0, log2(400.0 * u_ratio * u_zoom / u_scale));
+    float mag = ${inSpace ? 'mag0 + 0.8 * max(0.0, log2(800.0 * u_ratio / u_focal))' : 'mag0 + 0.8 * max(0.0, log2(400.0 * u_ratio * u_zoom / u_scale))'};
     float seed = fract(sin(float(gl_VertexID) * 12.9898) * 43758.5453);
     // Zooming in collects more light, like a larger telescope
     float reach = 1.35 * log2(max(u_zoom, 0.5));
     float flux = pow(10.0, -0.4 * (mag - 2.6 - min(reach, 5.0) * 0.62));
-    float edge = smoothstep(0.0, 0.10, p.z);
-    float strength = 0.05 + 0.22 * (1.0 - smoothstep(0.0, 0.8, p.z)); // more air near the edge
+    float edge = ${inSpace ? '1.0' : 'smoothstep(0.0, 0.10, p.z)'};
+    float strength = ${inSpace ? '0.0' : '1.0'} * 0.05 + ${inSpace ? '0.0' : '0.22'} * (1.0 - smoothstep(0.0, 0.8, p.z)); // more air near the edge
     float wave = sin(u_time * (2.0 + 5.0 * seed) + seed * 50.0) * sin(u_time * (1.3 + 3.0 * seed) + seed * 90.0);
     flux *= 1.0 + u_twinkle * strength * 2.2 * wave;
 
@@ -201,6 +218,8 @@ void main() {
     gl_PointSize = v_radius * 2.0 + 2.0;
     gl_Position = p.z > 0.0 ? vec4(p.xy * 2.0 / u_resolution, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
+export const STAR_VERTEX = starVertex(PROJECT, false);
+export const SPACE_STAR_VERTEX = starVertex(PROJECT_SPACE, true);
 
 export const STAR_FRAGMENT = `${HEADER}
 in vec3 v_color;
@@ -228,162 +247,12 @@ void main() {
     gl_Position = vec4((u_position + v_local * u_radius) * 2.0 / u_resolution, 0.0, 1.0);
 }`;
 
-/** Sun, Moon and planets as lit spheres. u_kind follows BODY_KINDS in SkyRenderer. */
-export const BODY = `${HEADER}${NOISE}
-in vec2 v_local;
-out vec4 color;
-uniform int u_kind;
-uniform vec3 u_light, u_tint; // light direction: x right, y up, z toward the viewer
-uniform float u_time, u_radius;
-
-vec3 turn(vec3 n, float tilt, float spin) {
-    n.xy = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * n.xy;
-    n.xz = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * n.xz;
-    return n;
-}
-float craters(vec3 p) {
-    vec3 cell = floor(p), f = fract(p);
-    float shade = 0.0;
-    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-        vec3 o = vec3(x, y, z), id = cell + o;
-        vec3 at = o + vec3(hash(id), hash(id + 7.7), hash(id + 3.3)) - f;
-        float size = 0.18 + 0.30 * hash(id + 1.1), r = length(at) / size;
-        shade += (smoothstep(1.25, 1.0, r) - 1.5 * smoothstep(1.0, 0.7, r)) * hash(id + 5.5);
-    }
-    return shade;
-}
-vec3 surface(vec3 n) {
-    float spin = u_time * 0.05;
-    if (u_kind == 1) { // Moon always shows the same side
-        float seas = smoothstep(0.46, 0.62, fbm(n * 1.9 + 4.2, 5));
-        float rays = fbm(n * 14.0, 4);
-        return vec3(0.62, 0.60, 0.57) * (mix(1.0, 0.42, seas) + 0.10 * craters(n * 5.0) + 0.07 * craters(n * 11.0) + 0.25 * (rays - 0.5));
-    }
-    if (u_kind == 2) { // Mercury
-        n = turn(n, 0.0, spin);
-        return vec3(0.52, 0.45, 0.38) * (0.75 + 0.5 * fbm(n * 5.0, 5) + 0.12 * craters(n * 6.0) + 0.08 * craters(n * 13.0));
-    }
-    if (u_kind == 3) { // Venus: thick swirling cloud
-        n = turn(n, 0.05, spin);
-        float swirl = fbm(vec3(n.x, n.y * 3.2, n.z) * 1.8 + fbm(n * 2.5, 4) * 1.3, 5);
-        return mix(vec3(0.86, 0.56, 0.24), vec3(1.0, 0.90, 0.66), smoothstep(0.3, 0.7, swirl));
-    }
-    if (u_kind == 4) { // Mars
-        n = turn(n, 0.44, spin);
-        float land = fbm(n * 2.4 + 1.7, 6);
-        vec3 c = mix(vec3(0.36, 0.13, 0.06), vec3(0.88, 0.37, 0.15), smoothstep(0.38, 0.60, land));
-        float ice = smoothstep(0.87, 0.92, abs(n.y) + 0.05 * (land - 0.5));
-        return mix(c, vec3(0.95, 0.93, 0.92), ice);
-    }
-    if (u_kind == 5) { // Jupiter
-        n = turn(n, 0.05, spin * 2.0);
-        float flow = fbm(vec3(n.x * 3.0, n.y * 11.0, n.z * 3.0), 5) - 0.5;
-        float y = n.y + flow * 0.10;
-        float bands = 0.5 + 0.5 * sin(y * 21.0 + 0.6 * sin(y * 9.0));
-        vec3 c = mix(vec3(0.46, 0.21, 0.09), vec3(0.93, 0.76, 0.54), smoothstep(0.15, 0.75, bands));
-        c = mix(c, vec3(0.56, 0.50, 0.47), smoothstep(0.65, 0.95, abs(n.y)));
-        vec2 spot = vec2(n.x / 0.24, (n.y + 0.36) / 0.12);
-        float red = exp(-pow(dot(spot, spot), 1.6)) * step(0.0, n.z);
-        return mix(c, vec3(0.80, 0.26, 0.12), red * 0.9);
-    }
-    if (u_kind == 6) { // Saturn
-        // Same axis as the rings below: leaning sideways and toward us
-        n = turn(n, -0.35, 0.0);
-        n.yz = vec2(n.y * 0.9075 + n.z * 0.42, n.z * 0.9075 - n.y * 0.42);
-        n = turn(n, 0.0, spin * 2.0);
-        float y = n.y + (fbm(vec3(n.x * 2.0, n.y * 8.0, n.z * 2.0), 4) - 0.5) * 0.05;
-        return mix(vec3(0.60, 0.40, 0.19), vec3(0.98, 0.78, 0.48), 0.5 + 0.5 * sin(y * 24.0));
-    }
-    if (u_kind == 7) return mix(vec3(0.42, 0.80, 0.86), vec3(0.72, 0.95, 0.96), smoothstep(0.1, 0.9, n.x * 0.9 + 0.3)); // Uranus
-    n = turn(n, 0.45, spin); // Neptune
-    float cloud = fbm(vec3(n.x * 2.0, n.y * 9.0, n.z * 2.0) + 3.0, 5);
-    return mix(vec3(0.07, 0.17, 0.62), vec3(0.30, 0.50, 1.0), smoothstep(0.3, 0.7, cloud)) + smoothstep(0.66, 0.78, cloud) * 0.5;
-}
-
-void main() {
-    vec2 p = v_local;
-    float r = length(p);
-    float pixel = 1.0 / u_radius;
-
-    if (u_kind == 0) { // Sun
-        float disc = 1.0 - smoothstep(1.0 - pixel, 1.0 + pixel, r);
-        vec3 light = vec3(0.0);
-        if (r < 1.0 + pixel) {
-            vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r)));
-            vec3 m = turn(n, 0.12, u_time * 0.03);
-            float grain = fbm(m * 7.0 + u_time * 0.06, 5), cells = fbm(m * 24.0 - u_time * 0.10, 3);
-            float spots = smoothstep(0.70, 0.78, fbm(m * 3.4 + 8.0, 4));
-            light = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.50, 0.11), 0.35 + 0.65 * n.z) * (1.3 + 1.6 * grain * cells * 2.0);
-            light *= (0.45 + 0.75 * n.z) * (1.0 - 0.75 * spots) * mix(1.5, 0.36, smoothstep(8.0, 60.0, u_radius));
-        }
-        float a = atan(p.y, p.x);
-        vec3 ring = vec3(cos(a), sin(a), 0.0);
-        float rays = 0.55 + 0.9 * fbm(ring * 3.0 + vec3(0, 0, r * 0.7 - u_time * 0.10), 5);
-        float outside = max(r - 1.0, 0.0);
-        float corona = (exp(-outside * 3.4) * 0.85 + 0.10 / (1.0 + outside * outside * 7.0)) * rays;
-        corona *= 1.0 - smoothstep(3.0, 6.0, r);
-        vec3 glow = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.32, 0.08), clamp(outside, 0.0, 1.0)) * corona;
-        color = vec4(light * disc + glow * (1.0 - disc), disc);
-        return;
-    }
-
-    vec3 L = normalize(u_light);
-    float disc = 1.0 - smoothstep(1.0 - pixel, 1.0 + pixel, r);
-    vec3 n = vec3(p / max(r, 1.0), sqrt(max(0.0, 1.0 - r * r)));
-    float day = dot(n, L);
-    bool airless = u_kind <= 2;
-    float lit = airless ? pow(max(day, 0.0), 0.7) : smoothstep(-0.12, 1.0, day);
-    vec3 albedo = surface(n);
-    // Tiny discs lose their detail; keep them bright so planets stand out from the stars
-    float boost = mix(1.7, 0.48, smoothstep(5.0, 40.0, u_radius));
-    vec3 light = albedo * (lit * boost + 0.012);
-    if (!airless) {
-        vec3 air = u_kind == 4 ? vec3(0.95, 0.55, 0.38) : u_tint;
-        light += air * pow(max(0.0, 1.0 - n.z), 3.0) * lit * 0.55;
-    }
-    float alpha = disc;
-
-    if (u_kind == 6) { // Saturn's rings, tilted toward us
-        const float TILT = 0.42; // sine of the opening angle
-        vec2 q = turn(vec3(p, 0.0), -0.35, 0.0).xy;
-        vec2 plane = vec2(q.x, q.y / TILT);
-        float d = length(plane);
-        float shape = smoothstep(1.24, 1.28, d) * (1.0 - smoothstep(2.26, 2.30, d));
-        float grooves = 0.62 + 0.38 * noise(vec3(d * 42.0, 1.0, 1.0)) + 0.18 * (noise(vec3(d * 130.0, 5.0, 2.0)) - 0.5);
-        float cassini = 1.0 - 0.92 * smoothstep(0.035, 0.02, abs(d - 1.98));
-        float inner = mix(0.35, 1.0, smoothstep(1.30, 1.56, d));
-        float density = shape * grooves * cassini * inner;
-        // The planet's shadow falls on the rings opposite the Sun
-        vec3 at = vec3(p, -q.y / TILT * sqrt(1.0 - TILT * TILT));
-        float behind = dot(at, L);
-        float shadow = behind < 0.0 ? smoothstep(0.92, 1.05, length(at - L * behind)) : 1.0;
-        vec3 ring = vec3(0.95, 0.74, 0.50) * density * (0.10 + 0.90 * shadow) * mix(1.1, 0.55, smoothstep(5.0, 40.0, u_radius));
-        bool front = q.y < 0.0;
-        // Rings also shade a band on the globe
-        light *= 1.0 - 0.45 * smoothstep(0.10, 0.02, abs(q.y - 0.17 * sqrt(max(0.0, 1.0 - q.x * q.x)))) * disc;
-        if (front) {
-            light = mix(light * disc, ring / max(density, 0.001), density * 0.92);
-            alpha = max(disc, density * 0.92);
-            if (disc < 0.01) light = ring;
-        } else {
-            light = light * disc + ring * (1.0 - disc);
-            alpha = max(disc, density * 0.92 * (1.0 - disc));
-        }
-    } else {
-        light *= disc;
-    }
-    // Soft shine around the disc
-    float shine = exp(-max(r - 1.0, 0.0) * 3.5) * (1.0 - disc) * (1.0 - smoothstep(1.8, 2.5, r));
-    vec3 aura = u_tint * shine * mix(0.32, 0.05, smoothstep(6.0, 40.0, u_radius));
-    color = vec4(light + aura * (1.0 - alpha), alpha);
-}`;
-
 /** Galaxies, nebulae and star clusters. u_kind follows DEEP_SKY_KINDS in SkyRenderer. */
 export const DEEP_SKY = `${HEADER}${NOISE}
 in vec2 v_local;
 out vec4 color;
 uniform int u_kind;
-uniform float u_seed, u_time, u_radius, u_flat, u_angle;
+uniform float u_seed, u_time, u_radius, u_flat, u_angle, u_fade;
 
 float starLayer(vec2 p, float cells, float density, float spread) {
     vec2 grid = p * cells, id = floor(grid);
@@ -404,7 +273,7 @@ float starLayer(vec2 p, float cells, float density, float spread) {
 void main() {
     vec2 p = v_local;
     float r = length(p);
-    float fade = 1.0 - smoothstep(1.1, 1.9, r);
+    float fade = u_fade * (1.0 - smoothstep(1.1, 1.9, r));
     if (fade <= 0.0) discard;
     float detail = smoothstep(4.0, 22.0, u_radius);
     vec3 seed = vec3(u_seed * 13.7, u_seed * 5.1, u_seed);

@@ -1,5 +1,7 @@
 // Positions of the Sun, Moon and planets as seen from Earth
 import { TimeUtils } from '../utils/TimeUtils.js';
+import { add, cross, direction, dot, normalize, scale, subtract, toSky } from '../utils/Vector.js';
+import { MOON_ORBITS } from '../data/MoonOrbits.js';
 
 const RAD = Math.PI / 180;
 const OBLIQUITY = 23.43928 * RAD; // tilt of Earth's axis at J2000
@@ -58,6 +60,33 @@ export const BODIES = {
     Neptune: { type: 'planet', color: '#7090FF', size: 3, symbol: '♆', mag: 7.8 }
 };
 
+const AU = 149597870.7; // km
+const SPIN = 2 * Math.PI;
+
+// Radius (km), how much the poles are flattened, and orientation: RA and Dec of the north pole,
+// then the angle of the prime meridian at J2000 and its change per day (degrees), as published by the IAU
+const SHAPES = {
+    Sun: { km: 695700, flat: 0, pole: [286.13, 63.87], turn: [84.176, 14.1844] },
+    Mercury: { km: 2439.7, flat: 0, pole: [281.0103, 61.4155], turn: [329.5988, 6.1385108] },
+    Venus: { km: 6051.8, flat: 0, pole: [272.76, 67.16], turn: [160.2, -1.4813688] },
+    Earth: { km: 6378.1, flat: 0.00335, pole: [0, 90], turn: [190.147, 360.9856235] },
+    Moon: { km: 1737.4, flat: 0 },
+    Mars: { km: 3396.2, flat: 0.00589, pole: [317.68143, 52.8865], turn: [176.63, 350.89198226] },
+    Jupiter: { km: 71492, flat: 0.06487, pole: [268.056595, 64.495303], turn: [284.95, 870.536] },
+    Saturn: { km: 60268, flat: 0.09796, pole: [40.589, 83.537], turn: [38.9, 810.7939024] },
+    Uranus: { km: 25559, flat: 0.02293, pole: [257.311, -15.175], turn: [203.81, -501.1600928] },
+    Neptune: { km: 24764, flat: 0.01708, pole: [299.36, 43.46], turn: [249.978, 541.1397757] }
+};
+const EARTH_SHARE = 1 / 82.3; // the Moon's part of the mass of Earth and Moon together
+const ORBIT_POINTS = 256;
+
+/** Moons of the other planets, for search and labels. Magnitudes are typical values. */
+export const MOONS = Object.fromEntries(Object.entries({
+    Phobos: 11.4, Deimos: 12.5, Io: 5.0, Europa: 5.3, Ganymede: 4.6, Callisto: 5.7, Mimas: 12.9,
+    Enceladus: 11.7, Tethys: 10.2, Dione: 10.4, Rhea: 9.7, Titan: 8.5, Iapetus: 11.0, Miranda: 15.8,
+    Ariel: 14.4, Umbriel: 15.0, Titania: 13.9, Oberon: 14.1, Triton: 13.5
+}).map(([name, mag]) => [name, { type: 'moon', mag, color: '#C8C4BC', parent: MOON_ORBITS[name].parent }]));
+
 /** Solve Kepler's equation M = E - e sin E for E (radians) by Newton's method */
 function solveKepler(meanAnomaly, eccentricity) {
     let E = meanAnomaly + eccentricity * Math.sin(meanAnomaly);
@@ -71,13 +100,16 @@ function solveKepler(meanAnomaly, eccentricity) {
 
 /** Position relative to the Sun in AU, in J2000 ecliptic coordinates */
 function heliocentric(orbit, centuries) {
-    const at = ([start, rate]) => start + rate * centuries;
+    // The slow changes were fitted to a few centuries and would run away over thousands of years
+    const slow = Math.max(-30, Math.min(30, centuries));
+    const at = ([start, rate]) => start + rate * slow;
+    const longitude = orbit.L[0] + orbit.L[1] * centuries;
     const a = at(orbit.a);
     const e = at(orbit.e);
     const inclination = at(orbit.i) * RAD;
     const node = at(orbit.node) * RAD;
     const argument = at(orbit.peri) * RAD - node;
-    const meanAnomaly = ((at(orbit.L) - at(orbit.peri)) % 360) * RAD;
+    const meanAnomaly = ((longitude - at(orbit.peri)) % 360) * RAD;
 
     // Position inside the orbit's own plane
     const E = solveKepler(meanAnomaly, e);
@@ -103,6 +135,9 @@ function rotateToEquator({ x, y, z }) {
     ];
 }
 
+/** Unit vector toward a sky position */
+const directionOf = ({ ra, dec }) => direction(ra, dec);
+
 /** Turn an ecliptic direction into RA (hours) and Dec (degrees) */
 function toEquatorial(vector) {
     const [x, yEq, zEq] = rotateToEquator(vector);
@@ -110,6 +145,41 @@ function toEquatorial(vector) {
         ra: ((Math.atan2(yEq, x) / RAD + 360) % 360) / 15,
         dec: Math.atan2(zEq, Math.hypot(x, yEq)) / RAD
     };
+}
+
+/** Axes of a turning body: x through the prime meridian, z through the north pole */
+function axesFromPole([poleRa, poleDec], [start, rate], days) {
+    const { ra, dec } = { ra: poleRa * RAD, dec: poleDec * RAD };
+    const z = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
+    const node = [-Math.sin(ra), Math.cos(ra), 0];
+    const angle = ((start + rate * days) % 360) * RAD;
+    const x = add(scale(node, Math.cos(angle)), scale(cross(z, node), Math.sin(angle)));
+    return [x, cross(z, x), z];
+}
+
+/** Axes of a moon that always shows its planet the same side */
+function axesFacing(towardParent, pole) {
+    const x = normalize(subtract(towardParent, scale(pole, dot(towardParent, pole))));
+    return [x, cross(pole, x), pole];
+}
+
+/** Position of a moon relative to its planet in AU. `ahead` moves it along its orbit (radians). */
+function moonOffset(orbit, days, ahead = 0) {
+    const [start, rate, curve] = orbit.angle;
+    let angle = start + (rate * days) % SPIN + ahead;
+    // The curve term was fitted to 1950-2050 only
+    if (Math.abs(days) < 36525) angle += curve * days * days;
+    if (orbit.libration) {
+        const [speed, sine, cosine] = orbit.libration;
+        angle += sine * Math.sin(speed * days) + cosine * Math.cos(speed * days);
+    }
+    const anomaly = orbit.anomaly[0] + (orbit.anomaly[1] * days) % SPIN + ahead;
+    angle += 2 * orbit.e * Math.sin(anomaly);
+    const radius = orbit.a * (1 - orbit.e * Math.cos(anomaly));
+
+    const x = normalize(cross([0, 0, 1], orbit.pole));
+    const y = cross(orbit.pole, x);
+    return add(scale(x, radius * Math.cos(angle)), scale(y, radius * Math.sin(angle)));
 }
 
 export class SolarSystem {
@@ -123,6 +193,12 @@ export class SolarSystem {
         if (!TimeUtils.isValidDate(date)) return null;
         if (name === 'Moon') return this.getMoonPosition(date);
         if (name === 'Sun') return this.getSunPosition(date);
+        if (MOONS[name]) {
+            const days = TimeUtils.getDaysSinceJ2000(date);
+            const planet = this.getHeliocentric(MOONS[name].parent, days);
+            const moon = add(planet, moonOffset(MOON_ORBITS[name], days));
+            return { ...toSky(subtract(moon, this.getHeliocentric('Earth', days))), name };
+        }
         return this.getPlanetPosition(name, date);
     }
 
@@ -142,7 +218,7 @@ export class SolarSystem {
      * Calculate Moon's position from the largest terms of the lunar theory
      * (Meeus, "Astronomical Algorithms", chapter 47)
      * @param {Date} date - Date for calculation
-     * @returns {Object|null} Position object with ra, dec, and name
+     * @returns {Object|null} Position object with ra, dec, name and distance (AU)
      */
     getMoonPosition(date) {
         if (!TimeUtils.isValidDate(date)) return null;
@@ -165,6 +241,10 @@ export class SolarSystem {
         const latitude = 5.128 * Math.sin(F) + 0.281 * Math.sin(Mm + F) + 0.278 * Math.sin(Mm - F) +
             0.173 * Math.sin(2 * D - F) + 0.055 * Math.sin(2 * D - Mm + F) + 0.046 * Math.sin(2 * D - Mm - F);
 
+        const distance = 385001 - 20905 * Math.cos(Mm) - 3699 * Math.cos(2 * D - Mm) -
+            2956 * Math.cos(2 * D) - 570 * Math.cos(2 * Mm) + 246 * Math.cos(2 * D - 2 * Mm) -
+            205 * Math.cos(2 * D - M) - 171 * Math.cos(2 * D + Mm) - 152 * Math.cos(2 * D - M - Mm);
+
         // The series gives longitude from the equinox of date; the star map uses J2000
         const lon = (longitude - 1.397 * T) * RAD;
         const lat = latitude * RAD;
@@ -175,8 +255,81 @@ export class SolarSystem {
                 y: Math.cos(lat) * Math.sin(lon),
                 z: Math.sin(lat)
             }),
-            name: 'Moon'
+            name: 'Moon',
+            distance: distance / AU
         };
+    }
+
+    /**
+     * Position relative to the Sun
+     * @param {string} name - Planet name
+     * @param {number} days - Days since J2000
+     * @returns {Array} [x, y, z] in AU, J2000 equatorial axes
+     */
+    getHeliocentric(name, days) {
+        return rotateToEquator(heliocentric(ORBITS[name], days / DAYS_PER_CENTURY));
+    }
+
+    /**
+     * The whole solar system in three dimensions
+     * @param {Date} date - Date for calculation
+     * @returns {Array} {name, type, parent, position (AU from the Sun), radius (AU), flat,
+     *   axes ([x, y, z] of the turning body), color}, the Sun first and planets before their moons
+     */
+    getSystem(date) {
+        if (!TimeUtils.isValidDate(date)) return [];
+        const days = TimeUtils.getDaysSinceJ2000(date);
+        const bodies = [];
+        const include = (name, type, parent, position, color, axes) => {
+            const { km, flat } = SHAPES[name] ?? { km: MOON_ORBITS[name].radius * AU, flat: 0 };
+            bodies.push({ name, type, parent, position, radius: km / AU, flat, axes, color });
+        };
+        const spin = name => axesFromPole(SHAPES[name].pole, SHAPES[name].turn, days);
+
+        include('Sun', 'sun', null, [0, 0, 0], BODIES.Sun.color, spin('Sun'));
+        const moon = this.getMoonPosition(date);
+        const moonVector = scale(directionOf(moon), moon.distance);
+        for (const name of Object.keys(ORBITS)) {
+            let position = this.getHeliocentric(name, days);
+            // The table gives the balance point of Earth and Moon
+            if (name === 'Earth') position = subtract(position, scale(moonVector, EARTH_SHARE));
+            include(name, 'planet', 'Sun', position, BODIES[name]?.color ?? '#7DB4FF', spin(name));
+            if (name === 'Earth') {
+                const pole = normalize([0, -Math.sin(OBLIQUITY), Math.cos(OBLIQUITY)]);
+                include('Moon', 'moon', 'Earth', add(position, moonVector), BODIES.Moon.color,
+                    axesFacing(scale(moonVector, -1), pole));
+            }
+            for (const [moonName, orbit] of Object.entries(MOON_ORBITS)) {
+                if (orbit.parent !== name) continue;
+                const offset = moonOffset(orbit, days);
+                include(moonName, 'moon', name, add(position, offset), MOONS[moonName].color,
+                    axesFacing(scale(offset, -1), orbit.pole));
+            }
+        }
+        return bodies;
+    }
+
+    /**
+     * Shape of an orbit, starting and ending at the body, with more points close to it
+     * @param {string} name - Planet or moon
+     * @param {Date} date - Date for calculation
+     * @returns {Array} Points [x, y, z] in AU relative to the Sun, or to the planet for a moon
+     */
+    getOrbit(name, date) {
+        const days = TimeUtils.getDaysSinceJ2000(date);
+        const period = name === 'Moon' ? 27.321582 : null;
+        return Array.from({ length: ORBIT_POINTS + 1 }, (_, i) => {
+            const u = i / ORBIT_POINTS * 2 - 1;
+            // Runs from half a turn behind to half a turn ahead
+            const share = 0.5 * (0.35 * u + 0.65 * u * u * u) * (Math.abs(u) < 0.25 ? Math.abs(u) * 4 : 1);
+            if (period) {
+                const moon = this.getMoonPosition(new Date(date.getTime() + share * period * 86400000));
+                return scale(directionOf(moon), moon.distance);
+            }
+            if (MOON_ORBITS[name]) return moonOffset(MOON_ORBITS[name], days, share * SPIN);
+            const orbit = ORBITS[name];
+            return this.getHeliocentric(name, days + share * 360 / orbit.L[1] * DAYS_PER_CENTURY);
+        });
     }
 
     /**

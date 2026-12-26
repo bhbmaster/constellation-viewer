@@ -1,6 +1,7 @@
 // Tests for SolarSystem
 import { SolarSystem } from '../components/SolarSystem.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
+import { dot, length, normalize, scale, subtract } from '../utils/Vector.js';
 
 // Geocentric astrometric positions [RA hours, Dec degrees] from NASA JPL Horizons
 // https://ssd.jpl.nasa.gov/horizons/
@@ -25,6 +26,38 @@ describe('SolarSystem', () => {
             const position = solarSystem.getPosition(name, new Date(DATES[i]));
             expect(CoordinateUtils.angularSeparation(position, { ra, dec })).toBeLessThan(0.25);
         });
+    });
+
+    test.each([
+        // Positions relative to the planet in km on 2026-12-26 from JPL Horizons, and the largest error in degrees
+        ['Io', 'Jupiter', [231792.6, -317585.6, -147886.6], 1], ['Titan', 'Saturn', [-1214115.3, 313485.7, 86551.9], 0.5],
+        ['Triton', 'Neptune', [-190357.3, 6522.8, 299244.8], 9], ['Deimos', 'Mars', [-20924.9, -8829.3, 5857.3], 2.5],
+        ['Moon', 'Earth', [-186905.7, 277042.9, 131970.9], 0.25]
+    ])('%s is where JPL Horizons has it', (name, planet, expected, limit) => {
+        const system = solarSystem.getSystem(new Date('2026-12-26T00:00:00Z'));
+        const find = wanted => system.find(body => body.name === wanted).position;
+        const offset = scale(subtract(find(name), find(planet)), 149597870.7);
+        const angle = Math.acos(dot(normalize(offset), normalize(expected))) * 180 / Math.PI;
+        expect(angle).toBeLessThan(limit);
+        expect(length(offset) / length(expected)).toBeCloseTo(1, 1);
+    });
+
+    test('orbits pass through their bodies and close', () => {
+        const date = new Date('2026-12-26T00:00:00Z');
+        const system = solarSystem.getSystem(date);
+        for (const { name, type, parent, position } of system.filter(body => body.type !== 'sun')) {
+            const orbit = solarSystem.getOrbit(name, date);
+            const center = type === 'moon' ? system.find(body => body.name === parent).position : [0, 0, 0];
+            const size = length(orbit[0]);
+            expect(length(subtract(orbit[(orbit.length - 1) / 2], subtract(position, center))) / size).toBeLessThan(1e-4);
+            expect(length(subtract(orbit.at(-1), orbit[0])) / size).toBeLessThan(name === 'Moon' ? 0.2 : 0.02);
+        }
+    });
+
+    test('planets stay on sensible orbits in the far future', () => {
+        const system = solarSystem.getSystem(new Date(Date.UTC(150000, 0, 1)));
+        expect(length(system.find(body => body.name === 'Mercury').position)).toBeGreaterThan(0.25);
+        expect(length(system.find(body => body.name === 'Neptune').position)).toBeLessThan(31);
     });
 
     test('Mars moves backwards around its January 2025 opposition', () => {
