@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { jest } from '@jest/globals';
 import { StarMap } from '../components/StarMap.js';
+import { setupEvents } from '../components/Events.js';
+import { Player } from '../components/Player.js';
 import { Explore } from '../components/Explore.js';
 import { openLink, setupShare } from '../components/Share.js';
 import { setupTonight } from '../components/Tonight.js';
@@ -459,7 +461,7 @@ describe('StarMap', () => {
         let explore;
         const press = (text, within = document) => [...within.querySelectorAll('button')].find(button => button.textContent.includes(text)).click();
         beforeEach(() => {
-            document.querySelectorAll('.explore, .sheet').forEach(element => element.remove());
+            document.querySelectorAll('.explore, .sheet, .player').forEach(element => element.remove());
             explore = new Explore(starMap);
         });
 
@@ -501,6 +503,34 @@ describe('StarMap', () => {
             expect(starMap.zoom).toBe(4);
             expect(starMap.showGrid).toBe(false);
             expect(starMap.selectedObject.name).toBe('Venus');
+        });
+
+        test('Events lists eclipses, plays one and goes back', () => {
+            const player = new Player(starMap);
+            setupEvents(starMap, explore, player);
+            starMap.setDate(new Date('2024-03-01T00:00:00Z'));
+            starMap.homeBase = { name: 'Denver', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            press('Events');
+            const sheet = document.querySelector('.sheet');
+            press('Eclipses', sheet);
+            press('Total solar eclipse', sheet);
+            expect(sheet.textContent).toContain('Denver: up to 65% of the Sun is covered, at 12:40 PM');
+            press('Watch from Denver', sheet);
+            expect(sheet.hidden).toBe(true);
+            expect(player.isOpen).toBe(true);
+            const panel = document.querySelector('.player');
+            expect(panel.textContent).toContain('Total solar eclipse, seen from Denver');
+            player.seek(0.5);
+            expect(starMap.currentDate.toISOString()).toMatch(/^2024-04-08T18:4/);
+            expect(panel.textContent).toMatch(/The Moon covers 6\d% of the Sun/);
+            const before = starMap.currentDate.getTime();
+            player.advance(1);
+            expect(starMap.currentDate.getTime()).toBeGreaterThan(before + 60000);
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space' }));
+            expect(player.isPlaying).toBe(false);
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            expect(player.isOpen).toBe(false);
+            expect(starMap.currentDate.toISOString()).toBe('2024-03-01T00:00:00.000Z');
         });
 
         test('H hides the panels and brings them back', () => {

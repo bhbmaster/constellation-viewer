@@ -301,7 +301,8 @@ void main() {
         vec3 s = u_shades[i].xyz - n;
         float ahead = dot(s, u_light);
         if (ahead <= 0.0) continue;
-        float soft = ahead * u_sunSize + 0.004;
+        if (u_kind == 1 && i == 0) continue; // the shadow of Earth on the Moon follows below
+        float soft = ahead * u_sunSize + (u_kind == 9 ? 0.0004 : 0.004);
         float depth = min(1.0, sq(u_shades[i].w / soft));
         shadow *= 1.0 - depth * (1.0 - smoothstep(u_shades[i].w - soft, u_shades[i].w + soft, length(s - u_light * ahead)));
     }
@@ -309,8 +310,20 @@ void main() {
         float reach = -dot(n, u_axisZ) / dot(u_light, u_axisZ);
         if (reach > 0.0) shadow *= 1.0 - 0.80 * ringDensity(length(n + u_light * reach));
     }
-    // Sunlight bent through Earth's air turns the shadowed Moon red
-    vec3 sunlight = u_kind == 1 ? mix(vec3(0.050, 0.010, 0.004), vec3(1.0), shadow) : vec3(shadow);
+    vec3 sunlight = vec3(shadow);
+    if (u_kind == 1) {
+        vec3 s = u_shades[0].xyz - n;
+        float ahead = dot(s, u_light);
+        if (ahead > 0.0) {
+            float wide = u_shades[0].w * 1.01, across = length(s - u_light * ahead);
+            float core = wide - ahead * u_sunSize * 0.991, outer = wide + ahead * u_sunSize * 1.009;
+            // Sunlight bent through Earth's air turns the shadow red, and bluish at its edge where the ozone is
+            float t = clamp(across / core, 0.0, 1.0);
+            vec3 bent = mix(vec3(0.020, 0.0035, 0.0015), vec3(0.120, 0.034, 0.013), t * t * t) + vec3(0.004, 0.020, 0.030) * smoothstep(0.86, 1.0, t);
+            // Brighter near the edge than in reality, as in pictures that show the lit part well
+            sunlight = max(bent, vec3(pow(smoothstep(core, outer, across), 0.55)));
+        }
+    }
 
     vec3 light = surface * sunlight * lit;
     if (u_kind == 9) { // Earth: sea glint, clouds and city lights

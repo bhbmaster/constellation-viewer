@@ -824,6 +824,29 @@ export class StarMap {
         this.updateDisplay();
     }
 
+    /** Remember what is on the screen. Returns a function that brings it back. */
+    keepView() {
+        const { currentDate, isLive, viewCenter, zoom, selectedObject, followingObject, space, showHorizon } = this;
+        const { position, rotation } = space.camera;
+        const center = space.active && space.anchor ? space.body(space.anchor).position : [0, 0, 0];
+        const place = space.active && !space.telescope ? { position: subtract(position, center), rotation, anchor: space.anchor } : null;
+        const { target } = space;
+        return () => {
+            this.stopPlayback();
+            this.setDate(isLive ? new Date() : currentDate, isLive);
+            this.setOption('showHorizon', showHorizon);
+            if (place) {
+                space.jumpTo(place, target);
+                space.target = target;
+            } else {
+                space.leave();
+                Object.assign(this, { viewCenter, zoom, followingObject });
+            }
+            this.selectObject(selectedObject);
+            this.updateDisplay();
+        };
+    }
+
     /** Use a home base from a link for this visit only */
     visitHomeBase(place) {
         this.homeBase = place;

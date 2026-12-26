@@ -18,11 +18,12 @@ function numbers(text, count, isValid = () => true) {
 
 /**
  * Write a view as the last part of an address
- * @param {Object} view - {date, map: {ra, dec, zoom} or space: {position, rotation, anchor}, options, selected, home}
+ * @param {Object} view - {date, map: {ra, dec, zoom} or space: {position, rotation, anchor} or
+ *   watch: {place, field, turned, aim}, options, selected, home}
  *   position: AU from the anchor, or from the Sun without one. home: only when the horizon shows.
  * @returns {string} Text without the '#'
  */
-export function writeView({ date, map, space, options, selected, home }) {
+export function writeView({ date, map, space, watch, options, selected, home }) {
     const query = new URLSearchParams();
     query.set('time', date.toISOString().replace(/\.\d+Z$/, 'Z'));
     if (map) query.set('map', [short(map.ra, 4), short(map.dec, 3), short(map.zoom, 3)].join());
@@ -30,6 +31,13 @@ export function writeView({ date, map, space, options, selected, home }) {
         query.set('at', space.position.map(exact).join());
         query.set('turn', space.rotation.map(value => short(value, 6)).join());
         if (space.anchor) query.set('by', space.anchor);
+    }
+    if (watch) {
+        const { place, field, turned, aim } = watch;
+        // Without a place the telescope is in space
+        query.set('from', place ? [short(place.latitude, 3), short(place.longitude, 3), place.name].join() : 'space');
+        query.set('view', [exact(field), ...turned.map(value => short(value, 5))].join());
+        if (aim) query.set('aim', [short(aim.azimuth, 2), short(aim.altitude, 2)].join());
     }
     query.set('show', LINK_OPTIONS.map(name => (options[name] ? 1 : 0)).join(''));
     if (selected) query.set('object', `${selected.type}:${selected.name}`);
@@ -49,12 +57,14 @@ export function readView(hash) {
     const position = numbers(query.get('at'), 3, value => Math.abs(value) < 1e13);
     const rotation = numbers(query.get('turn'), 4, value => Math.abs(value) <= 1.001);
     const isTurned = rotation && Math.abs(Math.hypot(...rotation) - 1) < 0.01;
-    if (!map && !(position && isTurned)) return null;
+    const watch = readWatch(query);
+    if (!map && !watch && !(position && isTurned)) return null;
 
-    const view = { date: null, map: null, space: null, options: null, selected: null, home: null };
+    const view = { date: null, map: null, space: null, watch: null, options: null, selected: null, home: null };
     const date = new Date(query.get('time') ?? NaN);
     if (TimeUtils.isValidDate(date)) view.date = TimeUtils.clamp(date);
-    if (position && isTurned) view.space = { position, rotation, anchor: query.get('by')?.slice(0, 40) || null };
+    if (watch) view.watch = watch;
+    else if (position && isTurned) view.space = { position, rotation, anchor: query.get('by')?.slice(0, 40) || null };
     else view.map = { ra: map[0], dec: map[1], zoom: map[2] };
     const show = query.get('show');
     if (/^[01]{1,20}$/.test(show ?? '')) {
@@ -62,9 +72,20 @@ export function readView(hash) {
     }
     const [, type, name] = /^([a-z]+):(.{1,60})$/.exec(query.get('object') ?? '') ?? [];
     if (TYPES.includes(type)) view.selected = { type, name };
-    const [, latitude, longitude, town] = /^(-?[\d.]+),(-?[\d.]+),(.{1,40})$/.exec(query.get('home') ?? '') ?? [];
-    if (town && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
-        view.home = { name: town, latitude: Number(latitude), longitude: Number(longitude) };
-    }
+    view.home = readPlace(query.get('home'));
     return view;
+}
+
+function readPlace(text) {
+    const [, latitude, longitude, name] = /^(-?[\d.]+),(-?[\d.]+),(.{1,40})$/.exec(text ?? '') ?? [];
+    if (!name || !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)) return null;
+    return { name, latitude: Number(latitude), longitude: Number(longitude) };
+}
+
+function readWatch(query) {
+    const lens = numbers(query.get('view'), 3, (value, i) => (i ? Math.abs(value) < 4 : value > 0 && value < 180));
+    const place = readPlace(query.get('from'));
+    if (!lens || (!place && query.get('from') !== 'space')) return null;
+    const aim = place && numbers(query.get('aim'), 2, value => Math.abs(value) <= 360);
+    return { place, field: lens[0], turned: lens.slice(1), aim: aim ? { azimuth: aim[0], altitude: aim[1] } : null };
 }

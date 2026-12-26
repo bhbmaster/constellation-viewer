@@ -22,7 +22,11 @@ export function describeView(starMap) {
     const { space, selectedObject } = starMap;
     const options = Object.fromEntries(LINK_OPTIONS.map(name => [name, starMap[name]]));
     const view = { date: starMap.currentDate, options, selected: selectedObject };
-    if (space.active) {
+    if (space.active && space.telescope) {
+        const { place, field, turned, aim, object } = space.telescope;
+        view.watch = { place, field, turned, aim };
+        view.selected = object ?? selectedObject;
+    } else if (space.active) {
         const { position, rotation } = space.camera;
         const anchor = space.anchor && space.body(space.anchor);
         view.space = { rotation, anchor: anchor?.name, position: position.map((value, i) => value - (anchor?.position[i] ?? 0)) };
@@ -45,7 +49,11 @@ export function openLink(starMap, hash) {
     const selected = view.selected && starMap.findObject(view.selected);
     starMap.flight = null;
     starMap.followingObject = null;
-    if (view.space && starMap.sky.available) {
+    if (view.watch && (selected || view.watch.aim) && starMap.sky.available) {
+        const { place, field, turned, aim } = view.watch;
+        starMap.space.watch(place, aim ? null : selected, field, aim);
+        starMap.space.telescope.turned = turned;
+    } else if (view.space && starMap.sky.available) {
         starMap.space.jumpTo(view.space, selected);
     } else {
         starMap.space.leave();
@@ -96,6 +104,10 @@ export function setupShare(starMap, explore) {
         } });
         body.append(el('p', { text: 'Whoever opens this link sees the same place, direction and time.' }), field, el('div.buttons', {}, copy,
             navigator.share ? el('button', { text: 'Send to...', click: () => navigator.share({ title: 'Constellation Viewer', url: link() }).catch(() => {}) }) : null));
+        const { telescope } = starMap.space;
+        if (telescope?.place && telescope.place === starMap.homeBase) {
+            body.append(el('p.muted', { text: `The link contains your home base, ${starMap.homeBase.name}, because you look at the sky from there.` }));
+        }
         if (!starMap.space.active && starMap.showHorizon) {
             body.append(el('p.muted', { text: `The link contains your home base, ${starMap.homeBase.name}, because its horizon shows. Switch the horizon off to leave it out.` }));
         }

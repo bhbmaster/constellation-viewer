@@ -1,6 +1,7 @@
 // Draws space from a camera that can be anywhere: stars at their real distances, the Milky Way from
 // inside and outside, galaxies, nebulae, black holes, and the solar system.
 import { FULLSCREEN_VERTEX, SPACE_STAR_VERTEX, STAR_FRAGMENT } from './shaders.js';
+import { AIR_FRAGMENT, DIM_FRAGMENT, ECLIPSE_FRAGMENT } from './airShaders.js';
 import { SPACE_BACKGROUND, SPACE_HOLE, WARP_FRAGMENT } from './bodyShaders.js';
 import { intoAxes } from './BodyRenderer.js';
 import { GALAXY_CENTER, GALAXY_POLE, GalaxyRenderer, inGalaxy, insideGalaxy } from './GalaxyRenderer.js';
@@ -29,7 +30,10 @@ export class SpaceRenderer {
             background: program(SPACE_BACKGROUND),
             stars: sky.createProgram(SPACE_STAR_VERTEX, STAR_FRAGMENT),
             hole: program(SPACE_HOLE),
-            warp: program(WARP_FRAGMENT)
+            warp: program(WARP_FRAGMENT),
+            dim: program(DIM_FRAGMENT),
+            air: program(AIR_FRAGMENT),
+            eclipse: program(ECLIPSE_FRAGMENT)
         };
         this.galaxy = new GalaxyRenderer(sky);
         this.holeTarget = null;
@@ -84,6 +88,13 @@ export class SpaceRenderer {
             gl.drawArrays(gl.POINTS, 0, stars.count);
         }
 
+        const { ground } = view; // set when looking up from the surface of Earth
+        if (ground) {
+            gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+            sky.drawFullscreen(sky.scene, programs.dim, { u_pass: ground.stars });
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        }
+
         const sun = toCamera([0, 0, 0]);
         const bodies = view.bodies.map(body => ({
             ...body, center: toCamera(body.position), axes: body.axes.map(axis => intoAxes(axis, axes)),
@@ -106,6 +117,7 @@ export class SpaceRenderer {
         }
         sky.bodies.draw(camera, bodies, lines, { time, ratio });
 
+        if (ground) this.drawGround(view, common, axes, time);
         gl.enable(gl.BLEND);
         for (const hole of view.holes) this.drawHole(hole, toCamera, common, ratio);
 
@@ -126,6 +138,44 @@ export class SpaceRenderer {
         }
         sky.drawEffects(view.effects, common, ratio);
         sky.finish(common);
+    }
+
+    /**
+     * The air above us, the horizon, and the surroundings of the Sun during an eclipse
+     * @param {Object} view.ground - {up, east, sun (unit vectors), light (0 to 1), stars (share of their light that shows),
+     *   visible (part of the Sun), filter (share of the daylight that shows), activity (of the Sun, 0 to 1), front: {position, radius} of what covers the Sun, or null}
+     */
+    drawGround({ ground, position, bodies }, common, axes, time) {
+        const { sky, programs } = this;
+        const { gl } = sky;
+        gl.enable(gl.BLEND);
+        if (ground.front) {
+            const measure = (body) => {
+                const center = intoAxes(subtract(body.position, position), axes);
+                const distance = length(center);
+                return {
+                    at: [0, 1].map(i => center[i] / center[2] * common.u_focal), isFront: center[2] > 0,
+                    size: common.u_focal * Math.tan(Math.asin(body.radius / distance)), axes: body.axes
+                };
+            };
+            const sun = measure(bodies.find(({ name }) => name === 'Sun'));
+            const front = measure(ground.front);
+            const pole = intoAxes(sun.axes[2], axes);
+            const tilt = Math.hypot(pole[0], pole[1]) || 1;
+            gl.blendFunc(gl.ONE, gl.ONE);
+            if (sun.isFront) {
+                sky.drawFullscreen(sky.scene, programs.eclipse, {
+                    ...common, u_time: time, u_sunAt: sun.at, u_sunSize: sun.size, u_frontAt: front.at, u_frontSize: front.size,
+                    u_visible: ground.visible, u_activity: ground.activity, u_seed: ground.seed, u_pole: [pole[0] / tilt, pole[1] / tilt]
+                });
+            }
+        }
+        gl.blendFunc(gl.ONE, gl.SRC_ALPHA);
+        sky.drawFullscreen(sky.scene, programs.air, {
+            ...common, u_zenith: intoAxes(ground.up, axes), u_eastward: intoAxes(ground.east, axes),
+            u_sun: intoAxes(ground.sun, axes), u_light: ground.light, u_visible: ground.visible, u_filter: ground.filter
+        });
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
 
     drawDeepSky(view, common, toCamera, ratio) {
