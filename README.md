@@ -18,7 +18,7 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 ![The sky map around Orion](docs/images/sky-map.jpg)
 
 - See all 88 constellations and 41,411 stars. Faint stars and more names appear as you zoom in.
-- Find the Sun, the Moon and the planets for any moment from the year 1000 to 200,000. Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions, and eclipses start and end within seconds of the published times.
+- Find the Sun, the Moon and the planets for any moment from the year 1000 to 200,000. Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions, and eclipses start and end within seconds of the published times. In other centuries the planets are within about half a degree, until the year 3000. After that they are only a guess.
 - Look up galaxies, nebulae, star clusters and black holes by name.
 - Run time forward or backward, from real time to 10,000 years per second. Each star moves the way it really does, so the constellations slowly fall apart.
 - Set a home base anywhere on Earth and see which part of the sky is above its horizon.
@@ -120,7 +120,7 @@ Open the page on a phone, press **Point** and hold it up. The map turns with the
 
 ## Getting around
 
-A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower.
+A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower. On a phone, drag with one finger and pinch with two, and hold it upright or sideways as you like.
 
 | | On the map | In space |
 | --- | --- | --- |
@@ -144,9 +144,15 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | M | Sound on or off |
 | N and B | Next and previous stop of a tour |
 | H | Hide all panels |
-| ? | Show all controls |
+| ? | Open or close Help |
 
 On Windows and Linux, use Control in place of Command. If a wheel moves the view when it should zoom, change **Scrolling** under View Options.
+
+### Help in the app
+
+![The page about the game modes in the Help window](docs/images/help.jpg)
+
+**Help** has four pages: every key and gesture, the four game modes with a button to start each of them, a guide to all features with things to try, and who made this. Open it with the last button at the top, with ?, or next to the legend on a phone.
 
 ## Things to try
 
@@ -205,7 +211,15 @@ Merging into `main` publishes the site.
 1. Change `version` in `package.json` and add an entry to [CHANGELOG.md](CHANGELOG.md).
 2. Open a pull request. GitHub runs the tests and publishes nothing yet.
 3. Merge it. The [deploy workflow](.github/workflows/deploy.yml) tests, builds and publishes the site. The [Actions tab](https://github.com/bhbmaster/constellation-viewer/actions) shows its progress.
-4. Open the site and check the version at the bottom of the legend, for example `v3.0.0 (abc1234)`. The second part is the commit.
+4. Open the site and check the version at the bottom of the legend or in Help, for example `v3.0.0 (abc1234)`. The second part is the commit.
+5. Tag that commit and publish the notes:
+
+   ```bash
+   git fetch origin
+   git tag -a v3.0.0 origin/main -m "Constellation Viewer 3.0.0"
+   git push origin v3.0.0
+   gh release create v3.0.0 --verify-tag --title "3.0.0" --generate-notes
+   ```
 
 To undo a release, revert its pull request and merge the revert.
 
@@ -221,4 +235,4 @@ To undo a release, revert its pull request and merge the revert.
 
 Questions and ideas are welcome in the [issues](https://github.com/bhbmaster/constellation-viewer/issues) or at [bhbmaster@gmail.com](mailto:bhbmaster@gmail.com). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Made by [bhbmaster](https://github.com/bhbmaster), vibe-coded with Claude and Cursor.
+Made by Kostia ([bhbmaster](https://github.com/bhbmaster)), vibe-coded with Claude and Cursor.

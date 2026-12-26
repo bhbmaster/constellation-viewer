@@ -87,7 +87,9 @@ export class Telescope {
     turn(left, up) {
         this.isTouched = true;
         if (this.pose) this.correction -= left / RAD / Math.max(Math.cos(this.altitude * RAD), 0.2);
-        this.turned = [this.turned[0] + left, this.turned[1] + up];
+        // On the ground the view ends straight up and straight down, and from there the way back starts at once
+        const [lowest, highest] = this.place ? [-90, 90].map(limit => (limit - (this.altitude ?? 0)) * RAD) : [-Infinity, Infinity];
+        this.turned = [this.turned[0] + left, MathUtils.clamp(this.turned[1] + up, lowest, highest)];
     }
 
     /** Narrow or widen the view */
@@ -145,7 +147,8 @@ export class Telescope {
 
     /** Words for the status display */
     get status() {
-        const field = this.field < 1 ? `${(this.field * 60).toPrecision(2)} arcminutes` : `${this.field.toPrecision(2)}°`;
+        const round = value => (value < 9.95 ? value.toPrecision(2) : Math.round(value));
+        const field = this.field < 1 ? `${round(this.field * 60)} arcminutes` : `${round(this.field)}°`;
         if (!this.place) return ['Seen from Earth', `Width of the view: ${field}`];
         const height = this.altitude < 0 ? 'below the horizon' : `${Math.round(this.altitude)}° high in the ${nameOfWind(this.azimuth)}`;
         return [`Seen from ${this.place.name}`, height.replace(/^./, letter => letter.toUpperCase()), `Width of the view: ${field}`];

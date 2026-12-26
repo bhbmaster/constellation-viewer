@@ -41,7 +41,7 @@ export class SpaceRenderer {
 
     /**
      * Draw one picture
-     * @param {Object} view - {size, ratio, focal (CSS px), position (AU), axes {right, up, forward},
+     * @param {Object} view - {size, ratio, focal (CSS px), position (AU), rest: see SpaceCamera, axes {right, up, forward},
      *   years, bodies, orbits [{points, origin, color, strength, width}], figures [[a, b], ...] in AU,
      *   deepSky, holes [{center, radius, axes}], warp, warpFocus, swarm: see StationRenderer.drawSwarm}
      * @param {number} time - Animation time in seconds
@@ -58,7 +58,7 @@ export class SpaceRenderer {
             ...camera, u_time: time, u_ratio: ratio, u_milkyWay: 0, u_image: 1,
             u_right: axes.right, u_up: axes.up, u_forward: axes.forward, ...view.damage
         };
-        const toCamera = point => intoAxes(subtract(point, position), axes);
+        const toCamera = point => intoAxes(subtract(subtract(point, position), view.rest), axes);
         const outside = outsideGalaxy(position);
         const fromSun = length(position) / LIGHT_YEAR;
         // Inside the disk the sky is the band we know from home, turned so that its bright middle faces

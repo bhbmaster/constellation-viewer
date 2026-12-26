@@ -120,7 +120,7 @@ export class Satellites {
             await this.keep(group, { text, at: now });
             return { text, at: now };
         } catch {
-            this.blocked.set(group, now + HOUR / 6);
+            if (navigator.onLine !== false) this.blocked.set(group, now + HOUR / 30); // without a network nothing was asked
             return kept;
         }
     }

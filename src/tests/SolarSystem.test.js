@@ -1,7 +1,7 @@
 // Tests for SolarSystem
 import { SolarSystem } from '../components/SolarSystem.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
-import { deltaT } from '../utils/Ephemeris.js';
+import { deltaT, planetPosition } from '../utils/Ephemeris.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { dot, length, normalize, scale, subtract } from '../utils/Vector.js';
 
@@ -57,6 +57,52 @@ describe('SolarSystem', () => {
             expect(length(subtract(orbit[(orbit.length - 1) / 2], subtract(position, center))) / size).toBeLessThan(2e-4);
             expect(length(subtract(orbit.at(-1), orbit[0])) / size).toBeLessThan(name === 'Moon' ? 0.2 : 0.02);
         }
+    });
+
+    describe('in other centuries', () => {
+        const at = (year, month, day, hour = 0) => {
+            const date = new Date(Date.UTC(2000, month - 1, day, hour));
+            date.setUTCFullYear(year);
+            return date;
+        };
+        const apart = (a, b, date) => CoordinateUtils.angularSeparation(solarSystem.getPosition(a, date), solarSystem.getPosition(b, date));
+
+        test('Jupiter and Saturn meet when they did', () => {
+            expect(apart('Jupiter', 'Saturn', at(1226, 3, 11))).toBeLessThan(0.5); // 4 March in the calendar of that time
+            expect(apart('Jupiter', 'Saturn', at(1226, 6, 11))).toBeGreaterThan(5);
+            expect(apart('Jupiter', 'Saturn', at(1623, 7, 16))).toBeLessThan(0.15);
+        });
+
+        test('Horrocks, Cook and Gassendi see Venus and Mercury in front of the Sun', () => {
+            for (const [name, date] of [['Venus', at(1639, 12, 4, 18)], ['Venus', at(1769, 6, 3, 22)], ['Mercury', at(1631, 11, 7, 8)]]) {
+                expect(apart(name, 'Sun', date)).toBeLessThan(0.25);
+            }
+        });
+
+        test('Herschel finds Uranus at the edge of Taurus and Gemini', () => {
+            // 5h 35.5m, +23° 33' in the coordinates of 1781
+            expect(CoordinateUtils.angularSeparation(solarSystem.getPosition('Uranus', at(1781, 3, 13, 22)), { ra: 5.81, dec: 23.62 })).toBeLessThan(0.5);
+        });
+
+        test('nothing jumps where one way to calculate hands over to the other', () => {
+            for (const name of ['Mercury', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']) {
+                for (const century of [-2.1, -2.05, -2, 1, 1.05, 1.1]) {
+                    const steps = [-3, -2, -1, 0, 1, 2].map(i => planetPosition(name, century + (i + 0.5) * 1e-5))
+                        .map(({ x, y, z }, i, list) => (i ? Math.hypot(x - list[i - 1].x, y - list[i - 1].y, z - list[i - 1].z) : 0)).slice(1);
+                    expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.05);
+                }
+            }
+        });
+
+        test('the large planets keep their distances, always', () => {
+            for (let year = 1000; year < 3000; year += 7) {
+                for (const [name, near, far] of [['Jupiter', 4.93, 5.48], ['Saturn', 8.98, 10.15], ['Uranus', 18.2, 20.2], ['Neptune', 29.7, 30.5]]) {
+                    const { x, y, z } = planetPosition(name, (year - 2000) / 100);
+                    expect(Math.hypot(x, y, z)).toBeGreaterThan(near);
+                    expect(Math.hypot(x, y, z)).toBeLessThan(far);
+                }
+            }
+        });
     });
 
     test('planets stay on sensible orbits in the far future', () => {

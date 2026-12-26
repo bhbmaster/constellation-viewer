@@ -1,7 +1,7 @@
 // Tests for StarMap and the search box, using the real page markup
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { jest } from '@jest/globals';
+import { $, addGraphics, change, click, closePage, drawnText, openPage, pointer, press } from './page.js';
+import { ISS, answer, csv } from './samples.js';
 import { StarMap } from '../components/StarMap.js';
 import { setupEvents } from '../components/Events.js';
 import { Player } from '../components/Player.js';
@@ -15,56 +15,18 @@ import { setupWeapons } from '../components/WeaponPanel.js';
 import { SolarSystem } from '../components/SolarSystem.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
-import { dot, length, normalize, subtract } from '../utils/Vector.js';
-
-const page = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const body = page.slice(page.indexOf('<body>') + 6, page.indexOf('<script type="module"'));
-
-const $ = id => document.getElementById(id);
-const click = id => $(id).click();
-const change = (id, value) => {
-    $(id).value = value;
-    $(id).dispatchEvent(new Event('change'));
-};
-const press = (key, target = document.body) =>
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-const pointer = (type, x, y, pointerId = 1) => {
-    const event = new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true });
-    Object.defineProperty(event, 'pointerId', { value: pointerId });
-    $('starCanvas').dispatchEvent(event);
-};
-const drawnText = starMap => starMap.ctx.fillText.mock.calls.map(([text]) => text);
+import { altitudeOf, azimuthOf, standOn } from '../utils/Horizon.js';
+import { direction, dot, length, normalize, subtract } from '../utils/Vector.js';
 
 describe('StarMap', () => {
     let starMap;
-    let removeListeners;
 
     beforeEach(() => {
-        jest.useFakeTimers({ now: new Date('2026-12-26T05:00:00Z') });
-        document.body.innerHTML = body;
-        window.innerWidth = 1600;
-        window.innerHeight = 1200;
-
-        // Listeners on document outlive the page markup, so remove them after each test
-        const added = [];
-        const add = document.addEventListener.bind(document);
-        jest.spyOn(document, 'addEventListener').mockImplementation((type, listener) => {
-            added.push([type, listener]);
-            add(type, listener);
-        });
-        removeListeners = () => added.forEach(([type, listener]) => document.removeEventListener(type, listener));
-
-        starMap = new StarMap();
+        starMap = openPage();
         setupSearch(starMap);
     });
 
-    afterEach(() => {
-        starMap.stopPlayback();
-        removeListeners();
-        document.body.innerHTML = '';
-        jest.restoreAllMocks();
-        jest.useRealTimers();
-    });
+    afterEach(() => closePage(starMap));
 
     describe('setup', () => {
         test('fails clearly without a canvas', () => {
@@ -272,14 +234,7 @@ describe('StarMap', () => {
         const EARTH_RADIUS = 6378.1 / 149597870.7;
         const distanceTo = name => length(subtract(starMap.space.camera.position, starMap.space.body(name).position));
 
-        beforeEach(() => {
-            starMap.sky = {
-                available: true, moonMarks: [], canvas: $('skyCanvas'),
-                draw: jest.fn(), drawSpace: jest.fn(), reduceQuality: jest.fn()
-            };
-            starMap.animated = true;
-            starMap.updateSpaceControls();
-        });
+        beforeEach(() => addGraphics(starMap));
 
         test('takes off from the home base until Earth is in view, and returns to the map', () => {
             starMap.setHomeBase({ name: 'Quito', latitude: -0.2, longitude: -78.5 });
@@ -459,7 +414,7 @@ describe('StarMap', () => {
 
     describe('panels to explore', () => {
         let explore;
-        const press = (text, within = document) => [...within.querySelectorAll('button')].find(button => button.textContent.includes(text)).click();
+        const press = (text, within = document.querySelector('.explore')) => [...within.querySelectorAll('button')].find(button => button.textContent.includes(text)).click();
         beforeEach(() => {
             document.querySelectorAll('.explore, .sheet, .player').forEach(element => element.remove());
             explore = new Explore(starMap);
@@ -474,12 +429,68 @@ describe('StarMap', () => {
             expect(sheet.hidden).toBe(false);
             expect(sheet.textContent).toContain('Sunset 4:41 PM');
             expect(sheet.textContent).toContain('Best hour');
-            press('Jupiter', sheet);
+            // The list follows the time that a button leads to
+            const moon = () => [...sheet.querySelectorAll('.target')].find(({ textContent }) => textContent.startsWith('Moon'));
+            expect(moon().textContent).toContain('Up now, 11° high in the east. Highest at 2:20 AM');
+            press('Show at 2:20 AM', moon());
+            expect(moon().textContent).toContain('Up now, 69° high in the south. It sinks from now on.');
+            sheet.querySelector('button.name[title="Show where it is now"] strong').click();
+            expect(starMap.selectedObject.name).toBe('Moon');
+            [...sheet.querySelectorAll('button.name')].find(({ textContent }) => textContent.startsWith('Jupiter')).click();
             expect(starMap.selectedObject.name).toBe('Jupiter');
             expect(starMap.showHorizon).toBe(true);
             expect(starMap.currentDate.getTime()).toBeGreaterThan(Date.parse('2026-12-26T05:00:00Z'));
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
             expect(sheet.hidden).toBe(true);
+        });
+
+        test('the lists wait until time stands still again', () => {
+            setupTonight(starMap, explore);
+            setupEvents(starMap, explore, new Player(starMap));
+            starMap.homeBase = { name: 'Denver', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            const sheet = document.querySelector('.sheet');
+            const refresh = jest.spyOn(explore, 'refresh');
+            for (const [name, text] of [['Tonight', 'April 8'], ['Events', 'PlanetsLyrids meteor showerApr 22, 2024']]) {
+                starMap.setDate(new Date('2024-01-01T06:00:00Z'));
+                press(name);
+                if (name === 'Events') press('Meteors', sheet); // the quickest list
+                refresh.mockClear();
+                starMap.isPlaying = true;
+                starMap.playbackSpeed = 2629746;
+                for (let day = 10; day <= 100; day += 10) {
+                    starMap.setDate(new Date(Date.UTC(2024, 0, day, 6)));
+                    jest.advanceTimersByTime(100);
+                }
+                expect(refresh).not.toHaveBeenCalled();
+                starMap.stopPlayback();
+                jest.advanceTimersByTime(700);
+                expect(refresh).toHaveBeenCalledTimes(1);
+                expect(sheet.textContent).toContain(text);
+                // One hour per second is slow enough to follow
+                starMap.isPlaying = true;
+                starMap.playbackSpeed = 3600;
+                starMap.setDate(new Date('2024-05-01T06:00:00Z'));
+                expect(refresh).toHaveBeenCalledTimes(name === 'Tonight' ? 2 : 1);
+                starMap.stopPlayback();
+                // Another home base shows at once
+                refresh.mockClear();
+                starMap.setHomeBase({ name: 'Sydney', latitude: -33.87, longitude: 151.21, zone: 'Australia/Sydney' });
+                expect(refresh).toHaveBeenCalled();
+                starMap.homeBase = { name: 'Denver', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            }
+        });
+
+        test('a picture leaves alone what is switched while its maps load', async () => {
+            const loaded = [];
+            starMap.sky.isExact = false;
+            starMap.sky.whenLoaded = () => new Promise(resolve => loaded.push(resolve));
+            const picture = starMap.takePicture({ width: 800, height: 600, names: true, lines: false });
+            expect(starMap.showGrid).toBe(true); // hidden only while it draws
+            starMap.setOption('showGrid', false);
+            loaded.forEach(resolve => resolve());
+            await picture;
+            expect(starMap.showGrid).toBe(false);
+            expect(starMap.showConstellations).toBe(true);
         });
 
         test('Share writes a link that opens the same view', () => {
@@ -556,6 +567,58 @@ describe('StarMap', () => {
             localStorage.setItem('homeBase', '{"latitude":"x"}');
             expect(loadHomeBase().name).toEqual(expect.any(String));
             localStorage.clear();
+        });
+    });
+
+    test.each([2026, 12000])('the letters on the horizon stand where north, east, south and west are in the year %i', (year) => {
+        const date = new Date('2026-12-26T05:00:00Z');
+        date.setUTCFullYear(year);
+        starMap.setDate(date);
+        starMap.lookFromHome(null);
+        starMap.zoom = 0.6; // all of the horizon
+        const addLabel = jest.spyOn(starMap, 'addLabel');
+        starMap.render();
+        const stand = standOn(starMap.homeBase, starMap.currentDate);
+        for (const [letter, azimuth] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) {
+            const [, x, y] = addLabel.mock.calls.find(([text]) => text === letter);
+            const { ra, dec } = starMap.screenToSky(x, y - 5);
+            expect(altitudeOf(direction(ra, dec), stand)).toBeCloseTo(0, 0);
+            expect(Math.abs((azimuthOf(direction(ra, dec), stand) - azimuth + 540) % 360 - 180)).toBeLessThan(0.5);
+        }
+    });
+
+    describe('satellites on the map', () => {
+        const station = () => starMap.passing.find(({ name }) => name === 'International Space Station');
+        beforeEach(async () => {
+            global.fetch = jest.fn(async () => answer(csv(ISS)));
+            await starMap.satellites.start();
+            // Wait for it to pass above
+            for (let i = 0; i < 2000; i++) {
+                starMap.setDate(new Date(starMap.currentDate.getTime() + 60000));
+                if (starMap.satellites.seenFrom('International Space Station', starMap.homeBase, starMap.currentDate).altitude > 20) break;
+            }
+            starMap.render();
+        });
+        afterEach(() => delete global.fetch);
+
+        test('one that is followed is let go when the day is too far away', () => {
+            starMap.followObject(station());
+            expect(starMap.followingObject.name).toBe('International Space Station');
+            const place = starMap.locate(starMap.followingObject);
+            expect(starMap.viewCenter.ra).toBeCloseTo(place.ra, 6);
+            click('nextYear');
+            starMap.render();
+            expect(starMap.followingObject).toBeNull();
+            expect(starMap.selectedObject).toBeNull();
+            expect($('notice').textContent).toContain('only known for a few weeks');
+        });
+
+        test('one that is selected is let go when satellites are switched off', () => {
+            starMap.selectObject(station());
+            starMap.satellites.stop();
+            starMap.render();
+            starMap.updateDisplay();
+            expect(starMap.selectedObject).toBeNull();
         });
     });
 

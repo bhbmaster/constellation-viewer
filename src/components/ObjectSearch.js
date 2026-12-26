@@ -22,8 +22,8 @@ export class ObjectSearch {
             { name: 'Earth', type: 'planet' },
             ...Object.entries(MOONS).map(([name, { mag, parent }]) => ({ name, type: 'moon', magnitude: mag, parent })),
             ...CONSTELLATIONS.map(({ name, ra, dec }) => ({ name, type: 'constellation', ra, dec })),
-            ...STARS.filter(star => star.name).map(({ name, designation, constellation, ra, dec, mag }) => (
-                { name, designation, type: 'star', constellation, ra, dec, magnitude: mag }
+            ...STARS.filter(star => star.name).map(({ id, name, designation, constellation, ra, dec, mag }) => (
+                { id, name, designation, type: 'star', constellation, ra, dec, magnitude: mag }
             )),
             ...STATIONS.map(({ name, designation, type, note, bright }) => ({ name, designation, type, note, magnitude: bright })),
             ...BLACK_HOLES,

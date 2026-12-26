@@ -18,7 +18,15 @@ export class Player {
         this.caption = el('p', { 'aria-live': 'polite' });
         this.clock = el('span.clock');
         this.playButton = el('button.play', { click: () => this.toggle() });
-        this.slider = el('input', { type: 'range', min: 0, max: STEPS, value: 0, 'aria-label': 'Position', input: () => this.seek(Number(this.slider.value) / STEPS) });
+        this.slider = el('input', {
+            type: 'range', min: 0, max: STEPS, value: 0, 'aria-label': 'Position', input: () => this.seek(Number(this.slider.value) / STEPS),
+            keydown: (event) => {
+                const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+                if (!way || this.current?.kind !== 'tour') return;
+                event.preventDefault(); // one step of the slider would stay at the same stop
+                this.goTo(this.stop + way);
+            }
+        });
         this.marks = el('div.marks', { 'aria-hidden': 'true' });
         this.speedButton = el('button.speed', { title: 'Change the speed', click: () => this.changeSpeed() });
         this.back = el('button', { text: '‹', 'aria-label': 'Previous stop', click: () => this.goTo(this.stop - 1) });
@@ -64,6 +72,7 @@ export class Player {
     }
 
     open(show) {
+        this.pause();
         // One show can follow another without going back in between
         const restore = this.current ? this.restore : this.map.keepView();
         this.current?.onClose?.();
@@ -81,7 +90,6 @@ export class Player {
         this.marks.replaceChildren(...marks.map(({ time, label }) => el('i', { style: `left: ${(time / length * 100).toFixed(2)}%`, title: label })));
         this.panel.hidden = false;
         document.body.classList.add('has-player');
-        this.isPlaying = false;
         this.play();
     }
 

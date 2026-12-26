@@ -18,6 +18,10 @@ function getPartsFormatter(timezone) {
 
 const pad = (value, length = 2) => String(value).padStart(length, '0');
 
+/** Like Date.UTC, which takes the years below 100 for those of the 20th century */
+const toUTC = ({ year, month, day, hour, minute, second }) =>
+    new Date(0).setUTCFullYear(year, month - 1, day) + ((hour * 60 + minute) * 60 + second) * 1000;
+
 export class TimeUtils {
     /**
      * Calculate Julian Day Number. Depends only on the instant, not on the computer's timezone.
@@ -35,6 +39,15 @@ export class TimeUtils {
      */
     static getDaysSinceJ2000(date) {
         return this.getJulianDay(date) - CONSTANTS.TIME.J2000_JD;
+    }
+
+    /** Whether this browser knows a timezone. Older ones miss new names, such as Europe/Kyiv. */
+    static knowsZone(timezone) {
+        try {
+            return Boolean(timezone && getPartsFormatter(timezone));
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -57,16 +70,13 @@ export class TimeUtils {
      * @param {string} timezone - 'local' or an IANA timezone
      * @returns {Date} The matching instant
      */
-    static fromZonedParts({ year, month, day, hour, minute, second }, timezone = 'local') {
-        const wanted = Date.UTC(year, month - 1, day, hour, minute, second);
+    static fromZonedParts(parts, timezone = 'local') {
+        const wanted = toUTC(parts);
         let guess = wanted;
         // The offset depends on the instant we are looking for, so correct the guess twice.
         // The second pass only matters close to a daylight saving change.
         for (let i = 0; i < 2; i++) {
-            const shown = this.getZonedParts(new Date(guess), timezone);
-            guess += wanted - Date.UTC(
-                shown.year, shown.month - 1, shown.day, shown.hour, shown.minute, shown.second
-            );
+            guess += wanted - toUTC(this.getZonedParts(new Date(guess), timezone));
         }
         return new Date(guess);
     }

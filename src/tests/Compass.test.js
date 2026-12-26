@@ -1,5 +1,5 @@
 import { PhoneSensor, declination, headingOf, readPose, turnAround } from '../utils/Compass.js';
-import { lightTime } from '../components/PointPhone.js';
+import { PointPhone, lightTime } from '../components/PointPhone.js';
 import { LIGHT_YEAR } from '../utils/Units.js';
 
 const expectVector = (vector, expected) => vector.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 5));
@@ -77,6 +77,22 @@ describe('sensors', () => {
         window.DeviceOrientationEvent = class { static requestPermission = async () => 'denied'; };
         expect(await new PhoneSensor(DENVER, () => {}).start()).toBe(false);
     });
+});
+
+test('pressing Start twice leaves no sensor running', async () => {
+    const sensors = [];
+    jest.spyOn(PhoneSensor.prototype, 'start').mockImplementation(async function start() {
+        sensors.push(this);
+        return true;
+    });
+    jest.spyOn(PhoneSensor.prototype, 'stop');
+    const pointing = new PointPhone({ sky: { available: true }, homeBase: { latitude: 39.74, longitude: -104.99 }, onKeys: [] });
+    expect(await Promise.all([pointing.open(), pointing.open()])).toEqual([null, null]);
+    expect(sensors).toHaveLength(2);
+    expect(PhoneSensor.prototype.stop.mock.contexts).toEqual([sensors[0]]);
+    pointing.close();
+    expect(PhoneSensor.prototype.stop.mock.contexts).toEqual(sensors);
+    jest.restoreAllMocks();
 });
 
 test('tells how long light was on its way', () => {

@@ -3,9 +3,9 @@
 //   voids  - balls in space in which everything is gone. Most also swallow the light from behind them.
 //   twists - cones of sky, seen from where the shot was fired, in which the stars are swirled
 //   clouds - nebulae and clusters that a weapon left behind
-//   eaten  - names of planets, moons, black holes and deep sky objects that are gone
+//   eaten  - names of planets, moons, black holes, deep sky objects and clouds that are gone
 import { CLOUDS, HOLES } from './SpaceView.js';
-import { MOVING_STARS, motionVectors, starPosition } from '../data/StarMotion.js';
+import { MOVING_STARS, findMovingStar, motionVectors, starPosition } from '../data/StarMotion.js';
 import { LIGHT_YEAR, PARSEC, formatDistance } from '../utils/Units.js';
 import {
     add, cross, direction, dot, length, normalize, rotate, rotation, scale, subtract, toSky
@@ -38,6 +38,7 @@ export const WEAPONS = {
 export const MAX_VOIDS = 40;
 export const MAX_TWISTS = 4;
 const MAX_SHOTS = 4;
+const NEARBY = 1000; // AU: how far away things still move enough for a blast to travel with them
 const FLIGHT = 1.1; // seconds until impact, however far away
 const CUTS = 13; // balls that make up one slit of the slicer
 /** Stars brighter than this from 10 parsecs away explode when they are hit. That is 340 times as bright as the Sun. */
@@ -177,13 +178,56 @@ export class Arsenal {
         shot.center ??= add(shot.origin, scale(shot.direction, shot.range));
         const { flight = FLIGHT } = WEAPONS[this.weapon];
         this.shots.push({
-            ...shot, weapon: this.weapon, flight, start: null, landed: false, seed: Math.random() * 40, tilt: this.tilt,
+            ...shot, ...this.tie(shot.center, this.findCarrier(shot, obstacle?.body)),
+            weapon: this.weapon, flight, start: null, landed: false, seed: Math.random() * 40, tilt: this.tilt,
             years: this.map.years(), tally: { names: [], stars: 0, taken: [] }, fuse: [], chain: []
         });
         this.fired++;
         this.tell('fire', this.shots.at(-1));
         this.map.requestRender();
         if (!this.map.animated) this.step(0);
+    }
+
+    /**
+     * Name of the body that a blast travels with: the one that it hits, or for empty space nearby the one that
+     * carries us. Nothing for the stars, and for the rocks of the challenges, which tell where they are.
+     */
+    findCarrier({ target, range }, obstacle) {
+        const { space } = this.map;
+        if (obstacle) return obstacle.name;
+        if (target?.follow || range > NEARBY) return null;
+        if (!target) return space.active ? space.anchor : 'Earth';
+        return space.body(target.name)?.name ?? this.clouds.find(({ name }) => name === target.name)?.carrier;
+    }
+
+    /** Fasten a place in space to a body: planets, moons and stations have moved on when a shot arrives */
+    tie(center, carrier) {
+        const body = carrier && this.map.space.body(carrier);
+        return body ? { carrier, offset: subtract(center, body.position) } : {};
+    }
+
+    /** Take blasts, holes and clouds along with their bodies. SpaceView calls this when time has passed. */
+    carry() {
+        const { space } = this.map;
+        const placeOf = ({ carrier, offset }) => {
+            const body = carrier && space.body(carrier);
+            return body ? add(body.position, offset) : null;
+        };
+        for (const thing of [...this.shots, ...this.voids]) thing.center = placeOf(thing) ?? thing.center;
+        for (const cloud of this.clouds) {
+            cloud.position = placeOf(cloud) ?? cloud.position;
+            Object.assign(cloud, this.inSky(cloud.position));
+        }
+    }
+
+    /** Vector to a place from Earth */
+    fromEarth(position) {
+        return subtract(position, this.map.space.body('Earth').position);
+    }
+
+    /** Where a place in space stands in the sky of Earth: {ra, dec} */
+    inSky(position) {
+        return toSky(this.fromEarth(position));
     }
 
     /** An explosion out of nowhere that does no damage */
@@ -197,6 +241,7 @@ export class Arsenal {
     /** Advance all shots. Returns whether something is going on. */
     step(now) {
         if (!this.shots.length) return this.armed && this.weapon === 'slicer' && this.map.animated; // its line turns
+        this.map.space.updateWorld();
         for (const shot of this.shots) {
             if (!shot.landed) shot.center = shot.target?.follow?.() ?? shot.center;
             shot.start ??= now;
@@ -218,8 +263,8 @@ export class Arsenal {
 
     /** Make the damage of a shot, still without size */
     land(shot) {
-        const { center, radius, weapon, seed, years } = shot;
-        const open = (at, full, blocks, delay = 0) => ({ center: at, full, radius: 0, blocks, delay, seed, years });
+        const { center, radius, weapon, seed, years, carrier } = shot;
+        const open = (at, full, blocks, delay = 0) => ({ center: at, full, radius: 0, blocks, delay, seed, years, ...this.tie(at, carrier) });
         shot.voids = [];
         if (weapon === 'breaker') return;
         if (weapon === 'skyeater') shot.voids = [open(center, radius, 1)];
@@ -236,12 +281,11 @@ export class Arsenal {
         }
         if (weapon === 'supernova' || weapon === 'genesis') {
             const isNebula = weapon === 'supernova';
-            const { ra, dec } = toSky(center);
             this.made++;
             shot.cloud = {
                 name: isNebula ? `Your supernova ${this.made}` : `Your cluster ${this.made}`,
                 type: isNebula ? 'nebula' : 'open', kind: isNebula ? 'shell' : 'open', note: 'Made by you',
-                ra, dec, position: center, radius: radius * 0.85, mag: 3, fade: 0,
+                ...this.inSky(center), position: center, ...this.tie(center, carrier), radius: radius * 0.85, mag: 3, fade: 0,
                 size: this.sizeOnMap(center, radius * 0.85)
             };
             this.clouds.push(shot.cloud);
@@ -272,8 +316,9 @@ export class Arsenal {
     }
 
     /** The places along the slit of the slicer: {at: middle, width: radius} */
-    cuts({ origin, direction: way, radius, range }, tilt) {
+    cuts({ center, origin, direction: way, radius, range }, tilt) {
         const { space } = this.map;
+        const from = center ? subtract(center, scale(way, range)) : origin; // the target may have moved since the shot
         const up = space.active ? space.camera.axes.up : [0, 0, 1];
         const right = cross(way, up);
         const side = rotate(rotation(way, tilt), length(right) > 1e-6 ? normalize(right) : [1, 0, 0]);
@@ -281,7 +326,7 @@ export class Arsenal {
         return Array.from({ length: CUTS }, (_, i) => {
             const t = i / (CUTS - 1) * 2 - 1;
             return {
-                at: add(origin, scale(rotate(rotation(side, t * angle * 2.4), way), range)),
+                at: add(from, scale(rotate(rotation(side, t * angle * 2.4), way), range)),
                 width: angle * range * (0.40 - 0.22 * t * t)
             };
         });
@@ -295,7 +340,7 @@ export class Arsenal {
     sizeOnMap(center, radius) {
         const { space, zoom, size } = this.map;
         const pixels = space.active
-            ? radius / length(center) * Math.min(size.width, size.height) * 0.225
+            ? radius / length(this.fromEarth(center)) * Math.min(size.width, size.height) * 0.225
             : this.project(center, radius)?.radius ?? 20;
         return Math.min(120, Math.max(5, pixels / 1.5 / Math.pow(Math.max(0.7, zoom), 0.75)));
     }
@@ -321,7 +366,7 @@ export class Arsenal {
             tally.taken.push({ name, type });
         }
         for (const cloud of this.clouds) {
-            if (takes(cloud, 0) && cloud.fade === 1) this.clouds = this.clouds.filter(other => other !== cloud);
+            if (takes(cloud, 0) && cloud.fade === 1) this.eaten.add(cloud.name);
         }
         const inside = entry => takes({ position: this.bend(scale(starPosition(entry, years), PARSEC)) }, 0);
         for (const entry of MOVING_STARS) {
@@ -340,14 +385,22 @@ export class Arsenal {
         }
     }
 
+    /** Whether an object of the map is gone */
+    isGone(object) {
+        const entry = object.type === 'star' && findMovingStar(object);
+        return entry ? !this.place(entry, this.map.years(), true) : this.eaten.has(object.name);
+    }
+
+    /** Say why there is nothing to see where someone wants to go */
+    tellIfGone(object) {
+        if (this.isGone(object)) this.map.showNotice(`${object.name || 'This star'} is gone. Restore the sky to bring it back.`, 9000);
+    }
+
     /** Do not follow or describe something that is gone */
     forgetEaten() {
         const { map } = this;
         for (const key of ['selectedObject', 'followingObject']) {
-            const object = map[key];
-            if (!object) continue;
-            const star = object.type === 'star' && MOVING_STARS.find(({ star: { ra, dec } }) => ra === object.ra && dec === object.dec);
-            if (this.eaten.has(object.name) || (star && !this.place(star, map.years(), true))) map[key] = null;
+            if (map[key] && this.isGone(map[key])) map[key] = null;
         }
         map.updateObjectInfo();
     }
@@ -460,8 +513,8 @@ export class Arsenal {
     project(position, radius) {
         const { space, viewCenter, size } = this.map;
         if (space.active) {
-            const { axes, position: eye } = space.camera;
-            const offset = subtract(position, eye);
+            const { axes } = space.camera;
+            const offset = space.camera.toward(position);
             const z = dot(offset, axes.forward);
             if (z <= 0) return null;
             const focal = space.focal() / z;

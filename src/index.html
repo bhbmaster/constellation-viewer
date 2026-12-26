@@ -56,7 +56,7 @@
 
         <label class="field">Scrolling
             <select id="scrollingSelect">
-                <option value="auto">Wheel zooms, trackpad moves</option>
+                <option value="auto">Wheel zooms, swipe pans</option>
                 <option value="zoom">Always zooms</option>
                 <option value="move">Always moves the view</option>
             </select>
@@ -177,160 +177,267 @@
         <button data-move="down" aria-label="Sink">Down</button>
     </div>
 
+    <button id="helpPill" class="panel help-pill" aria-haspopup="dialog">? Help</button>
+
     <div id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
-        <div class="help-content">
-            <h2 id="helpTitle">Interactive Star Map - Help</h2>
+        <div class="help-window">
+            <header>
+                <h2 id="helpTitle">Help</h2>
+                <div class="help-tabs" role="tablist" aria-label="Pages">
+                    <button role="tab" id="helpTabControls" aria-controls="helpControls" aria-selected="true">Controls</button>
+                    <button role="tab" id="helpTabModes" aria-controls="helpModes" aria-selected="false" tabindex="-1">Game modes</button>
+                    <button role="tab" id="helpTabGuide" aria-controls="helpGuide" aria-selected="false" tabindex="-1">Guide</button>
+                    <button role="tab" id="helpTabAbout" aria-controls="helpAbout" aria-selected="false" tabindex="-1">About</button>
+                </div>
+                <button id="closeHelp" class="close" aria-label="Close help" title="Close (Escape)">×</button>
+            </header>
 
-            <h3>Moving around</h3>
-            <p><strong>On a phone or tablet:</strong> drag to move the sky and pinch to zoom. In space, drag to look around and pinch to move closer. Slide or twist with two fingers, and fly with the buttons on the right.</p>
-            <p><strong>On a computer:</strong> a mouse, a trackpad or the keyboard is enough on its own. Hold <strong>Shift</strong> to go faster and <strong>Option</strong> (Alt) to go slower. The map and space use the same gestures.</p>
-            <div class="help-table"><table>
-                <tr><th></th><th>Sky map</th><th>In space</th></tr>
-                <tr><th colspan="3">Mouse</th></tr>
-                <tr><td>Drag</td><td>Move the sky</td><td>Circle around the place you visit, or look around when flying freely</td></tr>
-                <tr><td>Wheel</td><td>Zoom</td><td>Closer or farther</td></tr>
-                <tr><td>Shift + drag, or middle button</td><td></td><td>Slide sideways, up and down</td></tr>
-                <tr><td>Option + drag, or right button</td><td></td><td>Look around</td></tr>
-                <tr><td>Command + drag (Control on Windows)</td><td></td><td>Up is closer, down is farther</td></tr>
-                <tr><td>Double-click</td><td>Follow an object, or zoom in. With Option, zoom out.</td><td>Fly to an object</td></tr>
-                <tr><th colspan="3">Trackpad</th></tr>
-                <tr><td>Swipe with two fingers</td><td>Move the sky</td><td>Circle or look around</td></tr>
-                <tr><td>Pinch, or Command + swipe</td><td>Zoom</td><td>Closer or farther</td></tr>
-                <tr><td>Shift + swipe</td><td></td><td>Slide</td></tr>
-                <tr><td>Option + swipe</td><td></td><td>Look around</td></tr>
-                <tr><th colspan="3">Keyboard</th></tr>
-                <tr><td>W A S D</td><td>Move the sky</td><td>Fly forward, left, back and right</td></tr>
-                <tr><td>Arrow keys</td><td>Move the sky</td><td>Turn</td></tr>
-                <tr><td>+ and −</td><td>Zoom. 0 shows the whole sky.</td><td>Closer or farther</td></tr>
-                <tr><td>R and F, Q and E</td><td></td><td>Rise and sink, roll</td></tr>
-            </table></div>
-            <p>If your wheel moves the view instead of zooming, or the other way around, change <strong>Scrolling</strong> under View Options.</p>
+            <section id="helpControls" class="help-page" role="tabpanel" aria-labelledby="helpTabControls" tabindex="0">
+                <div>
+                    <h3>Keys</h3>
+                    <dl class="keys">
+                        <div><dt><kbd>Space</kbd></dt><dd>Play or pause time</dd></div>
+                        <div><dt><kbd>G</kbd></dt><dd>Fly into space, or back to the sky map</dd></div>
+                        <div><dt><kbd>Z</kbd></dt><dd>Go close to the selected object</dd></div>
+                        <div><dt><kbd>U</kbd></dt><dd>Stop following an object</dd></div>
+                        <div><dt><kbd>X</kbd></dt><dd>Fire a sky weapon</dd></div>
+                        <div><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Choose a weapon in Sky weapons</dd></div>
+                        <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+                        <div><dt><kbd>H</kbd></dt><dd>Hide all panels, or bring them back</dd></div>
+                        <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or stop following</dd></div>
+                        <div><dt><kbd>?</kbd></dt><dd>Open or close this help</dd></div>
+                    </dl>
+                </div>
+                <div>
+                    <h3>Moving around</h3>
+                    <p>A mouse, a trackpad or the keyboard is enough on its own, and all of them work the same way on the sky map and in space. Hold <kbd>Shift</kbd> to go faster and <kbd>Option</kbd> (<kbd>Alt</kbd> on Windows) to go slower.</p>
+                    <table>
+                        <thead><tr><th>Keyboard</th><th>Sky map</th><th>In space</th></tr></thead>
+                        <tbody>
+                            <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move the sky</td><td>Fly forward, left, back and right</td></tr>
+                            <tr><td><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></td><td>Move the sky</td><td>Turn</td></tr>
+                            <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Zoom. <kbd>0</kbd> shows the whole sky.</td><td>Closer or farther</td></tr>
+                            <tr><td><kbd>R</kbd> <kbd>F</kbd></td><td></td><td>Rise and sink</td></tr>
+                            <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td></td><td>Roll</td></tr>
+                        </tbody>
+                        <thead><tr><th>Mouse</th><th>Sky map</th><th>In space</th></tr></thead>
+                        <tbody>
+                            <tr><td>Drag</td><td>Move the sky</td><td>Circle around the place you visit, or look around when flying freely</td></tr>
+                            <tr><td>Wheel</td><td>Zoom</td><td>Closer or farther</td></tr>
+                            <tr><td>Click</td><td>Show name, brightness and distance</td><td>The same</td></tr>
+                            <tr><td>Double-click</td><td>Follow an object, or zoom in on empty sky. With <kbd>Option</kbd>, zoom out.</td><td>Fly to an object</td></tr>
+                            <tr><td><kbd>Shift</kbd> + drag, or middle button</td><td></td><td>Slide sideways, up and down</td></tr>
+                            <tr><td><kbd>Option</kbd> + drag, or right button</td><td></td><td>Look around</td></tr>
+                            <tr><td><kbd>Command</kbd> + drag (<kbd>Ctrl</kbd> on Windows)</td><td></td><td>Up is closer, down is farther</td></tr>
+                        </tbody>
+                        <thead><tr><th>Trackpad</th><th>Sky map</th><th>In space</th></tr></thead>
+                        <tbody>
+                            <tr><td>Swipe with two fingers</td><td>Move the sky</td><td>Circle or look around</td></tr>
+                            <tr><td>Pinch, or <kbd>Command</kbd> + swipe</td><td>Zoom</td><td>Closer or farther</td></tr>
+                            <tr><td><kbd>Shift</kbd> + swipe</td><td></td><td>Slide</td></tr>
+                            <tr><td><kbd>Option</kbd> + swipe</td><td></td><td>Look around</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="muted">Does your wheel move the view instead of zooming, or the other way around? Change <strong>Scrolling</strong> under View Options.</p>
+                </div>
+                <div id="helpTouch">
+                    <h3>On a phone or tablet</h3>
+                    <table>
+                        <thead><tr><th>Fingers</th><th>Sky map</th><th>In space</th></tr></thead>
+                        <tbody>
+                            <tr><td>Drag</td><td>Move the sky</td><td>Circle around the place you visit, or look around when flying freely</td></tr>
+                            <tr><td>Pinch</td><td>Zoom</td><td>Closer or farther</td></tr>
+                            <tr><td>Tap</td><td>Show name, brightness and distance</td><td>The same</td></tr>
+                            <tr><td>Tap twice</td><td>Follow an object, or zoom in on empty sky</td><td>Fly to an object</td></tr>
+                            <tr><td>Slide or twist with two fingers</td><td></td><td>Slide and roll</td></tr>
+                            <tr><td>Buttons on the right</td><td></td><td>Fly, rise, sink and roll. 4× is faster.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <h3>During a tour, a film or a challenge</h3>
+                    <dl class="keys">
+                        <div><dt><kbd>Space</kbd></dt><dd>Pause a tour or film, and look around</dd></div>
+                        <div><dt><kbd>N</kbd> and <kbd>B</kbd></dt><dd>Next and previous stop of a tour</dd></div>
+                        <div><dt><kbd>Esc</kbd></dt><dd>End it, and go back to where you were</dd></div>
+                    </dl>
+                </div>
+            </section>
 
-            <h3>Tonight's sky</h3>
-            <p><strong>Tonight</strong> lists what you can see from your home base: the Moon and planets, bright stars, clusters and galaxies. Each curve shows how high something stands from sunset to sunrise. The yellow line is the shown time, the dashed one the best moment. Click a name to see where to look, with the horizon on.</p>
-            <ul>
-                <li><strong>For example:</strong> choose your city as home base, press Now, open Tonight and click "Best hour" to see what the sky will look like then.</li>
-                <li><strong>Planning a trip?</strong> Change the home base and the date first. The list follows.</li>
-            </ul>
+            <section id="helpModes" class="help-page" role="tabpanel" aria-labelledby="helpTabModes" tabindex="0" hidden>
+                <p>There are four ways to play. Switch whenever you like: the date and everything you blew up stay as they are.</p>
+                <article>
+                    <h3>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7l1.200 3.600L17 12l-3.800 1.400L12 17l-1.200-3.600L7 12l3.800-1.400Z"/></svg>
+                        Sky map <button class="small" data-open="map">Show the map</button>
+                    </h3>
+                    <p>The night sky as it looks from Earth, right now or at any moment from the year 1000 to 200,000.</p>
+                    <ul>
+                        <li>Click or tap something to see what it is, twice to follow it across the sky.</li>
+                        <li>Use <strong>Search</strong> and <strong>Places to visit</strong> to find what you cannot see.</li>
+                        <li>Let time run with the buttons at the bottom, forward or backward.</li>
+                    </ul>
+                    <p class="try"><strong>Try this:</strong> look at the Big Dipper in Ursa Major, choose 1,000 years/sec and press play. The stars drift apart, each in its own direction.</p>
+                </article>
+                <article>
+                    <h3>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 2.500 4.200 5.800 4.200 9.500L14.500 16h-5l-1.700-3.500C7.800 8.800 9 5.500 12 3Z"/><path d="M7.800 11.500 5 15v3l4.500-2M16.200 11.500 19 15v3l-4.500-2M12 18v3"/><circle cx="12" cy="9.500" r="1.500"/></svg>
+                        Space <button class="small" data-open="space">Fly into space</button>
+                    </h3>
+                    <p>Take off from your home base and fly anywhere: past the Moon, through the rings of Saturn, or out of the Milky Way until all of it fits on your screen.</p>
+                    <ul>
+                        <li>Click or tap something twice, or pick it under <strong>Places to visit</strong>, to fly there.</li>
+                        <li>Your speed depends on what is near: slow at a moon, thousands of light years per second between galaxies. The panel at the top right shows it.</li>
+                        <li><kbd>G</kbd> or <strong>Back to the sky map</strong> brings you home.</li>
+                    </ul>
+                    <p class="try"><strong>Try this:</strong> search for "black hole", pick Sagittarius A* and turn on the sound.</p>
+                </article>
+                <article>
+                    <h3>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.500"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/></svg>
+                        Sky weapons <button class="small" data-open="weapons">Open the weapons</button>
+                    </h3>
+                    <p>Break the sky, on the map or in space. Choose a weapon, click or tap a target, and press <strong>Fire</strong> or <kbd>X</kbd>. Without a target, the shot goes to the middle of the picture, as far as <strong>Distance</strong> says.</p>
+                    <dl class="keys">
+                        <div><dt><kbd>1</kbd> Skyeater</dt><dd>A black hole swallows everything inside the circle. The sky behind it stays empty.</dd></div>
+                        <div><dt><kbd>2</kbd> Supernova torpedo</dt><dd>Blows things up and leaves a nebula you can visit. Giant stars set off every other giant within 70 light years.</dd></div>
+                        <div><dt><kbd>3</kbd> Gamma slicer</dt><dd>Cuts a long slit into the sky. Its line turns, so fire when it fits.</dd></div>
+                        <div><dt><kbd>4</kbd> Star twister</dt><dd>Swirls the stars around, together with their constellations.</dd></div>
+                        <div><dt><kbd>5</kbd> Genesis seed</dt><dd>Grows a new star cluster.</dd></div>
+                    </dl>
+                    <p>A short distance, such as 5 light years, hides every star behind the blast. A long one reaches only the far stars. <strong>Restore the sky</strong> undoes everything, and so does reloading the page.</p>
+                    <p class="try"><strong>Try this:</strong> visit Saturn and press <kbd>X</kbd>. Then eat the Sun, and look at what is left of Earth.</p>
+                </article>
+                <article>
+                    <h3>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0ZM8 5.500H5V7a3 3 0 0 0 3 3M16 5.500h3V7a3 3 0 0 1-3 3M12 13v4M8.500 20h7M10 17h4v3h-4Z"/></svg>
+                        Challenges <button class="small" data-open="challenges">Pick a challenge</button>
+                    </h3>
+                    <p>Five short games with the sky weapons. Click or tap where you want to shoot, and drag the sky to look around. Each gives up to three stars, and your best results stay in this browser.</p>
+                    <dl class="keys">
+                        <div><dt>Lights out in Orion</dt><dd>Make its seven main stars disappear with five Skyeaters. Click between two stars, so that one hole swallows both.</dd></div>
+                        <div><dt>Slice the Big Dipper</dt><dd>Cut its seven stars out of the sky with five cuts. Wait until the turning line fits.</dd></div>
+                        <div><dt>Chain reaction</dt><dd>You have three torpedoes. Look for a crowd of giant stars, marked with orange rings, and start the longest chain of explosions.</dd></div>
+                        <div><dt>Planet hunt</dt><dd>Find and eat the Sun, the Moon and seven planets in one minute. The arrows show the way.</dd></div>
+                        <div><dt>Save Earth</dt><dd>Shoot the falling rocks before they arrive, those with a red ring first. Hits in a row give more points. Earth can take two hits, but not three.</dd></div>
+                    </dl>
+                </article>
+                <article>
+                    <h3>More to do</h3>
+                    <dl class="keys">
+                        <div><dt><button class="small" data-open="tonight">Tonight</button></dt><dd>What you can see from your home base tonight, and when it looks best</dd></div>
+                        <div><dt><button class="small" data-open="events">Events</button></dt><dd>Eclipses, meteor showers and planets that meet, each as a film</dd></div>
+                        <div><dt><button class="small" data-open="tours">Tours</button></dt><dd>Sit back while the camera flies from place to place and tells you what you see</dd></div>
+                        <div><dt><button class="small" data-open="satellites">Satellites</button></dt><dd>The Space Station and thousands of others, and when they pass over you</dd></div>
+                        <div><dt><button class="small" data-open="point">Point</button></dt><dd>Hold up your phone, and the app names what you are facing</dd></div>
+                    </dl>
+                </article>
+            </section>
 
-            <h3>Eclipses and sky events</h3>
-            <p><strong>Events</strong> lists eclipses, meteor showers, planets that meet and evenings with many planets, starting at the shown time. Click one to read what your home base will see, then press Watch. The player runs through it with captions. Drag its timeline to jump, press <strong>Space</strong> to pause, and <strong>Done</strong> or <strong>Escape</strong> to return to where you were.</p>
-            <ul>
-                <li><strong>For example:</strong> open Events, scroll to "Total eclipse over Texas" and watch it from Dallas. Zoom in just before totality to see the diamond ring.</li>
-                <li><strong>On a trip?</strong> Set the home base to your destination to see which eclipses and showers you could catch there.</li>
-            </ul>
+            <section id="helpGuide" class="help-page" role="tabpanel" aria-labelledby="helpTabGuide" tabindex="0" hidden>
+                <details open>
+                    <summary>Things to try</summary>
+                    <ul>
+                        <li><strong>See what is up tonight:</strong> choose your home base, press Now and open Tonight.</li>
+                        <li><strong>See Saturn's rings or the phase of the Moon:</strong> search for it and press <kbd>Z</kbd>.</li>
+                        <li><strong>See our galaxy from outside:</strong> pick Milky Way under Places to visit, then move closer to dive in. The flat disk opens up into clouds of stars and dust.</li>
+                        <li><strong>See the moons race around Jupiter:</strong> visit Jupiter, pick 1 hr/sec and press play. Their shadows cross the clouds.</li>
+                        <li><strong>See Mars turn back:</strong> search for Mars, pick 1 week/sec and press play. The stars drift one way, then reverse for a while.</li>
+                        <li><strong>Watch the Moon's month:</strong> search for Moon and play at 1 day/sec. It circles the whole sky in about 27 days.</li>
+                        <li><strong>Find your birthday constellation:</strong> search for the Sun and set the date to your birthday. It is often one constellation before your zodiac sign, because Earth's axis has slowly turned since the signs were named.</li>
+                    </ul>
+                </details>
+                <details>
+                    <summary>Tonight's sky</summary>
+                    <p><strong>Tonight</strong> lists what you can see from your home base: the Moon and planets, bright stars, clusters and galaxies. Each curve shows how high something stands from sunset to sunrise. The yellow line is the shown time, the dashed one the best moment. Click a name to see where to look, with the horizon on.</p>
+                    <ul>
+                        <li><strong>For example:</strong> choose your city as home base, press Now, open Tonight and click "Best hour" to see what the sky will look like then.</li>
+                        <li><strong>Planning a trip?</strong> Change the home base and the date first. The list follows.</li>
+                    </ul>
+                </details>
+                <details>
+                    <summary>Eclipses and sky events</summary>
+                    <p><strong>Events</strong> lists eclipses, meteor showers, planets that meet and evenings with many planets, starting at the shown time. Click one to read what your home base will see, then press Watch. The film runs through it with captions. Drag its timeline to jump.</p>
+                    <ul>
+                        <li><strong>For example:</strong> open Events, scroll to "Total eclipse over Texas" and watch it from Dallas. Zoom in just before totality to see the diamond ring.</li>
+                        <li><strong>On a trip?</strong> Set the home base to your destination to see which eclipses and showers you could catch there.</li>
+                    </ul>
+                </details>
+                <details>
+                    <summary>Satellites and the Space Station</summary>
+                    <p><strong>Satellites</strong> tells where the Space Station, Tiangong and Hubble are, and when they next pass over your home base. Press <strong>Watch</strong> to see a pass in advance, with its path across the sky. <strong>Fly there</strong> takes you to the station.</p>
+                    <ul>
+                        <li><strong>For example:</strong> choose your city as home base, open Satellites and look for a pass that is "as bright as Venus". Go outside a few minutes earlier and look where it comes up. It is a bright, steady star that crosses the sky in about five minutes. A plane blinks, the station does not.</li>
+                        <li><strong>See a sunrise in orbit:</strong> fly to the station, choose 1 min/sec and press play.</li>
+                        <li><strong>How crowded is it up there?</strong> Choose Starlink under "Satellites around Earth" and click a dot to see its name.</li>
+                    </ul>
+                    <p>The orbits come from celestrak.org when you open the panel. They only hold for a few weeks around today, so satellites disappear on other dates.</p>
+                </details>
+                <details>
+                    <summary>Point your phone at the sky</summary>
+                    <p>On a phone, press <strong>Point</strong>, then Start, and hold it up. The map turns with the phone and names what is in the ring. It shows the sky of your home base, so choose your own city first.</p>
+                    <ul>
+                        <li><strong>For example:</strong> you see a bright light in the evening and wonder what it is. Point at it, and read the name.</li>
+                        <li><strong>By day and through the ground:</strong> find out where the Moon is right now, or which stars are below your feet.</li>
+                        <li><strong>The sky does not fit?</strong> Drag it until one star you know is in place. Phone compasses are often off by 5 to 10 degrees.</li>
+                    </ul>
+                </details>
+                <details>
+                    <summary>Pictures and links</summary>
+                    <p><strong>Share</strong> copies a link to exactly what you see, including place, direction and time. It also saves pictures up to 7680 × 4320, with or without names and lines.</p>
+                    <ul>
+                        <li><strong>For example:</strong> fly to Saturn, turn until you like the view, switch off the names and save a wallpaper for your screen or phone.</li>
+                    </ul>
+                </details>
+                <details>
+                    <summary>Sound</summary>
+                    <p>Press <strong>Sound</strong> or <kbd>M</kbd> to turn it on or off. The volume is under View Options, where you can also keep only the sound of space or only the weapons.</p>
+                    <ul>
+                        <li><strong>Black holes:</strong> fly close to one, or zoom in on it. The abyss throbs and tones fall without end. You also hear a clock from far away. It ticks faster the closer you get, because your own time slows down.</li>
+                        <li><strong>Also worth a visit:</strong> the Sun, which roars, and a fast flight between the stars.</li>
+                    </ul>
+                    <p>Real space is silent. This is imagined.</p>
+                </details>
+                <details>
+                    <summary>Home base and horizon</summary>
+                    <p>Your home base is the spot on Earth that Tonight, Events and Satellites are made for, and where flights start. At first it is a city in your time zone. Change it under <strong>Home base on Earth</strong>, choose <strong>Use my location</strong>, or click a spot on Earth from space and press the button that appears.</p>
+                    <p><strong>Horizon at home base</strong> darkens the part of the sky map that is below the ground there.</p>
+                </details>
+                <details>
+                    <summary>Time</summary>
+                    <ul>
+                        <li><strong>Live:</strong> the map follows the real clock until you change the time. Press Now to go back.</li>
+                        <li><strong>Year, Month, Day and so on:</strong> step by one of them</li>
+                        <li><strong>◀◀ and ▶▶:</strong> play at 10 times the selected speed</li>
+                        <li><strong>Timezone:</strong> sets the zone for the clock and for the date and time boxes</li>
+                    </ul>
+                </details>
+            </section>
 
-            <h3>Satellites and the Space Station</h3>
-            <p><strong>Satellites</strong> tells where the Space Station, Tiangong and Hubble are, and when they next pass over your home base. Press <strong>Watch</strong> to see a pass in advance, with its path across the sky. <strong>Fly there</strong> takes you to the station. Drag to circle around it, scroll to move closer.</p>
-            <ul>
-                <li><strong>For example:</strong> choose your city as home base, open Satellites and look for a pass that is "as bright as Venus". Go outside a few minutes earlier and look where it comes up. It is a bright, steady star that crosses the sky in about five minutes. A plane blinks, the station does not.</li>
-                <li><strong>See a sunrise in orbit:</strong> fly to the station, choose <em>1 min/sec</em> and press play.</li>
-                <li><strong>How crowded is it up there?</strong> Choose Starlink under "Satellites around Earth" and click a dot to see its name.</li>
-            </ul>
-            <p>The orbits come from celestrak.org when you open the panel. They only hold for a few weeks around today, so satellites disappear on other dates.</p>
+            <section id="helpAbout" class="help-page" role="tabpanel" aria-labelledby="helpTabAbout" tabindex="0" hidden>
+                <h3>Who made this</h3>
+                <p>Constellation Viewer is made by <strong>Kostia</strong> (<a href="https://github.com/bhbmaster" target="_blank" rel="noopener">bhbmaster</a>) together with <strong>Claude</strong>, the AI assistant from <a href="https://claude.com" target="_blank" rel="noopener">Anthropic</a>. It is free, without ads or trackers, and the code is open source under the MIT License.</p>
+                <p class="muted">Version: <span class="app-version"></span></p>
+                <div class="buttons">
+                    <a class="button" href="https://github.com/bhbmaster/constellation-viewer" target="_blank" rel="noopener">See it on GitHub</a>
+                    <a class="button" href="https://github.com/bhbmaster/constellation-viewer/issues" target="_blank" rel="noopener">Report a problem or share an idea</a>
+                    <a class="button" href="https://github.com/bhbmaster/constellation-viewer/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What is new</a>
+                </div>
 
-            <h3>Guided tours</h3>
-            <p><strong>Tours</strong> flies you from place to place and tells you what you see. Press <strong>Space</strong> to pause and look around, <strong>N</strong> and <strong>B</strong> for the next and previous stop, and <strong>Escape</strong> to go back to where you were. Turn on the sound for the full effect.</p>
+                <h3>What is real</h3>
+                <p>The sky map shows the half of the sky around the point you look at, with north up and east to the left, as you see it when you look up. Stars and positions are real. Planets, galaxies and nebulae are artistic drawings, and they are much larger than in the real sky, where most would be tiny dots. The phases of the Moon and planets follow the real direction of the Sun. Black holes cannot be seen like this from Earth: the map shows how light would bend around one up close.</p>
+                <p>In space, sizes and distances are real, except for the glow of small and distant things. The surfaces of the Sun, the planets and most large moons are maps made from photos of space probes and telescopes. Parts that no probe has seen, smaller moons and the outside of our galaxy are drawn by formulas. Distances of many faint stars are only roughly known.</p>
+                <p>Between 1800 and 2100, our Moon and the planets are where NASA's tables put them, to within a tiny part of a degree. In other centuries planets can be off by half a degree, and after the year 3000 they are only a guess. The moons of other planets are best between 1950 and 2050.</p>
 
-            <h3>Point your phone at the sky</h3>
-            <p>On a phone, press <strong>Point</strong>, then Start, and hold it up. The map turns with the phone and names what is in the ring. It shows the sky of your home base, so choose your own city first.</p>
-            <ul>
-                <li><strong>For example:</strong> you see a bright light in the evening and wonder what it is. Point at it, and read the name.</li>
-                <li><strong>By day and through the ground:</strong> find out where the Moon is right now, or which stars are below your feet.</li>
-                <li><strong>The sky does not fit?</strong> Drag it until one star you know is in place. Phone compasses are often off by 5 to 10 degrees.</li>
-            </ul>
+                <h3>Where the data comes from</h3>
+                <p>Stars: ESA's Hipparcos mission and <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a>. Orbits: NASA's Jet Propulsion Laboratory, and <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> for satellites. Maps of the Sun and planets: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), with corrected colors. Maps of the moons: NASA, JPL, Space Science Institute, Lunar and Planetary Institute, and the US Geological Survey. The <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">notices</a> list every source.</p>
+            </section>
 
-            <h3>Pictures and links</h3>
-            <p><strong>Share</strong> copies a link to exactly what you see, including place, direction and time. It also saves pictures up to 7680 × 4320, with or without names and lines. Press <strong>H</strong> to hide all panels.</p>
-
-            <h3>Sound</h3>
-            <p>Press <strong>Sound</strong> or <strong>M</strong> to turn it on or off. Volume is under View Options, where you can also keep only the sound of space or only the weapons.</p>
-            <ul>
-                <li><strong>Black holes:</strong> fly close to one, or zoom in on it. The abyss throbs and tones fall without end. You also hear a clock from far away. It ticks faster the closer you get, because your own time slows down.</li>
-                <li><strong>Also worth a visit:</strong> the Sun, which roars, and a fast flight between the stars.</li>
-            </ul>
-            <p>Real space is silent. This is imagined.</p>
-
-            <h3>Objects and shortcuts</h3>
-            <ul>
-                <li><strong>Click an object:</strong> show its name, brightness and position</li>
-                <li><strong>Double-click an object, or pick a search result:</strong> follow it</li>
-                <li><strong>Z, or Zoom in under the object details:</strong> fly up close to the selected object</li>
-                <li><strong>U or Esc:</strong> stop following. Dragging does too.</li>
-                <li><strong>Space:</strong> play or pause time</li>
-                <li><strong>M:</strong> sound on or off</li>
-                <li><strong>?:</strong> show or hide this help</li>
-            </ul>
-
-            <h3>Flying through space</h3>
-            <p>Press <strong>Fly into space</strong> (or G) to take off from your home base on Earth. To go straight to a place, pick it under <strong>Places to visit</strong>.</p>
-            <ul>
-                <li><strong>Circling and flying freely:</strong> while you visit a place, dragging circles around it. After you move away with the keys, dragging looks around instead.</li>
-                <li><strong>Double-click an object, or select it and press Z:</strong> fly there</li>
-                <li><strong>G:</strong> back to the sky map</li>
-            </ul>
-            <p>Your speed depends on the space around you: slow near a moon, thousands of light years per second between galaxies. The panel at the top right shows it.</p>
-
-            <h3>Sky weapons</h3>
-            <p>Open <strong>Sky weapons</strong> at the bottom left. The crosshair shows where a shot lands, and its circle how much it reaches. They work on the map and in space.</p>
-            <ol>
-                <li>Choose a weapon, or press 1 to 5.</li>
-                <li>Click something to select it as the target. With nothing selected, the shot goes to the middle of the picture, as far as <strong>Distance</strong> says.</li>
-                <li>Press <strong>Fire</strong> or X.</li>
-            </ol>
-            <ul>
-                <li><strong>Skyeater:</strong> a black hole eats everything inside the circle and collapses. Light from behind it no longer gets through, so that part of the sky stays empty.</li>
-                <li><strong>Supernova torpedo:</strong> blows things up and leaves a nebula you can visit.</li>
-                <li><strong>Gamma slicer:</strong> cuts a long slit into the sky. Its line turns, so press X when it fits.</li>
-                <li><strong>Star twister:</strong> swirls the stars, with their constellations.</li>
-                <li><strong>Genesis seed:</strong> grows a new star cluster.</li>
-            </ul>
-            <p>A short distance, such as 5 light years, hides every star behind the blast. A long one reaches only the far stars. <strong>Restore the sky</strong> undoes everything, and so does reloading the page.</p>
-            <p><strong>Chain reactions:</strong> giant stars explode when they are hit, and set off every other giant within 70 light years.</p>
-
-            <h3>Challenges</h3>
-            <p>Press <strong>Challenges</strong> in the weapons panel for five short games with points. Click or tap where you want to shoot. Drag the sky to look around. You can win up to three stars in each, and your best results stay in this browser. <strong>Escape</strong> or Done brings back the sky as it was.</p>
-            <ul>
-                <li><strong>A good start:</strong> Lights out in Orion. Click between two stars, so that one black hole swallows both.</li>
-                <li><strong>For the longest chain:</strong> look where many giant stars are close together, not where they are bright.</li>
-                <li><strong>To save Earth:</strong> shoot the rocks with a red ring first. Every miss ends your row of hits.</li>
-            </ul>
-
-            <h3>Home base</h3>
-            <p>Your home base is the spot on Earth where flights start. At first it is a city in your time zone. Change it under <strong>Home base on Earth</strong>, choose <strong>Use my location</strong>, or click a spot on Earth from space and press the button that appears. On the map, <strong>Horizon at home base</strong> darkens the part of the sky that is below the ground there.</p>
-
-            <h3>Time</h3>
-            <ul>
-                <li><strong>Live:</strong> the map follows the real clock until you change the time. Press Now to go back.</li>
-                <li><strong>Step buttons:</strong> move by one second up to one year</li>
-                <li><strong>◀◀ and ▶▶:</strong> play at 10 times the selected speed</li>
-                <li><strong>Timezone:</strong> sets the zone for the clock and for the date and time boxes</li>
-            </ul>
-
-            <h3>Things to try</h3>
-            <ul>
-                <li><strong>Visit a black hole:</strong> search for "black hole" and pick one, such as Sagittarius A* in the center of our galaxy.</li>
-                <li><strong>Eat Saturn:</strong> visit Saturn, open Sky weapons and press X. Then eat the Sun, and look at what is left of Earth.</li>
-                <li><strong>See our galaxy from outside:</strong> pick Milky Way under Places to visit, then move closer to dive in. The flat disk opens up into clouds of stars and dust.</li>
-                <li><strong>Watch constellations fall apart:</strong> look at the Big Dipper in Ursa Major, pick 1,000 years/sec and press play. Each star travels its own way (its proper motion).</li>
-                <li><strong>See the moons race around Jupiter:</strong> visit Jupiter, pick 1 hr/sec and press play. Their shadows cross the clouds.</li>
-                <li><strong>See what is up tonight:</strong> choose your home base, switch on its horizon and press Now.</li>
-                <li><strong>See Saturn's rings or the phase of the Moon:</strong> search for it and press Z.</li>
-                <li><strong>See Mars turn back:</strong> search for Mars, pick 1 week/sec and press play. The stars drift one way, then reverse for a while.</li>
-                <li><strong>Watch the Moon's month:</strong> search for Moon and play at 1 day/sec. It circles the whole sky in about 27 days.</li>
-                <li><strong>Find your birthday constellation:</strong> search for the Sun and set the date to your birthday. It is often one constellation before your zodiac sign, because Earth's axis has slowly turned since the signs were named.</li>
-            </ul>
-
-            <h3>About the sky view</h3>
-            <p>The map shows the half of the sky around the point you look at, with north up and east to the left, as you see it when you look up. It is the same for everyone on Earth. It does not show your horizon, so some objects may be below it.</p>
-            <p>Stars and positions are real. Planets, galaxies and nebulae are artistic drawings, and they are much larger than in the real sky, where most would be tiny dots. The phases of the Moon and planets follow the real direction of the Sun. Black holes cannot be seen like this from Earth: the map shows how light would bend around one up close.</p>
-            <p>In space, sizes and distances are real, except for the glow of small and distant things. The surfaces of the Sun, the planets and most large moons are maps made from photos of space probes and telescopes. Parts that no probe has seen, smaller moons and the outside of our galaxy are drawn by formulas. Distances of many faint stars are only roughly known.</p>
-            <p>Planet positions follow NASA JPL's approximate orbits and are best between 1800 and 2050. Moons are best between 1950 and 2050.</p>
-
-            <h3>Credits</h3>
-            <p>Maps of the Sun and planets: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), with corrected colors. Maps of the moons: NASA, JPL, Space Science Institute, Lunar and Planetary Institute, and the US Geological Survey. All sources are in the <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">notices</a>.</p>
-
-            <button id="closeHelp">Close Help</button>
+            <footer>
+                <span>Made by Kostia (<a href="https://github.com/bhbmaster" target="_blank" rel="noopener">bhbmaster</a>) and Claude</span>
+                <a href="https://github.com/bhbmaster/constellation-viewer" target="_blank" rel="noopener">GitHub</a>
+                <span class="app-version"></span>
+            </footer>
         </div>
     </div>
 

@@ -335,6 +335,7 @@ export function setupEvents(starMap, explore, player) {
     let start = null; // beginning of the page, or null to follow the shown time
     let opened = null; // key of the event whose details are open
     let cache = { key: '', events: [] };
+    let shown = {}; // {home, time} of the list on the screen
 
     const keyOf = event => `${event.type} ${Math.round(event.time / DAY)} ${event.part ?? event.planets?.join() ?? ''}`;
     const run = (action) => {
@@ -364,6 +365,7 @@ export function setupEvents(starMap, explore, player) {
         const from = start ?? starMap.currentDate.getTime() - 0.5 * DAY;
         const to = from + YEARS[family] * 365.25 * DAY;
         const key = [family, homeBase.name, Math.round(from / DAY)].join();
+        shown = { home: homeBase, time: from };
         if (cache.key !== key) cache = { key, events: findEvents(solarSystem, homeBase, from, to, family || null) };
 
         const zone = clockOf(starMap).zone;
@@ -400,7 +402,11 @@ export function setupEvents(starMap, explore, player) {
     const feature = { id: 'events', label: 'Events', title: 'Eclipses and sky events', hint: 'Eclipses, meteor showers and planets that meet', render, onClose: () => { start = null; } };
     explore.add(feature);
     starMap.onChange(() => {
-        if (explore.current === feature && start === null && Math.abs(starMap.currentDate.getTime() - 0.5 * DAY - Number(cache.key.split(',').pop()) * DAY) > 1.5 * DAY) explore.refresh();
+        if (explore.current !== feature) return;
+        const isOld = start === null && Math.abs(starMap.currentDate.getTime() - 0.5 * DAY - shown.time) > 1.5 * DAY;
+        if (shown.home !== starMap.homeBase) explore.refresh();
+        else if (isOld && starMap.isPlaying) explore.refreshLater();
+        else if (isOld) explore.refresh();
     });
     return guide;
 }

@@ -44,9 +44,9 @@ starMap.followObject({ name: 'Mars', type: 'planet' });
 | `getSystem(date)` | Sun, planets and moons in 3D: `{ name, type, parent, position, radius, flat, axes, color }`, in AU from the Sun |
 | `getOrbit(name, date)` | Points of an orbit in AU, around the Sun or the planet of a moon |
 
-Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions and the planets within half an arcminute. Accuracy drops slowly outside those years.
+Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions and the planets within half an arcminute. In other centuries the planets are within about half a degree, until the year 3000.
 
-`getMoonVector(days)` and `getEarth(days)` give positions as vectors, for days since J2000. `src/utils/Ephemeris.js` calculates them: an ellipse for each planet (`Orbits.js`) plus corrections from `src/data/EphemerisTerms.js`, which `scripts/build-planets.mjs` fits to NASA JPL Horizons for 1800 to 2100. `deltaT(year)` is the difference between uniform time and the clocks of the turning Earth.
+`getMoonVector(days)` and `getEarth(days)` give positions as vectors, for days since J2000. `src/utils/Ephemeris.js` calculates them: an ellipse for each planet (`Orbits.js`) plus corrections from `src/data/EphemerisTerms.js`, which `scripts/build-planets.mjs` fits to NASA JPL Horizons for 1800 to 2100. Outside those years it changes over to `LONG_ORBITS`, JPL's own table for 3000 BC to 3000 AD. `deltaT(year)` is the difference between uniform time and the clocks of the turning Earth.
 
 ## The sky above a place (`src/utils/Horizon.js`)
 
@@ -92,7 +92,17 @@ A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at:
 
 ## Panels (`src/components/Explore.js`)
 
-`explore.add({ id, label, title, hint, render(body), onClose })` adds a button and its panel. `render` fills the panel each time it opens and on `explore.refresh()`. `starMap.onChange(listener)` is called when the time or the home base changes.
+`explore.add({ id, label, title, hint, render(body), onClose })` adds a button and its panel. `render` fills the panel each time it opens and on `explore.refresh()`. `explore.refreshLater()` does the same once time stands still, for lists that take long to make. `starMap.onChange(listener)` is called when the time or the home base changes.
+
+`main.css` has three layouts: one for large windows, one for phones held upright and one for phones on their side. `SMALL` and `UPRIGHT` in `src/utils/Dom.js` name the same window sizes for the code.
+
+## Help (`src/components/Help.js`)
+
+The text of the four pages is in `index.html`. `starMap.help.toggle(show)` opens or closes the window and `turnTo(index)` turns to a page. A button with `data-open` leads to a part of the app; `setupHelp` lists the names it knows. Please keep the pages up to date when you add a key, a weapon or a challenge. A test checks the last two.
+
+## Home base (`src/components/HomeBase.js`)
+
+The first home base is one of `CITIES` in `src/data/Earth.js`, in the visitor's own time zone. For zones without such a city, `placeInZone(timeZone, cities)` in `src/data/Zones.js` has a place. `nearestCity(timeZone)` returns the result.
 
 ## Links and pictures (`src/components/Share.js`)
 

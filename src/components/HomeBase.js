@@ -1,5 +1,6 @@
 // The spot on Earth that the sky is seen from and that flights start from
 import { CITIES } from '../data/Earth.js';
+import { placeInZone } from '../data/Zones.js';
 
 const STORAGE_KEY = 'homeBase';
 const HERE = 'here';
@@ -13,6 +14,10 @@ export function formatPlace({ latitude, longitude }) {
     return `${Math.abs(latitude).toFixed(1)}° ${latitude < 0 ? 'S' : 'N'}, ${Math.abs(longitude).toFixed(1)}° ${longitude < 0 ? 'W' : 'E'}`;
 }
 
+/** A city in the time zone of this device */
+export const nearestCity = (timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) =>
+    placeInZone(timeZone, CITIES) ?? CITIES.find(({ name }) => name === 'London');
+
 /** The last chosen place, otherwise a city in the time zone of this device */
 export function loadHomeBase() {
     try {
@@ -21,8 +26,7 @@ export function loadHomeBase() {
     } catch {
         // Storage can be blocked or hold something else
     }
-    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-    return CITIES.find(city => city.zone === timeZone) ?? CITIES.find(city => city.name === 'London');
+    return nearestCity();
 }
 
 /**
@@ -32,6 +36,9 @@ export function loadHomeBase() {
 export function setupHomeBase(starMap) {
     const menu = document.getElementById('homeSelect');
     if (!menu) return;
+    const nearest = nearestCity();
+    const places = CITIES.includes(nearest) ? CITIES : [...CITIES, nearest].sort((a, b) => a.name.localeCompare(b.name));
+    const find = wanted => places.find(({ name }) => name === wanted);
     const addOption = (value, text) => {
         const option = document.createElement('option');
         option.value = value;
@@ -41,10 +48,10 @@ export function setupHomeBase(starMap) {
     };
     const custom = addOption(CUSTOM, '');
     addOption(HERE, 'Use my location');
-    for (const { name } of CITIES) addOption(name, name);
+    for (const { name } of places) addOption(name, name);
 
     const show = (place) => {
-        const listed = CITIES.some(city => city.name === place.name);
+        const listed = Boolean(find(place.name));
         custom.hidden = listed;
         custom.textContent = listed ? '' : place.name;
         menu.value = listed ? place.name : CUSTOM;
@@ -64,13 +71,15 @@ export function setupHomeBase(starMap) {
         const { value } = menu;
         menu.blur();
         if (value !== HERE) {
-            const city = CITIES.find(({ name }) => name === value);
+            const city = find(value);
             if (city) starMap.setHomeBase(city);
             return;
         }
         show(starMap.homeBase); // until the browser answers
+        const giveUp = () => starMap.showNotice('Your location is not available. Pick a city instead.');
+        if (!navigator.geolocation) giveUp();
         navigator.geolocation?.getCurrentPosition(({ coords }) => {
             starMap.setHomeBase({ name: 'My location', latitude: coords.latitude, longitude: coords.longitude });
-        }, () => starMap.showNotice('Your location is not available. Pick a city instead.'));
+        }, giveUp);
     });
 }

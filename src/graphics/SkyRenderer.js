@@ -533,7 +533,6 @@ export class SkyRenderer {
         gl.bindVertexArray(null);
     }
 
-    /** Lower the resolution on slow graphics hardware. Returns false at the lowest setting. */
     /** Whether the graphics hardware has reset itself */
     get isLost() {
         return this.gl.isContextLost();
@@ -553,6 +552,7 @@ export class SkyRenderer {
         await new Promise(resolve => setTimeout(resolve, this.bodies ? 650 : 0)); // new maps fade in
     }
 
+    /** Lower the resolution on slow graphics hardware. Returns false at the lowest setting. */
     reduceQuality() {
         if (this.quality <= 0.5) return false;
         this.quality = Math.max(0.5, this.quality * 0.8);

@@ -101,6 +101,17 @@ describe('watching them', () => {
         telescope.zoom(1);
         expect(telescope.field).toBeCloseTo(2 / Math.E);
         expect(telescope.isTouched).toBe(true);
+        expect(telescope.status.at(-1)).toBe('Width of the view: 44 arcminutes');
+        telescope.zoom(-9);
+        expect(telescope.status.at(-1)).toBe('Width of the view: 110°');
+
+        // Far past the point overhead, and a little back: the view follows at once
+        telescope.turn(0, 5);
+        telescope.point(camera, date, find('Earth'), [0, 0, 0]);
+        expect(dot(camera.axes.forward, up)).toBeCloseTo(1, 4);
+        telescope.turn(0, -0.2);
+        telescope.point(camera, date, find('Earth'), [0, 0, 0]);
+        expect(dot(camera.axes.forward, up)).toBeCloseTo(Math.cos(0.2), 3);
     });
 
     test('the Moon turns red in the shadow of Earth', () => {

@@ -218,8 +218,7 @@ export class BodyRenderer {
     }
 }
 
-/** Our Sun is drawn in its familiar warm colour. Other stars multiply it with their own. */
-/** Color of a star, compared with the Sun. Cool stars glow orange and red. */
+/** Color of a star. Our Sun is drawn in its familiar warm color, and cooler stars glow orange and red compared with it. */
 function sunTint(color, kelvin = 5772) {
     if (color === '#FFFF00') return [1, 1, 1];
     const tint = toLight(color).map((v, i) => v * [1.1, 1.9, 4][i]);
