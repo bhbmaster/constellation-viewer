@@ -35,9 +35,12 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 - Visit eight planets and 20 moons, wrapped in maps made from photos of space probes. Moons cast shadows on their planets, clouds cast shadows on Earth, and cities light up at night.
 - Get close to a black hole. Its gravity bends the light of everything behind it, so you see the far side of its disk above and below it, as in the film *Interstellar*.
 - Circle a nebula and fly right through it. Nebulae are clouds with real depth, lit by the young stars inside them, so each side looks different.
+- See the galaxies next door from any side, from the thin edge of the Sombrero to the arms of Andromeda, and fly between the thousands of stars of a globular cluster.
 - Dive through the Milky Way. Its disk has real depth, with dust lanes, glowing clouds and 45,000 single stars.
 
 ![The Orion Nebula from three sides](docs/images/nebula.jpg)
+
+![The Andromeda Galaxy from three sides](docs/images/galaxy.jpg)
 
 ### Break the sky, then fix it
 

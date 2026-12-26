@@ -5,6 +5,19 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.10.0] - 2026-12-26
+
+### Added
+- Details of real galaxies: the dust ring of the Sombrero, the red gas that streams out of the Cigar, and the small companion of the Whirlpool
+- The Pleiades glow in blue veils, the Double Cluster is two clusters, and the clusters of a genesis seed are born in gas
+
+### Changed
+- Galaxies are real disks with depth. Seen from the edge they are thin, from above their arms open up, and dust hides the far side of their middle. They used to be flat pictures that turned with the camera
+- Star clusters are made of single stars that move past each other as you circle them. Globular clusters have 9,000, packed closer toward the middle, and you can fly between them
+
+### Fixed
+- Galaxies point the right way in space when the camera is tilted
+
 ## [3.9.0] - 2026-12-26
 
 ### Changed
