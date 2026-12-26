@@ -1,12 +1,12 @@
 {
   "name": "constellation-viewer",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Interactive Star Map & Constellation Viewer with real-time astronomical calculations",
   "main": "src/main.js",
   "type": "module",
   "scripts": {
     "dev": "npx http-server src -p 8000 -o --cors",
-    "build": "mkdir -p dist && cp -r src/* dist/",
+    "build": "node scripts/build.mjs",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -14,8 +14,7 @@
     "lint:fix": "eslint src/ --fix",
     "serve": "npx http-server src -p 8000 -o --cors",
     "start": "npm run serve",
-    "clean": "rm -rf dist/",
-    "prebuild": "npm run clean"
+    "clean": "rm -rf dist/"
   },
   "keywords": [
     "astronomy",
@@ -42,7 +41,7 @@
     "jest-environment-jsdom": "^30.1.2"
   },
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=20.0.0"
   },
   "repository": {
     "type": "git",

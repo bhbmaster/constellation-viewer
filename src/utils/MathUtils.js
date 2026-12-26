@@ -1,33 +1,27 @@
 // Mathematical utilities
-import { CONSTANTS } from './Constants.js';
 
 export class MathUtils {
     /**
-     * Get star size based on magnitude
-     * @param {number} magnitude - Star magnitude
-     * @returns {number} Star size in pixels
+     * Get star size based on magnitude. Magnitude is logarithmic, so size falls off smoothly.
+     * @param {number} magnitude - Star magnitude (lower is brighter)
+     * @returns {number} Star radius in pixels
      */
     static getStarSize(magnitude) {
-        if (magnitude < 1) return 6;
-        if (magnitude < 2) return 4;
-        if (magnitude < 3) return 3;
-        if (magnitude < 4) return 2;
-        if (magnitude < 5) return 1.5;
-        return 1;
+        return Math.max(0.7, Math.min(4.6, 3.1 * Math.pow(10, -0.11 * magnitude)));
     }
 
     /**
-     * Get star color based on magnitude (simplified spectral type)
-     * @param {number} magnitude - Star magnitude
+     * Get a star's real tint from its B-V colour index
+     * @param {number} bv - B-V colour index (about -0.3 for blue stars, 2 for red ones)
      * @returns {string} Color hex string
      */
-    static getStarColor(magnitude) {
-        const colors = CONSTANTS.COLORS.STAR;
-        if (magnitude < 0) return colors.VERY_BRIGHT;
-        if (magnitude < 1) return colors.BRIGHT;
-        if (magnitude < 2) return colors.MEDIUM;
-        if (magnitude < 3) return colors.DIM;
-        return colors.FAINT;
+    static getStarColor(bv) {
+        if (bv < -0.1) return '#AABFFF';
+        if (bv < 0.15) return '#D5E0FF';
+        if (bv < 0.45) return '#F9F5FF';
+        if (bv < 0.8) return '#FFF4E8';
+        if (bv < 1.2) return '#FFDDB4';
+        return '#FFBB7B';
     }
 
     /**
@@ -39,17 +33,6 @@ export class MathUtils {
      */
     static clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
-    }
-
-    /**
-     * Linear interpolation
-     * @param {number} a - Start value
-     * @param {number} b - End value
-     * @param {number} t - Interpolation factor (0-1)
-     * @returns {number} Interpolated value
-     */
-    static lerp(a, b, t) {
-        return a + (b - a) * t;
     }
 
     /**
@@ -68,54 +51,5 @@ export class MathUtils {
      */
     static radToDeg(radians) {
         return radians * 180 / Math.PI;
-    }
-
-    /**
-     * Calculate distance between two points
-     * @param {number} x1 - First point x
-     * @param {number} y1 - First point y
-     * @param {number} x2 - Second point x
-     * @param {number} y2 - Second point y
-     * @returns {number} Distance
-     */
-    static distance(x1, y1, x2, y2) {
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        return Math.sqrt(dx * dx + dy * dy);
-    }
-
-    /**
-     * Throttle function calls
-     * @param {Function} func - Function to throttle
-     * @param {number} limit - Time limit in ms
-     * @returns {Function} Throttled function
-     */
-    static throttle(func, limit) {
-        let inThrottle;
-        return function() {
-            const args = arguments;
-            const context = this;
-            if (!inThrottle) {
-                func.apply(context, args);
-                inThrottle = true;
-                setTimeout(() => inThrottle = false, limit);
-            }
-        };
-    }
-
-    /**
-     * Debounce function calls
-     * @param {Function} func - Function to debounce
-     * @param {number} wait - Wait time in ms
-     * @returns {Function} Debounced function
-     */
-    static debounce(func, wait) {
-        let timeout;
-        return function() {
-            const context = this;
-            const args = arguments;
-            clearTimeout(timeout);
-            timeout = setTimeout(() => func.apply(context, args), wait);
-        };
     }
 }

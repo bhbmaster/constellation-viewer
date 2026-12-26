@@ -1,11 +1,31 @@
 // Main star map rendering and interaction engine
 import { SolarSystem } from './SolarSystem.js';
-import { ObjectSearch } from './ObjectSearch.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
-import { CONSTELLATION_DATA, BRIGHT_STARS, DEEP_SKY_OBJECTS } from '../data/ConstellationData.js';
+import { CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/ConstellationData.js';
+
+const DISPLAY_OPTIONS = [
+    'showConstellations', 'showPlanets', 'showMoon', 'showStarNames', 'showGrid', 'showDeepSky'
+];
+const TIME_UNITS = ['Year', 'Month', 'Day', 'Hour', 'Minute', 'Second'];
+const MOVING_TYPES = ['sun', 'moon', 'planet'];
+const TYPE_NAMES = {
+    globular: 'globular cluster', open: 'open cluster', dark: 'dark nebula'
+};
+
+/** True when a key press belongs to the focused form field rather than to the map */
+function isTyping(target) {
+    const tag = target?.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return tag === 'INPUT' && target.type !== 'checkbox';
+}
+
+const setText = (id, text) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = text;
+};
 
 export class StarMap {
     constructor() {
@@ -13,221 +33,211 @@ export class StarMap {
         if (!this.canvas) {
             throw new Error('Canvas element not found');
         }
-        
+
         this.ctx = this.canvas.getContext('2d');
         if (!this.ctx) {
             throw new Error('2D context not supported');
         }
 
         this.solarSystem = new SolarSystem();
-        this.objectSearch = new ObjectSearch(this);
 
-        // Current viewing parameters
-        this.currentDate = new Date();
+        // View
         this.viewCenter = { ra: 12, dec: 0 }; // RA in hours, Dec in degrees
         this.zoom = 1.0;
+        this.size = { width: 0, height: 0 }; // CSS pixels
         this.isDragging = false;
-        this.lastMousePos = { x: 0, y: 0 };
-        this.dragStartPos = { x: 0, y: 0 };
-        this.dragStartViewCenter = { ra: 0, dec: 0 };
 
-        // Playback parameters
+        // Time. While isLive is true the map follows the real clock.
+        this.currentDate = new Date();
+        this.isLive = true;
+        this.selectedTimezone = 'local';
+
+        // Playback
         this.isPlaying = false;
         this.playbackSpeed = 1; // seconds per real second
         this.playbackDirection = 1; // 1 for forward, -1 for reverse
-        this.playbackInterval = null;
 
-        // Following parameters
+        // Objects
         this.followingObject = null;
-        this.followingType = null; // 'star', 'planet', 'moon', 'sun'
+        this.selectedObject = null;
 
-        // Timezone handling
-        this.selectedTimezone = 'local';
+        for (const option of DISPLAY_OPTIONS) this[option] = true;
 
-        // Display options
-        this.showConstellations = true;
-        this.showPlanets = true;
-        this.showMoon = true;
-        this.showStarNames = true;
-        this.showGrid = true;
-        this.showDeepSky = true;
+        this.renderRequest = null;
+        this.labels = [];
 
-        // Performance optimization
-        this.positionCache = new Map();
-        this.lastRenderTime = 0;
-        this.performanceMonitor = {
-            renderTime: [],
-            frameRate: 0,
-            memoryUsage: 0
-        };
-
-        this.initializeCanvas();
-        this.setupEventListeners();
-        this.setupTimeControls();
-        this.updateDisplay();
-        this.startAnimation();
-    }
-
-    /**
-     * Initialize canvas and setup resize handling
-     */
-    initializeCanvas() {
         this.resizeCanvas();
-        window.addEventListener('resize', MathUtils.throttle(() => this.resizeCanvas(), 100));
+        window.addEventListener('resize', () => this.resizeCanvas());
+        this.setupPointerEvents();
+        this.setupKeyboardEvents();
+        this.setupControlEvents();
+        this.setupTimeControls();
+        this.setupPlaybackControls();
+        this.updateDisplay();
+
+        setInterval(() => this.tickClock(), 1000);
     }
 
+    // ---------------------------------------------------------------- View
+
     /**
-     * Resize canvas to fit window
+     * Fit the canvas to the window at the screen's full resolution
      */
     resizeCanvas() {
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-        this.positionCache.clear(); // Clear cache on resize
+        const ratio = window.devicePixelRatio || 1;
+        this.size = { width: window.innerWidth, height: window.innerHeight };
+        this.canvas.width = Math.round(this.size.width * ratio);
+        this.canvas.height = Math.round(this.size.height * ratio);
+        // Draw in CSS pixels; the browser canvas holds more pixels on high density screens
+        this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         this.render();
     }
 
     /**
-     * Setup all event listeners
+     * Convert RA/Dec to screen coordinates
+     * @returns {Object|null} Screen coordinates {x, y} or null if behind viewer
      */
-    setupEventListeners() {
-        this.setupMouseEvents();
-        this.setupKeyboardEvents();
-        this.setupControlEvents();
+    skyToScreen(ra, dec) {
+        return CoordinateUtils.skyToScreen(ra, dec, this.viewCenter, this.zoom, this.size);
     }
 
     /**
-     * Setup mouse interaction events
+     * Convert screen coordinates to RA/Dec
+     * @returns {Object} Sky coordinates {ra, dec, visible}
      */
-    setupMouseEvents() {
-        // Mouse events for panning with improved dragging
-        this.canvas.addEventListener('mousedown', (e) => {
-            this.isDragging = true;
-            this.lastMousePos = { x: e.clientX, y: e.clientY };
-            this.dragStartPos = { x: e.clientX, y: e.clientY };
-            this.dragStartViewCenter = { ...this.viewCenter };
-            this.canvas.style.cursor = 'grabbing';
-        });
+    screenToSky(x, y) {
+        return CoordinateUtils.screenToSky(x, y, this.viewCenter, this.zoom, this.size);
+    }
 
-        this.canvas.addEventListener('mousemove', (e) => {
-            if (this.isDragging) {
-                const deltaX = e.clientX - this.lastMousePos.x;
-                const deltaY = e.clientY - this.lastMousePos.y;
+    /**
+     * Pan by a distance on screen, so the sky moves with the pointer
+     */
+    panBy(dx, dy) {
+        const degreesPerPixel = 2 * MathUtils.radToDeg(1) / CoordinateUtils.getScale(this.zoom, this.size);
+        // RA lines converge at the poles, so the same distance covers more RA there
+        const cosDec = Math.max(0.15, Math.cos(MathUtils.degToRad(this.viewCenter.dec)));
+        this.viewCenter = {
+            ra: CoordinateUtils.normalizeRA(this.viewCenter.ra + dx * degreesPerPixel / 15 / cosDec),
+            dec: CoordinateUtils.clampDec(this.viewCenter.dec + dy * degreesPerPixel)
+        };
+        this.requestRender();
+    }
 
-                // Convert pixel movement to RA/Dec movement with improved calculation
-                const raDelta = deltaX * 24 / this.canvas.width / this.zoom;
-                const decDelta = deltaY * 180 / this.canvas.height / this.zoom;
+    /**
+     * Zoom while keeping the sky under a screen point roughly in place
+     */
+    zoomAt(factor, x = this.size.width / 2, y = this.size.height / 2) {
+        const before = this.screenToSky(x, y);
+        const { ZOOM_MIN, ZOOM_MAX } = CONSTANTS.INTERACTION;
+        this.zoom = MathUtils.clamp(this.zoom * factor, ZOOM_MIN, ZOOM_MAX);
 
-                // Update view center with proper bounds checking
-                this.viewCenter.ra = CoordinateUtils.normalizeRA(this.viewCenter.ra - raDelta);
-                this.viewCenter.dec = CoordinateUtils.clampDec(this.viewCenter.dec + decDelta);
+        if (!this.followingObject && before.visible) {
+            const after = this.skyToScreen(before.ra, before.dec);
+            if (after) this.panBy(x - after.x, y - after.y);
+        }
+        this.requestRender();
+    }
 
-                this.lastMousePos = { x: e.clientX, y: e.clientY };
-                this.render();
+    // ---------------------------------------------------------------- Input
+
+    /**
+     * Mouse, touch and pen input: drag to pan, pinch or wheel to zoom,
+     * click to identify, double-click or double-tap to follow
+     */
+    setupPointerEvents() {
+        const pointers = new Map();
+        let start = null;
+        let lastClick = null;
+        let pinchDistance = 0;
+
+        const measurePinch = () => {
+            const [a, b] = [...pointers.values()];
+            return { distance: CoordinateUtils.distance(a, b), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        };
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+            if (e.button > 0) return;
+            // Keep receiving events when the pointer leaves the canvas or window mid-drag
+            this.canvas.setPointerCapture?.(e.pointerId);
+            document.activeElement?.blur?.();
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointers.size === 1) {
+                start = { x: e.clientX, y: e.clientY };
             } else {
-                // Show coordinates under mouse
-                const coords = this.screenToSky(e.clientX, e.clientY);
-                const coordsElement = document.getElementById('mouseCoords');
-                if (coordsElement) {
-                    coordsElement.innerHTML = 
-                        `RA: ${coords.ra.toFixed(2)}h, Dec: ${coords.dec.toFixed(1)}°`;
-                }
+                start = null; // a pinch never counts as a click
+                pinchDistance = measurePinch().distance;
             }
         });
 
-        this.canvas.addEventListener('mouseup', () => {
-            this.isDragging = false;
-            this.canvas.style.cursor = CONSTANTS.CANVAS.CURSOR;
+        this.canvas.addEventListener('pointermove', (e) => {
+            const point = { x: e.clientX, y: e.clientY };
+            const previous = pointers.get(e.pointerId);
+            if (!previous) {
+                this.showCoordinates(point);
+                return;
+            }
+
+            if (pointers.size === 1) {
+                if (start && CoordinateUtils.distance(start, point) < CONSTANTS.INTERACTION.DRAG_THRESHOLD) return;
+                if (start) {
+                    start = null;
+                    this.isDragging = true;
+                    this.canvas.style.cursor = 'grabbing';
+                    if (this.followingObject) this.unfollowObject(); // otherwise the view snaps back
+                }
+                this.panBy(point.x - previous.x, point.y - previous.y);
+            }
+            pointers.set(e.pointerId, point);
+
+            if (pointers.size === 2) {
+                const pinch = measurePinch();
+                if (pinchDistance > 0) this.zoomAt(pinch.distance / pinchDistance, pinch.x, pinch.y);
+                pinchDistance = pinch.distance;
+            }
         });
 
-        // Double-click for following objects
-        this.canvas.addEventListener('dblclick', (e) => {
-            this.handleDoubleClick(e.clientX, e.clientY);
-        });
+        const release = (e) => {
+            pointers.delete(e.pointerId);
+            pinchDistance = 0;
+            if (pointers.size === 0) {
+                this.isDragging = false;
+                this.canvas.style.cursor = CONSTANTS.CANVAS.CURSOR;
+            }
+        };
 
-        // Mouse wheel for zooming
+        this.canvas.addEventListener('pointerup', (e) => {
+            const wasPressed = pointers.has(e.pointerId);
+            release(e);
+            if (!wasPressed || !start) return;
+            start = null;
+
+            const click = { x: e.clientX, y: e.clientY, time: Date.now() };
+            const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
+            const object = this.findObjectAt(click.x, click.y);
+            if (lastClick && click.time - lastClick.time < DOUBLE_CLICK_TIME &&
+                CoordinateUtils.distance(lastClick, click) < MAX_CLICK_DISTANCE) {
+                lastClick = null;
+                if (object) this.followObject(object);
+            } else {
+                lastClick = click;
+                this.selectObject(object);
+            }
+        });
+        this.canvas.addEventListener('pointercancel', release);
+
         this.canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-            const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
-            this.zoom = MathUtils.clamp(
-                this.zoom * zoomFactor, 
-                CONSTANTS.INTERACTION.ZOOM_MIN, 
-                CONSTANTS.INTERACTION.ZOOM_MAX
-            );
-            this.positionCache.clear(); // Clear cache on zoom
-            this.render();
-        });
-
-        // Touch events for mobile support
-        this.setupTouchEvents();
+            const { ZOOM_STEP } = CONSTANTS.INTERACTION;
+            this.zoomAt(e.deltaY > 0 ? 1 / ZOOM_STEP : ZOOM_STEP, e.clientX, e.clientY);
+        }, { passive: false });
     }
 
     /**
-     * Setup touch events for mobile devices
+     * Show the sky position under the pointer
      */
-    setupTouchEvents() {
-        let lastTouchDistance = 0;
-        let lastTouchCenter = { x: 0, y: 0 };
-
-        this.canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            if (e.touches.length === 1) {
-                const touch = e.touches[0];
-                this.isDragging = true;
-                this.lastMousePos = { x: touch.clientX, y: touch.clientY };
-                this.dragStartPos = { x: touch.clientX, y: touch.clientY };
-                this.dragStartViewCenter = { ...this.viewCenter };
-            } else if (e.touches.length === 2) {
-                // Pinch to zoom
-                const touch1 = e.touches[0];
-                const touch2 = e.touches[1];
-                lastTouchDistance = MathUtils.distance(touch1.clientX, touch1.clientY, touch2.clientX, touch2.clientY);
-                lastTouchCenter = {
-                    x: (touch1.clientX + touch2.clientX) / 2,
-                    y: (touch1.clientY + touch2.clientY) / 2
-                };
-            }
-        });
-
-        this.canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            if (e.touches.length === 1 && this.isDragging) {
-                const touch = e.touches[0];
-                const deltaX = touch.clientX - this.lastMousePos.x;
-                const deltaY = touch.clientY - this.lastMousePos.y;
-
-                const raDelta = deltaX * 24 / this.canvas.width / this.zoom;
-                const decDelta = deltaY * 180 / this.canvas.height / this.zoom;
-
-                this.viewCenter.ra = CoordinateUtils.normalizeRA(this.viewCenter.ra - raDelta);
-                this.viewCenter.dec = CoordinateUtils.clampDec(this.viewCenter.dec + decDelta);
-
-                this.lastMousePos = { x: touch.clientX, y: touch.clientY };
-                this.render();
-            } else if (e.touches.length === 2) {
-                // Pinch to zoom
-                const touch1 = e.touches[0];
-                const touch2 = e.touches[1];
-                const currentDistance = MathUtils.distance(touch1.clientX, touch1.clientY, touch2.clientX, touch2.clientY);
-                
-                if (lastTouchDistance > 0) {
-                    const zoomFactor = currentDistance / lastTouchDistance;
-                    this.zoom = MathUtils.clamp(
-                        this.zoom * zoomFactor,
-                        CONSTANTS.INTERACTION.ZOOM_MIN,
-                        CONSTANTS.INTERACTION.ZOOM_MAX
-                    );
-                    this.positionCache.clear();
-                }
-                
-                lastTouchDistance = currentDistance;
-                this.render();
-            }
-        });
-
-        this.canvas.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            this.isDragging = false;
-        });
+    showCoordinates({ x, y }) {
+        const { ra, dec, visible } = this.screenToSky(x, y);
+        setText('mouseCoords', visible ? CoordinateUtils.format(ra, dec) : '');
     }
 
     /**
@@ -235,6 +245,8 @@ export class StarMap {
      */
     setupKeyboardEvents() {
         document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+
             switch (e.key.toLowerCase()) {
                 case 'u':
                     this.unfollowObject();
@@ -243,9 +255,18 @@ export class StarMap {
                     this.toggleHelp();
                     break;
                 case 'escape':
-                    this.unfollowObject();
+                    if (!this.toggleHelp(false)) this.unfollowObject();
+                    break;
+                case '+':
+                case '=':
+                    this.zoomAt(1.25);
+                    break;
+                case '-':
+                    this.zoomAt(0.8);
                     break;
                 case ' ':
+                    // Space already presses a focused button or checkbox
+                    if (['BUTTON', 'INPUT', 'SUMMARY'].includes(e.target?.tagName)) return;
                     e.preventDefault();
                     this.togglePlayback();
                     break;
@@ -257,233 +278,97 @@ export class StarMap {
      * Setup control panel events
      */
     setupControlEvents() {
-        // Checkbox event listeners
-        const checkboxes = [
-            'showConstellations', 'showPlanets', 'showMoon', 
-            'showStarNames', 'showGrid', 'showDeepSky'
-        ];
-
-        checkboxes.forEach(id => {
-            const element = document.getElementById(id);
-            if (element) {
-                element.addEventListener('change', (e) => {
-                    this[`show${id.charAt(4).toUpperCase() + id.slice(5)}`] = e.target.checked;
-                    this.render();
-                });
-            }
-        });
-
-        // Timezone selector
-        const timezoneSelect = document.getElementById('timezoneSelect');
-        if (timezoneSelect) {
-            timezoneSelect.addEventListener('change', (e) => {
-                this.selectedTimezone = e.target.value;
-                this.updateDisplay();
+        for (const option of DISPLAY_OPTIONS) {
+            document.getElementById(option)?.addEventListener('change', (e) => {
+                this[option] = e.target.checked;
+                this.requestRender();
             });
         }
 
-        // Help button
-        const helpButton = document.getElementById('helpButton');
-        if (helpButton) {
-            helpButton.addEventListener('click', () => this.toggleHelp());
-        }
+        document.getElementById('timezoneSelect')?.addEventListener('change', (e) => {
+            this.selectedTimezone = e.target.value;
+            this.updateDisplay();
+        });
 
-        const closeHelp = document.getElementById('closeHelp');
-        if (closeHelp) {
-            closeHelp.addEventListener('click', () => this.toggleHelp());
-        }
+        document.getElementById('helpButton')?.addEventListener('click', () => this.toggleHelp());
+        document.getElementById('closeHelp')?.addEventListener('click', () => this.toggleHelp(false));
+        document.getElementById('helpModal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'helpModal') this.toggleHelp(false);
+        });
     }
 
     /**
      * Setup time control events
      */
     setupTimeControls() {
-        const dateInput = document.getElementById('dateInput');
-        const timeInput = document.getElementById('timeInput');
-
-        // Set initial values to current date
-        this.updateTimeInputs();
-
-        // Time navigation buttons
-        const timeButtons = [
-            { id: 'prevYear', action: () => this.currentDate.setFullYear(this.currentDate.getFullYear() - 1) },
-            { id: 'prevMonth', action: () => this.currentDate.setMonth(this.currentDate.getMonth() - 1) },
-            { id: 'prevDay', action: () => this.currentDate.setDate(this.currentDate.getDate() - 1) },
-            { id: 'prevHour', action: () => this.currentDate.setHours(this.currentDate.getHours() - 1) },
-            { id: 'prevMinute', action: () => this.currentDate.setMinutes(this.currentDate.getMinutes() - 1) },
-            { id: 'prevSecond', action: () => this.currentDate.setSeconds(this.currentDate.getSeconds() - 1) },
-            { id: 'nextSecond', action: () => this.currentDate.setSeconds(this.currentDate.getSeconds() + 1) },
-            { id: 'nextMinute', action: () => this.currentDate.setMinutes(this.currentDate.getMinutes() + 1) },
-            { id: 'nextHour', action: () => this.currentDate.setHours(this.currentDate.getHours() + 1) },
-            { id: 'nextDay', action: () => this.currentDate.setDate(this.currentDate.getDate() + 1) },
-            { id: 'nextMonth', action: () => this.currentDate.setMonth(this.currentDate.getMonth() + 1) },
-            { id: 'nextYear', action: () => this.currentDate.setFullYear(this.currentDate.getFullYear() + 1) }
-        ];
-
-        timeButtons.forEach(({ id, action }) => {
-            const element = document.getElementById(id);
-            if (element) {
-                element.addEventListener('click', () => {
-                    action();
-                    this.updateDisplay();
+        for (const unit of TIME_UNITS) {
+            for (const [prefix, amount] of [['prev', -1], ['next', 1]]) {
+                document.getElementById(prefix + unit)?.addEventListener('click', () => {
+                    this.setDate(TimeUtils.shift(
+                        this.currentDate, unit.toLowerCase(), amount, this.selectedTimezone
+                    ));
                 });
             }
+        }
+
+        document.getElementById('resetToNow')?.addEventListener('click', () => {
+            this.stopPlayback();
+            this.setDate(new Date(), true);
         });
 
-        // Reset to now button
-        const resetToNow = document.getElementById('resetToNow');
-        if (resetToNow) {
-            resetToNow.addEventListener('click', () => {
-                this.currentDate = new Date();
-                this.updateDisplay();
-            });
-        }
-
-        // Playback controls
-        this.setupPlaybackControls();
-
-        // Manual date/time input
-        if (dateInput) {
-            dateInput.addEventListener('change', () => {
-                const newDate = new Date(dateInput.value + 'T' + timeInput.value);
-                if (TimeUtils.isValidDate(newDate)) {
-                    this.currentDate = newDate;
-                    this.render();
-                }
-            });
-        }
-
-        if (timeInput) {
-            timeInput.addEventListener('change', () => {
-                const newDate = new Date(dateInput.value + 'T' + timeInput.value);
-                if (TimeUtils.isValidDate(newDate)) {
-                    this.currentDate = newDate;
-                    this.render();
-                }
-            });
-        }
+        const dateInput = document.getElementById('dateInput');
+        const timeInput = document.getElementById('timeInput');
+        const readInputs = () => {
+            const date = TimeUtils.fromInputValues(dateInput.value, timeInput.value, this.selectedTimezone);
+            if (date) this.setDate(date);
+        };
+        dateInput?.addEventListener('change', readInputs);
+        timeInput?.addEventListener('change', readInputs);
     }
 
     /**
      * Setup playback control events
      */
     setupPlaybackControls() {
-        const playPause = document.getElementById('playPause');
-        if (playPause) {
-            playPause.addEventListener('click', () => this.togglePlayback());
-        }
-
-        const fastRewind = document.getElementById('fastRewind');
-        if (fastRewind) {
-            fastRewind.addEventListener('click', () => {
-                this.playbackDirection = -1;
-                this.playbackSpeed = parseInt(document.getElementById('speedSelect')?.value || '1') * 10;
+        const selectedSpeed = () => Number(document.getElementById('speedSelect')?.value ?? 1);
+        const play = (id, direction, multiplier) => {
+            document.getElementById(id)?.addEventListener('click', () => {
+                this.playbackDirection = direction;
+                this.playbackSpeed = selectedSpeed() * multiplier;
                 this.startPlayback();
             });
-        }
+        };
+        play('fastRewind', -1, 10);
+        play('rewind', -1, 1);
+        play('fastForward', 1, 10);
 
-        const rewind = document.getElementById('rewind');
-        if (rewind) {
-            rewind.addEventListener('click', () => {
-                this.playbackDirection = -1;
-                this.playbackSpeed = parseInt(document.getElementById('speedSelect')?.value || '1');
-                this.startPlayback();
-            });
-        }
+        document.getElementById('playPause')?.addEventListener('click', () => this.togglePlayback());
+        document.getElementById('speedSelect')?.addEventListener('change', () => {
+            this.playbackSpeed = selectedSpeed();
+            this.updateSpeedDisplay();
+        });
+    }
 
-        const fastForward = document.getElementById('fastForward');
-        if (fastForward) {
-            fastForward.addEventListener('click', () => {
-                this.playbackDirection = 1;
-                this.playbackSpeed = parseInt(document.getElementById('speedSelect')?.value || '1') * 10;
-                this.startPlayback();
-            });
-        }
+    // ---------------------------------------------------------------- Time
 
-        const speedSelect = document.getElementById('speedSelect');
-        if (speedSelect) {
-            speedSelect.addEventListener('change', (e) => {
-                this.playbackSpeed = parseInt(e.target.value);
-                this.updateSpeedDisplay();
-                if (this.isPlaying) {
-                    this.stopPlayback();
-                    this.startPlayback();
-                }
-            });
-        }
+    /**
+     * Set the time shown on the map
+     * @param {Date} date - New time
+     * @param {boolean} live - Whether to keep following the real clock from here
+     */
+    setDate(date, live = false) {
+        this.currentDate = date;
+        this.isLive = live;
+        this.updateDisplay();
     }
 
     /**
-     * Update time input fields
+     * Advance to the current time while the map is live
      */
-    updateTimeInputs() {
-        const dateInput = document.getElementById('dateInput');
-        const timeInput = document.getElementById('timeInput');
-
-        if (dateInput && timeInput) {
-            dateInput.value = this.currentDate.toISOString().split('T')[0];
-            timeInput.value = this.currentDate.toTimeString().slice(0, 8);
+    tickClock() {
+        if (this.isLive && !this.isPlaying && !document.hidden) {
+            this.setDate(new Date(), true);
         }
-    }
-
-    /**
-     * Update display information
-     */
-    updateDisplay() {
-        this.updateTimeInputs();
-
-        // Format datetime display with timezone info
-        const timeString = TimeUtils.formatTime(this.currentDate, this.selectedTimezone);
-        const currentDateTimeElement = document.getElementById('currentDateTime');
-        if (currentDateTimeElement) {
-            currentDateTimeElement.innerHTML = timeString;
-        }
-
-        // Update following object display
-        const followingObjectElement = document.getElementById('followingObject');
-        if (followingObjectElement) {
-            if (this.followingObject) {
-                followingObjectElement.innerHTML = `Following: ${this.followingObject.name}`;
-            } else {
-                followingObjectElement.innerHTML = '';
-            }
-        }
-
-        this.updateSpeedDisplay();
-        this.updateFollowingView();
-        this.render();
-    }
-
-    /**
-     * Update speed display
-     */
-    updateSpeedDisplay() {
-        const speedElement = document.getElementById('timeAcceleration');
-        if (!speedElement) return;
-
-        const speed = this.playbackSpeed;
-        const direction = this.playbackDirection === 1 ? '' : 'Reverse ';
-
-        let speedText;
-        if (speed === 1) {
-            speedText = '1x';
-        } else if (speed < 60) {
-            speedText = `${speed}x`;
-        } else if (speed < 3600) {
-            speedText = `${Math.round(speed / 60)}min/sec`;
-        } else if (speed < 86400) {
-            speedText = `${Math.round(speed / 3600)}hr/sec`;
-        } else if (speed < 604800) {
-            speedText = `${Math.round(speed / 86400)}day/sec`;
-        } else if (speed < 2629746) {
-            speedText = `${Math.round(speed / 604800)}wk/sec`;
-        } else if (speed < 31556952) {
-            speedText = `${Math.round(speed / 2629746)}mo/sec`;
-        } else {
-            speedText = `${Math.round(speed / 31556952)}yr/sec`;
-        }
-
-        speedElement.innerHTML = `Speed: ${direction}${speedText}`;
     }
 
     /**
@@ -494,534 +379,201 @@ export class StarMap {
             this.stopPlayback();
         } else {
             this.playbackDirection = 1;
-            this.playbackSpeed = parseInt(document.getElementById('speedSelect')?.value || '1');
+            this.playbackSpeed = Number(document.getElementById('speedSelect')?.value ?? 1);
             this.startPlayback();
         }
     }
 
     /**
-     * Start playback
+     * Start playback. Runs on animation frames, so it pauses by itself in a hidden tab.
      */
     startPlayback() {
-        this.stopPlayback(); // Clear any existing interval
-        this.isPlaying = true;
-
-        const playPauseBtn = document.getElementById('playPause');
-        if (playPauseBtn) {
-            playPauseBtn.textContent = '⏸';
-        }
-
         this.updateSpeedDisplay();
+        if (this.isPlaying) return; // the running loop picks up the new speed
 
-        // Update every 100ms for smooth animation
-        this.playbackInterval = setInterval(() => {
-            const deltaTime = (this.playbackSpeed * this.playbackDirection * 100) / 1000;
-            this.currentDate.setTime(this.currentDate.getTime() + deltaTime * 1000);
-            this.updateDisplay();
-        }, 100);
+        this.isPlaying = true;
+        this.updatePlayButton();
+        let previous = null;
+        let fraction = 0; // Date keeps whole milliseconds, so carry the rest to the next frame
+
+        const step = (now) => {
+            if (!this.isPlaying) return;
+            // Cap the gap so returning to the tab does not jump years ahead
+            const seconds = previous === null ? 0 : Math.min((now - previous) / 1000, 0.25);
+            previous = now;
+
+            const target = this.currentDate.getTime() + fraction +
+                seconds * 1000 * this.playbackSpeed * this.playbackDirection;
+            fraction = target - Math.floor(target);
+            const date = TimeUtils.clamp(new Date(Math.floor(target)));
+            this.setDate(date);
+            if (date.getTime() !== Math.floor(target)) {
+                this.stopPlayback(); // reached the end of the supported range
+                return;
+            }
+            this.playbackRequest = requestAnimationFrame(step);
+        };
+        this.playbackRequest = requestAnimationFrame(step);
     }
 
     /**
      * Stop playback
      */
     stopPlayback() {
-        if (this.playbackInterval) {
-            clearInterval(this.playbackInterval);
-            this.playbackInterval = null;
-        }
+        cancelAnimationFrame(this.playbackRequest);
         this.isPlaying = false;
+        this.updatePlayButton();
+    }
 
-        const playPauseBtn = document.getElementById('playPause');
-        if (playPauseBtn) {
-            playPauseBtn.textContent = '▶';
-        }
+    // ---------------------------------------------------------------- Panels
 
+    /**
+     * Update every panel and redraw
+     */
+    updateDisplay() {
+        this.updateTimeInputs();
+        setText('currentDateTime', TimeUtils.formatTime(this.currentDate, this.selectedTimezone));
+        setText('liveStatus', this.isLive ? '● Live' : '');
+        this.updateObjectInfo();
         this.updateSpeedDisplay();
+        this.updateFollowingView();
+        this.requestRender();
     }
 
     /**
-     * Convert RA/Dec to screen coordinates with caching
-     * @param {number} ra - Right Ascension in hours
-     * @param {number} dec - Declination in degrees
-     * @returns {Object|null} Screen coordinates {x, y} or null if behind viewer
+     * Update time input fields, unless the user is editing one of them
      */
-    skyToScreen(ra, dec) {
-        const lst = TimeUtils.getLocalSiderealTime(this.currentDate);
-        const key = `${ra.toFixed(3)},${dec.toFixed(3)},${this.zoom.toFixed(2)},${this.viewCenter.ra.toFixed(3)},${this.viewCenter.dec.toFixed(3)}`;
-        
-        if (this.positionCache.has(key)) {
-            return this.positionCache.get(key);
-        }
+    updateTimeInputs() {
+        const dateInput = document.getElementById('dateInput');
+        const timeInput = document.getElementById('timeInput');
+        if (!dateInput || !timeInput) return;
+        if ([dateInput, timeInput].includes(document.activeElement)) return;
 
-        const result = CoordinateUtils.skyToScreen(
-            ra, dec, this.viewCenter, this.zoom, 
-            { width: this.canvas.width, height: this.canvas.height }, 
-            lst
-        );
-
-        // Limit cache size
-        if (this.positionCache.size > CONSTANTS.RENDERING.CACHE_SIZE) {
-            const firstKey = this.positionCache.keys().next().value;
-            this.positionCache.delete(firstKey);
-        }
-
-        this.positionCache.set(key, result);
-        return result;
+        const { date, time } = TimeUtils.toInputValues(this.currentDate, this.selectedTimezone);
+        dateInput.value = date;
+        timeInput.value = time;
     }
 
     /**
-     * Convert screen coordinates to RA/Dec
-     * @param {number} x - Screen x coordinate
-     * @param {number} y - Screen y coordinate
-     * @returns {Object} Sky coordinates {ra, dec}
+     * Describe the selected and followed objects
      */
-    screenToSky(x, y) {
-        const lst = TimeUtils.getLocalSiderealTime(this.currentDate);
-        return CoordinateUtils.screenToSky(
-            x, y, this.viewCenter, this.zoom,
-            { width: this.canvas.width, height: this.canvas.height },
-            lst
-        );
+    updateObjectInfo() {
+        const object = this.selectedObject;
+        let details = '';
+        if (object) {
+            const { ra, dec } = this.locate(object);
+            const magnitude = object.magnitude ?? object.mag;
+            details = [
+                object.name || 'Unnamed star',
+                [TYPE_NAMES[object.type] ?? object.type, object.constellation && `in ${object.constellation}`]
+                    .filter(Boolean).join(' '),
+                magnitude !== undefined && !MOVING_TYPES.includes(object.type) && `Magnitude ${magnitude.toFixed(1)}`,
+                CoordinateUtils.format(ra, dec)
+            ].filter(Boolean).join('\n');
+        }
+        setText('selectedObject', details);
+        setText('followingObject', this.followingObject ? `Following: ${this.followingObject.name || 'star'}` : '');
     }
 
     /**
-     * Get star size based on magnitude
-     * @param {number} magnitude - Star magnitude
-     * @returns {number} Star size in pixels
+     * Update speed display
      */
-    getStarSize(magnitude) {
-        return MathUtils.getStarSize(magnitude);
+    updateSpeedDisplay() {
+        const speed = this.playbackSpeed;
+        const direction = this.playbackDirection === 1 ? '' : 'Reverse ';
+        const units = [
+            [31556952, 'yr'], [2629746, 'mo'], [604800, 'wk'], [86400, 'day'], [3600, 'hr'], [60, 'min']
+        ];
+        const unit = units.find(([seconds]) => speed >= seconds);
+        const text = unit ? `${Math.round(speed / unit[0])} ${unit[1]}/sec` : `${speed}x`;
+        setText('timeAcceleration', `Speed: ${direction}${text}`);
+    }
+
+    updatePlayButton() {
+        const button = document.getElementById('playPause');
+        if (!button) return;
+        button.textContent = this.isPlaying ? '⏸' : '▶';
+        button.setAttribute('aria-label', this.isPlaying ? 'Pause' : 'Play');
     }
 
     /**
-     * Get star color based on magnitude
-     * @param {number} magnitude - Star magnitude
-     * @returns {string} Color hex string
+     * Show or hide the help window
+     * @param {boolean} [show] - Leave out to toggle
+     * @returns {boolean} Whether anything changed
      */
-    getStarColor(magnitude) {
-        return MathUtils.getStarColor(magnitude);
+    toggleHelp(show) {
+        const helpModal = document.getElementById('helpModal');
+        if (!helpModal) return false;
+        const visible = !helpModal.hidden;
+        const next = show ?? !visible;
+        helpModal.hidden = !next;
+        if (next) document.getElementById('closeHelp')?.focus({ preventScroll: true });
+        return next !== visible;
+    }
+
+    // ---------------------------------------------------------------- Objects
+
+    /**
+     * Current position of any object
+     * @param {Object} object - Something with a type and either a fixed ra/dec or a solar system name
+     * @returns {Object} {ra, dec}
+     */
+    locate(object) {
+        return MOVING_TYPES.includes(object.type)
+            ? this.solarSystem.getPosition(object.name, this.currentDate)
+            : object;
     }
 
     /**
-     * Main render function with performance optimization
+     * Find the closest drawn object to a screen point
+     * @returns {Object|null} The object, or null when nothing is near
      */
-    render() {
-        const now = performance.now();
-        if (now - this.lastRenderTime < CONSTANTS.RENDERING.RENDER_THROTTLE) {
-            return;
-        }
+    findObjectAt(x, y) {
+        const project = CoordinateUtils.createProjector(this.viewCenter, this.zoom, this.size);
+        let closest = null;
+        let closestScore = CONSTANTS.INTERACTION.MAX_CLICK_DISTANCE;
 
-        const renderStart = performance.now();
+        const consider = (object, type, radius) => {
+            const position = project(object.ra, object.dec);
+            if (!position) return;
+            // Measure from the edge of the symbol, so big and bright objects win over faint neighbours
+            const score = CoordinateUtils.distance({ x, y }, position) - radius;
+            if (score < closestScore) {
+                closestScore = score;
+                closest = { ...object, type };
+            }
+        };
 
-        // Clear canvas with deep space background
-        this.ctx.fillStyle = CONSTANTS.CANVAS.BACKGROUND_COLOR;
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-
-        // Draw coordinate grid
-        if (this.showGrid) {
-            this.drawGrid();
-        }
-
-        // Draw stars and constellations
-        this.drawStars();
-
-        if (this.showConstellations) {
-            this.drawConstellations();
-        }
-
-        // Draw solar system objects
-        if (this.showPlanets || this.showMoon) {
-            this.drawSolarSystemObjects();
-        }
-
-        // Draw deep sky objects
+        for (const body of this.visibleBodies()) consider(body, body.type, body.size);
+        for (const star of STARS) consider(star, 'star', MathUtils.getStarSize(star.mag));
         if (this.showDeepSky) {
-            this.drawDeepSkyObjects();
+            for (const object of DEEP_SKY_OBJECTS) consider(object, object.type, object.size);
         }
+        return closest;
+    }
 
-        // Draw star names
-        if (this.showStarNames) {
-            this.drawStarNames();
-        }
-
-        // Update performance metrics
-        const renderTime = performance.now() - renderStart;
-        this.performanceMonitor.renderTime.push(renderTime);
-        if (this.performanceMonitor.renderTime.length > 60) {
-            this.performanceMonitor.renderTime.shift();
-        }
-
-        this.lastRenderTime = now;
+    /** Solar system objects that the display options allow. The Sun counts as a planet here. */
+    visibleBodies() {
+        return this.solarSystem.getAllObjects(this.currentDate)
+            .filter(body => (body.type === 'moon' ? this.showMoon : this.showPlanets));
     }
 
     /**
-     * Draw coordinate grid
+     * Show details of an object, or clear them with null
      */
-    drawGrid() {
-        this.ctx.strokeStyle = CONSTANTS.CANVAS.GRID_COLOR;
-        this.ctx.lineWidth = CONSTANTS.CANVAS.GRID_LINE_WIDTH;
-
-        // RA lines (every 2 hours)
-        for (let ra = 0; ra < 24; ra += 2) {
-            this.ctx.beginPath();
-            for (let dec = -90; dec <= 90; dec += 5) {
-                const pos = this.skyToScreen(ra, dec);
-                if (pos) {
-                    if (dec === -90) {
-                        this.ctx.moveTo(pos.x, pos.y);
-                    } else {
-                        this.ctx.lineTo(pos.x, pos.y);
-                    }
-                }
-            }
-            this.ctx.stroke();
-        }
-
-        // Dec lines (every 15 degrees)
-        for (let dec = -75; dec <= 75; dec += 15) {
-            this.ctx.beginPath();
-            for (let ra = 0; ra < 24; ra += 0.5) {
-                const pos = this.skyToScreen(ra, dec);
-                if (pos) {
-                    if (ra === 0) {
-                        this.ctx.moveTo(pos.x, pos.y);
-                    } else {
-                        this.ctx.lineTo(pos.x, pos.y);
-                    }
-                }
-            }
-            this.ctx.stroke();
-        }
+    selectObject(object) {
+        this.selectedObject = object;
+        this.updateObjectInfo();
+        this.requestRender();
     }
 
     /**
-     * Draw stars
+     * Follow an object: keep it centered as time passes
+     * @param {Object} object - Object to follow
      */
-    drawStars() {
-        // Draw constellation stars
-        for (const [constellationName, constellation] of Object.entries(CONSTELLATION_DATA)) {
-            for (const star of constellation.stars) {
-                const pos = this.skyToScreen(star.ra, star.dec);
-                if (pos) {
-                    const size = this.getStarSize(star.mag);
-                    const color = this.getStarColor(star.mag);
-
-                    this.ctx.fillStyle = color;
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, size, 0, Math.PI * 2);
-                    this.ctx.fill();
-
-                    // Add star glow for bright stars
-                    if (star.mag < 2) {
-                        this.ctx.fillStyle = color + '33';
-                        this.ctx.beginPath();
-                        this.ctx.arc(pos.x, pos.y, size * 2, 0, Math.PI * 2);
-                        this.ctx.fill();
-                    }
-                }
-            }
-        }
-
-        // Draw additional bright stars
-        for (const star of BRIGHT_STARS) {
-            const pos = this.skyToScreen(star.ra, star.dec);
-            if (pos) {
-                const size = this.getStarSize(star.mag);
-                const color = this.getStarColor(star.mag);
-
-                this.ctx.fillStyle = color;
-                this.ctx.beginPath();
-                this.ctx.arc(pos.x, pos.y, size, 0, Math.PI * 2);
-                this.ctx.fill();
-
-                if (star.mag < 1) {
-                    this.ctx.fillStyle = color + '44';
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, size * 2.5, 0, Math.PI * 2);
-                    this.ctx.fill();
-                }
-            }
-        }
-    }
-
-    /**
-     * Draw constellation lines and names
-     */
-    drawConstellations() {
-        this.ctx.strokeStyle = CONSTANTS.COLORS.UI.GRID;
-        this.ctx.lineWidth = 1;
-
-        for (const [constellationName, constellation] of Object.entries(CONSTELLATION_DATA)) {
-            for (const line of constellation.lines) {
-                const star1 = constellation.stars.find(s => s.id === line[0]);
-                const star2 = constellation.stars.find(s => s.id === line[1]);
-
-                if (star1 && star2) {
-                    const pos1 = this.skyToScreen(star1.ra, star1.dec);
-                    const pos2 = this.skyToScreen(star2.ra, star2.dec);
-
-                    if (pos1 && pos2) {
-                        this.ctx.beginPath();
-                        this.ctx.moveTo(pos1.x, pos1.y);
-                        this.ctx.lineTo(pos2.x, pos2.y);
-                        this.ctx.stroke();
-                    }
-                }
-            }
-
-            // Draw constellation name
-            if (constellation.stars.length > 0) {
-                const centerStar = constellation.stars[0];
-                const pos = this.skyToScreen(centerStar.ra, centerStar.dec);
-                if (pos) {
-                    this.ctx.fillStyle = '#666699';
-                    this.ctx.font = '12px Arial';
-                    this.ctx.textAlign = 'center';
-                    this.ctx.fillText(constellationName, pos.x, pos.y - 15);
-                }
-            }
-        }
-    }
-
-    /**
-     * Draw solar system objects
-     */
-    drawSolarSystemObjects() {
-        const objects = this.solarSystem.getAllObjects(this.currentDate);
-
-        for (const obj of objects) {
-            if ((obj.type === 'planet' && !this.showPlanets) ||
-                (obj.type === 'moon' && !this.showMoon)) {
-                continue;
-            }
-
-            const pos = this.skyToScreen(obj.ra, obj.dec);
-            if (pos) {
-                this.ctx.fillStyle = obj.color;
-                this.ctx.beginPath();
-                this.ctx.arc(pos.x, pos.y, obj.size, 0, Math.PI * 2);
-                this.ctx.fill();
-
-                // Add object label
-                this.ctx.fillStyle = obj.color;
-                this.ctx.font = '14px Arial';
-                this.ctx.textAlign = 'center';
-                this.ctx.fillText(obj.symbol + ' ' + obj.name, pos.x, pos.y - obj.size - 5);
-
-                // Add glow for Sun
-                if (obj.type === 'sun') {
-                    this.ctx.fillStyle = obj.color + '44';
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, obj.size * 3, 0, Math.PI * 2);
-                    this.ctx.fill();
-                }
-            }
-        }
-    }
-
-    /**
-     * Draw star names
-     */
-    drawStarNames() {
-        this.ctx.fillStyle = '#CCCCCC';
-        this.ctx.font = '10px Arial';
-        this.ctx.textAlign = 'left';
-
-        // Draw constellation star names
-        for (const [constellationName, constellation] of Object.entries(CONSTELLATION_DATA)) {
-            for (const star of constellation.stars) {
-                if (star.mag < CONSTANTS.STARS.BRIGHT_THRESHOLD) {
-                    const pos = this.skyToScreen(star.ra, star.dec);
-                    if (pos) {
-                        this.ctx.fillText(star.name, pos.x + 8, pos.y + 3);
-                    }
-                }
-            }
-        }
-
-        // Draw bright star names
-        for (const star of BRIGHT_STARS) {
-            if (star.mag < 2) {
-                const pos = this.skyToScreen(star.ra, star.dec);
-                if (pos) {
-                    this.ctx.fillText(star.name, pos.x + 8, pos.y + 3);
-                }
-            }
-        }
-    }
-
-    /**
-     * Draw deep sky objects
-     */
-    drawDeepSkyObjects() {
-        for (const obj of DEEP_SKY_OBJECTS) {
-            const pos = this.skyToScreen(obj.ra, obj.dec);
-            if (pos) {
-                // Set color based on object type
-                const colors = CONSTANTS.COLORS.DEEP_SKY;
-                let color;
-                switch (obj.type) {
-                    case 'galaxy':
-                        color = colors.GALAXY;
-                        break;
-                    case 'nebula':
-                        color = colors.NEBULA;
-                        break;
-                    case 'globular':
-                        color = colors.GLOBULAR;
-                        break;
-                    case 'open':
-                        color = colors.OPEN;
-                        break;
-                    case 'dark':
-                        color = colors.DARK;
-                        break;
-                    default:
-                        color = '#CCCCCC';
-                }
-
-                // Draw object based on type
-                this.ctx.fillStyle = color;
-                this.ctx.strokeStyle = color;
-
-                if (obj.type === 'galaxy') {
-                    // Draw as ellipse
-                    this.ctx.beginPath();
-                    this.ctx.ellipse(pos.x, pos.y, obj.size, obj.size * 0.6, 0, 0, Math.PI * 2);
-                    this.ctx.stroke();
-                } else if (obj.type === 'nebula') {
-                    // Draw as fuzzy circle
-                    this.ctx.globalAlpha = 0.6;
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, obj.size, 0, Math.PI * 2);
-                    this.ctx.fill();
-                    this.ctx.globalAlpha = 1.0;
-                } else if (obj.type === 'globular') {
-                    // Draw as dense cluster
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, obj.size, 0, Math.PI * 2);
-                    this.ctx.fill();
-                    // Add inner core
-                    this.ctx.fillStyle = color + 'AA';
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, obj.size * 0.5, 0, Math.PI * 2);
-                    this.ctx.fill();
-                } else if (obj.type === 'open') {
-                    // Draw as loose cluster of points
-                    for (let i = 0; i < 6; i++) {
-                        const angle = (i / 6) * Math.PI * 2;
-                        const r = obj.size * 0.8;
-                        const px = pos.x + Math.cos(angle) * r;
-                        const py = pos.y + Math.sin(angle) * r;
-                        this.ctx.beginPath();
-                        this.ctx.arc(px, py, 1, 0, Math.PI * 2);
-                        this.ctx.fill();
-                    }
-                } else if (obj.type === 'dark') {
-                    // Draw as dark nebula (outline)
-                    this.ctx.lineWidth = 1;
-                    this.ctx.beginPath();
-                    this.ctx.arc(pos.x, pos.y, obj.size, 0, Math.PI * 2);
-                    this.ctx.stroke();
-                }
-
-                // Draw object name for brighter objects
-                if (obj.mag < 7) {
-                    this.ctx.fillStyle = color;
-                    this.ctx.font = '9px Arial';
-                    this.ctx.textAlign = 'left';
-                    this.ctx.fillText(obj.name, pos.x + obj.size + 2, pos.y + 3);
-                }
-            }
-        }
-    }
-
-    /**
-     * Handle double-click for object following
-     * @param {number} x - Click x coordinate
-     * @param {number} y - Click y coordinate
-     */
-    handleDoubleClick(x, y) {
-        // Find closest object to click point
-        let closestObject = null;
-        let closestDistance = CONSTANTS.INTERACTION.MAX_CLICK_DISTANCE;
-
-        // Check solar system objects
-        const solarObjects = this.solarSystem.getAllObjects(this.currentDate);
-        for (const obj of solarObjects) {
-            const pos = this.skyToScreen(obj.ra, obj.dec);
-            if (pos) {
-                const distance = CoordinateUtils.distance({ x, y }, pos);
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestObject = {
-                        ...obj,
-                        type: obj.type === 'sun' ? 'sun' : obj.type
-                    };
-                }
-            }
-        }
-
-        // Check constellation stars
-        for (const [constellationName, constellation] of Object.entries(CONSTELLATION_DATA)) {
-            for (const star of constellation.stars) {
-                const pos = this.skyToScreen(star.ra, star.dec);
-                if (pos) {
-                    const distance = CoordinateUtils.distance({ x, y }, pos);
-                    if (distance < closestDistance) {
-                        closestDistance = distance;
-                        closestObject = {
-                            ...star,
-                            type: 'star',
-                            constellation: constellationName
-                        };
-                    }
-                }
-            }
-        }
-
-        // Check bright stars
-        for (const star of BRIGHT_STARS) {
-            const pos = this.skyToScreen(star.ra, star.dec);
-            if (pos) {
-                const distance = CoordinateUtils.distance({ x, y }, pos);
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestObject = {
-                        ...star,
-                        type: 'star'
-                    };
-                }
-            }
-        }
-
-        // Check deep sky objects
-        for (const obj of DEEP_SKY_OBJECTS) {
-            const pos = this.skyToScreen(obj.ra, obj.dec);
-            if (pos) {
-                const distance = CoordinateUtils.distance({ x, y }, pos);
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestObject = {
-                        ...obj,
-                        type: 'deepsky'
-                    };
-                }
-            }
-        }
-
-        if (closestObject) {
-            this.followObject(closestObject);
-        }
-    }
-
-    /**
-     * Follow an object
-     * @param {Object} obj - Object to follow
-     */
-    followObject(obj) {
-        this.followingObject = obj;
-        this.followingType = obj.type;
+    followObject(object) {
+        this.followingObject = object;
+        this.selectedObject = object;
         this.updateDisplay();
     }
 
@@ -1030,88 +582,275 @@ export class StarMap {
      */
     unfollowObject() {
         this.followingObject = null;
-        this.followingType = null;
         this.updateDisplay();
     }
 
     /**
-     * Update view to follow current object
+     * Center the view on the followed object
      */
     updateFollowingView() {
         if (!this.followingObject) return;
+        const { ra, dec } = this.locate(this.followingObject);
+        this.viewCenter = { ra, dec };
+    }
 
-        let targetRA, targetDec;
+    // ---------------------------------------------------------------- Drawing
 
-        if (this.followingType === 'star' || this.followingType === 'deepsky') {
-            targetRA = this.followingObject.ra;
-            targetDec = this.followingObject.dec;
-        } else if (['sun', 'moon', 'planet'].includes(this.followingType)) {
-            // Recalculate position for moving objects
-            if (this.followingObject.name === 'Sun') {
-                const sunPos = this.solarSystem.getSunPosition(this.currentDate);
-                targetRA = sunPos.ra;
-                targetDec = sunPos.dec;
-            } else if (this.followingObject.name === 'Moon') {
-                const moonPos = this.solarSystem.getMoonPosition(this.currentDate);
-                targetRA = moonPos.ra;
-                targetDec = moonPos.dec;
-            } else {
-                const planetPos = this.solarSystem.getPlanetPosition(this.followingObject.name, this.currentDate);
-                if (planetPos) {
-                    targetRA = planetPos.ra;
-                    targetDec = planetPos.dec;
-                }
-            }
-        }
-
-        if (targetRA !== undefined && targetDec !== undefined) {
-            // Smoothly move view center to target
-            this.viewCenter.ra = targetRA;
-            this.viewCenter.dec = targetDec;
-        }
+    /**
+     * Draw on the next animation frame. Many calls in one frame cause a single draw,
+     * and the last change is always drawn.
+     */
+    requestRender() {
+        this.renderRequest ??= requestAnimationFrame(() => this.render());
     }
 
     /**
-     * Toggle help modal
+     * Draw everything now
      */
-    toggleHelp() {
-        const helpModal = document.getElementById('helpModal');
-        if (helpModal) {
-            if (helpModal.style.display === 'none') {
-                helpModal.style.display = 'block';
-            } else {
-                helpModal.style.display = 'none';
-            }
+    render() {
+        cancelAnimationFrame(this.renderRequest);
+        this.renderRequest = null;
+
+        this.project = CoordinateUtils.createProjector(this.viewCenter, this.zoom, this.size);
+        this.labels = [];
+
+        this.ctx.fillStyle = CONSTANTS.CANVAS.BACKGROUND_COLOR;
+        this.ctx.fillRect(0, 0, this.size.width, this.size.height);
+
+        if (this.showGrid) this.drawGrid();
+        if (this.showConstellations) this.drawConstellations();
+        if (this.showDeepSky) this.drawDeepSkyObjects();
+        this.drawStars();
+        this.drawSolarSystemObjects();
+        this.drawSelection();
+        this.drawLabels();
+    }
+
+    /** Project a point and drop it when it is outside the window */
+    projectOnScreen(ra, dec, margin = 20) {
+        const position = this.project(ra, dec);
+        if (!position) return null;
+        const { x, y } = position;
+        const inside = x > -margin && y > -margin &&
+            x < this.size.width + margin && y < this.size.height + margin;
+        return inside ? position : null;
+    }
+
+    /** Draw a line through sky points, leaving gaps where it passes behind the viewer */
+    strokeSkyLine(points) {
+        this.ctx.beginPath();
+        let penDown = false;
+        for (const [ra, dec] of points) {
+            const position = this.project(ra, dec);
+            if (position && penDown) this.ctx.lineTo(position.x, position.y);
+            else if (position) this.ctx.moveTo(position.x, position.y);
+            penDown = Boolean(position);
         }
+        this.ctx.stroke();
+    }
+
+    fillCircle(x, y, radius, color) {
+        this.ctx.fillStyle = color;
+        this.ctx.beginPath();
+        this.ctx.arc(x, y, radius, 0, Math.PI * 2);
+        this.ctx.fill();
     }
 
     /**
-     * Start animation loop
+     * Draw coordinate grid
      */
-    startAnimation() {
-        // Auto-update every minute to show real-time sky motion
-        setInterval(() => {
-            if (Math.abs(new Date() - this.currentDate) < 300000) { // If within 5 minutes of current time
-                this.currentDate = new Date();
-                this.updateDisplay();
+    drawGrid() {
+        const { ctx } = this;
+        ctx.strokeStyle = CONSTANTS.CANVAS.GRID_COLOR;
+        ctx.lineWidth = CONSTANTS.CANVAS.GRID_LINE_WIDTH;
+
+        // Edge of the visible hemisphere
+        ctx.beginPath();
+        ctx.arc(this.size.width / 2, this.size.height / 2,
+            CoordinateUtils.getScale(this.zoom, this.size), 0, Math.PI * 2);
+        ctx.stroke();
+
+        const range = (from, to, step) =>
+            Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
+        const label = (text, ra, dec) => {
+            const position = this.projectOnScreen(ra, dec);
+            if (position) {
+                this.addLabel(text, position.x + 3, position.y - 3, {
+                    font: '10px Arial', color: CONSTANTS.COLORS.UI.GRID_LABEL, priority: 5
+                });
             }
-        }, 60000);
-    }
-
-    /**
-     * Get performance metrics
-     * @returns {Object} Performance metrics
-     */
-    getPerformanceMetrics() {
-        const avgRenderTime = this.performanceMonitor.renderTime.length > 0
-            ? this.performanceMonitor.renderTime.reduce((a, b) => a + b, 0) / this.performanceMonitor.renderTime.length
-            : 0;
-
-        return {
-            averageRenderTime: avgRenderTime,
-            frameRate: avgRenderTime > 0 ? 1000 / avgRenderTime : 0,
-            cacheSize: this.positionCache.size,
-            memoryUsage: performance.memory ? performance.memory.usedJSHeapSize : 0
         };
+
+        // RA lines (every 2 hours)
+        for (const ra of range(0, 22, 2)) {
+            this.strokeSkyLine(range(-90, 90, 3).map(dec => [ra, dec]));
+            label(`${ra}h`, ra, 0);
+        }
+        // Dec lines (every 15 degrees)
+        for (const dec of range(-75, 75, 15)) {
+            this.strokeSkyLine(range(0, 24, 0.2).map(ra => [ra, dec]));
+            if (dec !== 0) label(`${dec > 0 ? '+' : '−'}${Math.abs(dec)}°`, Math.round(this.viewCenter.ra / 2) * 2, dec);
+        }
+    }
+
+    /**
+     * Draw stars
+     */
+    drawStars() {
+        // Zooming in spreads the stars out, so it can also show more names and larger dots
+        const growth = Math.pow(Math.max(1, this.zoom), 0.3);
+        const labelLimit = CONSTANTS.STARS.LABEL_MAGNITUDE + 1.2 * Math.log2(this.zoom);
+
+        for (const star of STARS) {
+            const position = this.projectOnScreen(star.ra, star.dec);
+            if (!position) continue;
+
+            const size = MathUtils.getStarSize(star.mag) * growth;
+            const color = MathUtils.getStarColor(star.bv);
+            if (star.mag < 1.5) this.fillCircle(position.x, position.y, size * 2.2, color + '33');
+            this.fillCircle(position.x, position.y, size, color);
+
+            if (this.showStarNames && star.name && star.mag <= labelLimit) {
+                this.addLabel(star.name, position.x + size + 4, position.y + 3, {
+                    font: '11px Arial', color: CONSTANTS.COLORS.UI.STAR_NAME,
+                    // The brightest stars matter more than constellation names (priority 1)
+                    priority: (star.mag < 1.5 ? 0.5 : 2) + star.mag / 10
+                });
+            }
+        }
+    }
+
+    /**
+     * Draw constellation lines and names
+     */
+    drawConstellations() {
+        this.ctx.strokeStyle = CONSTANTS.COLORS.UI.CONSTELLATION_LINE;
+        this.ctx.lineWidth = 1;
+
+        for (const { name, ra, dec, lines } of CONSTELLATIONS) {
+            for (const line of lines) this.strokeSkyLine(line);
+
+            const position = this.projectOnScreen(ra, dec);
+            if (position) {
+                this.addLabel(name, position.x, position.y, {
+                    font: 'italic 12px Arial', color: CONSTANTS.COLORS.UI.CONSTELLATION_NAME,
+                    align: 'center', priority: 1
+                });
+            }
+        }
+    }
+
+    /**
+     * Draw solar system objects
+     */
+    drawSolarSystemObjects() {
+        for (const body of this.visibleBodies()) {
+            const position = this.projectOnScreen(body.ra, body.dec);
+            if (!position) continue;
+
+            if (body.type === 'sun') this.fillCircle(position.x, position.y, body.size * 2.5, body.color + '44');
+            this.fillCircle(position.x, position.y, body.size, body.color);
+            this.addLabel(`${body.symbol} ${body.name}`, position.x, position.y - body.size - 6, {
+                font: '14px Arial', color: body.color, align: 'center', priority: 0,
+                fallbackY: position.y + body.size + 16
+            });
+        }
+    }
+
+    /**
+     * Draw deep sky objects
+     */
+    drawDeepSkyObjects() {
+        const { ctx } = this;
+        const colors = CONSTANTS.COLORS.DEEP_SKY;
+        const labelLimit = 4.5 + 2 * Math.log2(this.zoom);
+
+        for (const object of DEEP_SKY_OBJECTS) {
+            const position = this.projectOnScreen(object.ra, object.dec);
+            if (!position) continue;
+
+            const { x, y } = position;
+            const color = colors[object.type.toUpperCase()] ?? '#CCCCCC';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+
+            if (object.type === 'galaxy') {
+                ctx.beginPath();
+                ctx.ellipse(x, y, object.size, object.size * 0.6, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (object.type === 'nebula') {
+                this.fillCircle(x, y, object.size, color + '99');
+            } else if (object.type === 'globular') {
+                this.fillCircle(x, y, object.size, color + '88');
+                this.fillCircle(x, y, object.size * 0.5, color);
+            } else if (object.type === 'open') {
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2;
+                    this.fillCircle(
+                        x + Math.cos(angle) * object.size * 0.8, y + Math.sin(angle) * object.size * 0.8, 1, color
+                    );
+                }
+            } else {
+                ctx.beginPath();
+                ctx.arc(x, y, object.size, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            if (object.mag <= labelLimit) {
+                this.addLabel(object.name, x + object.size + 3, y + 3, {
+                    font: '10px Arial', color, priority: 3 + object.mag / 20
+                });
+            }
+        }
+    }
+
+    /**
+     * Draw a ring around the selected object
+     */
+    drawSelection() {
+        if (!this.selectedObject || this.selectedObject.type === 'constellation') return;
+        const { ra, dec } = this.locate(this.selectedObject);
+        const position = this.projectOnScreen(ra, dec);
+        if (!position) return;
+        this.ctx.strokeStyle = '#88FF88';
+        this.ctx.lineWidth = 1.5;
+        this.ctx.beginPath();
+        this.ctx.arc(position.x, position.y, 14, 0, Math.PI * 2);
+        this.ctx.stroke();
+    }
+
+    /**
+     * Queue a label. drawLabels decides which ones fit.
+     */
+    addLabel(text, x, y, { font, color, align = 'left', priority, fallbackY }) {
+        this.labels.push({ text, x, y, font, color, align, priority, fallbackY });
+    }
+
+    /**
+     * Draw queued labels, most important first, skipping any that would overlap another
+     */
+    drawLabels() {
+        const { ctx } = this;
+        const placed = [];
+        this.labels.sort((a, b) => a.priority - b.priority);
+
+        for (const label of this.labels) {
+            ctx.font = label.font;
+            const width = ctx.measureText(label.text).width;
+            const height = parseInt(label.font.match(/\d+/)[0], 10);
+            const left = label.align === 'center' ? label.x - width / 2 : label.x;
+            const boxAt = y => ({ left, right: left + width, top: y - height, bottom: y + 2 });
+            const isFree = box => !placed.some(other =>
+                box.left < other.right && box.right > other.left &&
+                box.top < other.bottom && box.bottom > other.top);
+
+            const y = [label.y, label.fallbackY].find(option => option !== undefined && isFree(boxAt(option)));
+            if (y === undefined) continue;
+
+            placed.push(boxAt(y));
+            ctx.fillStyle = label.color;
+            ctx.textAlign = 'left';
+            ctx.fillText(label.text, left, y);
+        }
     }
 }

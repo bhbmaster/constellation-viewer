@@ -1,97 +1,112 @@
 // Coordinate transformation utilities
 import { CONSTANTS } from './Constants.js';
 
+const RAD = Math.PI / 180;
+
 export class CoordinateUtils {
     /**
-     * Convert RA/Dec to screen coordinates with improved dragging
+     * Screen radius of the visible hemisphere
+     * @param {number} zoom - Current zoom level
+     * @param {Object} canvas - Canvas dimensions {width, height}
+     * @returns {number} Radius in pixels
+     */
+    static getScale(zoom, canvas) {
+        return zoom * Math.min(canvas.width, canvas.height) * CONSTANTS.PROJECTION.BASE_SCALE;
+    }
+
+    /**
+     * Build a fast RA/Dec to screen function for one view. Use this when projecting many points.
+     *
+     * Stereographic projection of the hemisphere around the view center, drawn the way the sky
+     * looks from the ground: with north up, east (increasing RA) is to the LEFT.
+     *
+     * @param {Object} viewCenter - Current view center {ra, dec}
+     * @param {number} zoom - Current zoom level
+     * @param {Object} canvas - Canvas dimensions {width, height}
+     * @returns {Function} (ra, dec) => {x, y}, or null when the point is behind the viewer
+     */
+    static createProjector(viewCenter, zoom, canvas) {
+        const sinCenter = Math.sin(viewCenter.dec * RAD);
+        const cosCenter = Math.cos(viewCenter.dec * RAD);
+        const scale = this.getScale(zoom, canvas);
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+
+        return (ra, dec) => {
+            const raRad = (ra - viewCenter.ra) * 15 * RAD;
+            const sinDec = Math.sin(dec * RAD);
+            const cosDec = Math.cos(dec * RAD);
+            const cosRa = Math.cos(raRad);
+            const cosC = sinCenter * sinDec + cosCenter * cosDec * cosRa;
+
+            if (!(cosC > 0) || Math.abs(dec) > 90) return null;
+
+            const k = scale / (1 + cosC);
+            return {
+                x: centerX - k * cosDec * Math.sin(raRad),
+                y: centerY - k * (cosCenter * sinDec - sinCenter * cosDec * cosRa)
+            };
+        };
+    }
+
+    /**
+     * Convert RA/Dec to screen coordinates
      * @param {number} ra - Right Ascension in hours
      * @param {number} dec - Declination in degrees
      * @param {Object} viewCenter - Current view center {ra, dec}
      * @param {number} zoom - Current zoom level
      * @param {Object} canvas - Canvas dimensions {width, height}
-     * @param {number} lst - Local Sidereal Time in hours
      * @returns {Object|null} Screen coordinates {x, y} or null if behind viewer
      */
-    static skyToScreen(ra, dec, viewCenter, zoom, canvas, lst) {
-        try {
-            // Calculate the difference in RA from the view center
-            const raDiff = ((ra - viewCenter.ra) % 24 + 24) % 24;
-            const adjustedRa = raDiff * 15; // Convert to degrees
-
-            // Simple stereographic projection
-            const raRad = adjustedRa * Math.PI / 180;
-            const decRad = dec * Math.PI / 180;
-            const centerDecRad = viewCenter.dec * Math.PI / 180;
-
-            const cosC = Math.sin(centerDecRad) * Math.sin(decRad) +
-                        Math.cos(centerDecRad) * Math.cos(decRad) * Math.cos(raRad);
-
-            // Check if behind viewer (cosC <= 0) or if declination is too extreme
-            if (cosC <= 0 || Math.abs(dec) > 90) return null;
-
-            const k = zoom * Math.min(canvas.width, canvas.height) / 4;
-
-            const x = canvas.width / 2 + k * Math.cos(decRad) * Math.sin(raRad) / (1 + cosC);
-            const y = canvas.height / 2 - k * (Math.cos(centerDecRad) * Math.sin(decRad) -
-                     Math.sin(centerDecRad) * Math.cos(decRad) * Math.cos(raRad)) / (1 + cosC);
-
-            return { x, y };
-        } catch (error) {
-            console.error('Error in skyToScreen:', error);
-            return null;
-        }
+    static skyToScreen(ra, dec, viewCenter, zoom, canvas) {
+        return this.createProjector(viewCenter, zoom, canvas)(ra, dec);
     }
 
     /**
-     * Convert screen coordinates to RA/Dec
+     * Convert screen coordinates to RA/Dec. Exact inverse of skyToScreen.
      * @param {number} x - Screen x coordinate
      * @param {number} y - Screen y coordinate
      * @param {Object} viewCenter - Current view center {ra, dec}
      * @param {number} zoom - Current zoom level
      * @param {Object} canvas - Canvas dimensions {width, height}
-     * @param {number} lst - Local Sidereal Time in hours
-     * @returns {Object} Sky coordinates {ra, dec}
+     * @returns {Object} {ra, dec, visible}; visible is false outside the drawn hemisphere
      */
-    static screenToSky(x, y, viewCenter, zoom, canvas, lst) {
-        try {
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
-            const k = zoom * Math.min(canvas.width, canvas.height) / 4;
+    static screenToSky(x, y, viewCenter, zoom, canvas) {
+        const scale = this.getScale(zoom, canvas);
+        const dx = (canvas.width / 2 - x) / scale;
+        const dy = (canvas.height / 2 - y) / scale;
+        const rho = Math.hypot(dx, dy);
 
-            const dx = (x - centerX) / k;
-            const dy = (centerY - y) / k;
-
-            const rho = Math.sqrt(dx * dx + dy * dy);
-            
-            // Handle edge case where rho is 0 (center of screen)
-            if (rho === 0) {
-                return {
-                    ra: viewCenter.ra,
-                    dec: viewCenter.dec
-                };
-            }
-
-            const c = 2 * Math.atan(rho / 2);
-
-            const centerDecRad = viewCenter.dec * Math.PI / 180;
-
-            const dec = Math.asin(Math.cos(c) * Math.sin(centerDecRad) +
-                                 dy * Math.sin(c) * Math.cos(centerDecRad) / rho);
-
-            const ra = Math.atan2(dx * Math.sin(c),
-                                 rho * Math.cos(centerDecRad) * Math.cos(c) -
-                                 dy * Math.sin(centerDecRad) * Math.sin(c));
-
-            const adjustedRa = (ra * 180 / Math.PI) / 15 + viewCenter.ra;
-
-            return {
-                ra: ((adjustedRa % 24) + 24) % 24,
-                dec: Math.max(-90, Math.min(90, dec * 180 / Math.PI))
-            };
-        } catch (error) {
-            console.error('Error in screenToSky:', error);
-            return { ra: viewCenter.ra, dec: viewCenter.dec };
+        if (rho === 0) {
+            return { ra: this.normalizeRA(viewCenter.ra), dec: viewCenter.dec, visible: true };
         }
+
+        const c = 2 * Math.atan(rho);
+        const sinC = Math.sin(c);
+        const cosC = Math.cos(c);
+        const sinCenter = Math.sin(viewCenter.dec * RAD);
+        const cosCenter = Math.cos(viewCenter.dec * RAD);
+
+        const sinDec = cosC * sinCenter + dy * sinC * cosCenter / rho;
+        const ra = Math.atan2(dx * sinC, rho * cosCenter * cosC - dy * sinCenter * sinC);
+
+        return {
+            ra: this.normalizeRA(viewCenter.ra + ra / RAD / 15),
+            dec: Math.asin(Math.max(-1, Math.min(1, sinDec))) / RAD,
+            visible: rho <= 1
+        };
+    }
+
+    /**
+     * Angle on the sky between two positions
+     * @param {Object} a - {ra, dec}
+     * @param {Object} b - {ra, dec}
+     * @returns {number} Separation in degrees
+     */
+    static angularSeparation(a, b) {
+        const cos = Math.sin(a.dec * RAD) * Math.sin(b.dec * RAD) +
+                    Math.cos(a.dec * RAD) * Math.cos(b.dec * RAD) * Math.cos((a.ra - b.ra) * 15 * RAD);
+        return Math.acos(Math.max(-1, Math.min(1, cos))) / RAD;
     }
 
     /**
@@ -101,9 +116,7 @@ export class CoordinateUtils {
      * @returns {number} Distance in pixels
      */
     static distance(point1, point2) {
-        const dx = point1.x - point2.x;
-        const dy = point1.y - point2.y;
-        return Math.sqrt(dx * dx + dy * dy);
+        return Math.hypot(point1.x - point2.x, point1.y - point2.y);
     }
 
     /**
@@ -122,5 +135,18 @@ export class CoordinateUtils {
      */
     static clampDec(dec) {
         return Math.max(-90, Math.min(90, dec));
+    }
+
+    /**
+     * Format a position the way star charts do
+     * @param {number} ra - Right Ascension in hours
+     * @param {number} dec - Declination in degrees
+     * @returns {string} For example 'RA 05h 55m, Dec +7.4°'
+     */
+    static format(ra, dec) {
+        const minutes = Math.round(this.normalizeRA(ra) * 60) % 1440;
+        const pad = value => String(value).padStart(2, '0');
+        const sign = dec < 0 ? '−' : '+';
+        return `RA ${pad(Math.floor(minutes / 60))}h ${pad(minutes % 60)}m, Dec ${sign}${Math.abs(dec).toFixed(1)}°`;
     }
 }

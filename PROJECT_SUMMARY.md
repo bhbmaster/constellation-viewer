@@ -1,3 +1,5 @@
+> This describes version 2.0 as it was released in September 2025. See [CHANGELOG.md](CHANGELOG.md) for what changed since.
+
 # 🌟 Constellation Viewer v2.0 - Project Summary
 
 ## 🎯 **Mission Accomplished!**

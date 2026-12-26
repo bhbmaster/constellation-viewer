@@ -1,329 +1,202 @@
-// Solar system object calculations and orbital mechanics
+// Positions of the Sun, Moon and planets as seen from Earth
 import { TimeUtils } from '../utils/TimeUtils.js';
-import { CONSTANTS } from '../utils/Constants.js';
+
+const RAD = Math.PI / 180;
+const OBLIQUITY = 23.43928 * RAD; // tilt of Earth's axis at J2000
+const DAYS_PER_CENTURY = 36525;
+
+// Keplerian elements at J2000 and their change per century, from NASA JPL,
+// "Approximate Positions of the Planets", table 1 (fitted to 1800-2050):
+// https://ssd.jpl.nasa.gov/planets/approx_pos.html
+// a: semi-major axis (AU), e: eccentricity, i: inclination, L: mean longitude,
+// peri: longitude of perihelion, node: longitude of ascending node (degrees)
+const ORBITS = {
+    Mercury: {
+        a: [0.38709927, 0.00000037], e: [0.20563593, 0.00001906], i: [7.00497902, -0.00594749],
+        L: [252.25032350, 149472.67411175], peri: [77.45779628, 0.16047689], node: [48.33076593, -0.12534081]
+    },
+    Venus: {
+        a: [0.72333566, 0.00000390], e: [0.00677672, -0.00004107], i: [3.39467605, -0.00078890],
+        L: [181.97909950, 58517.81538729], peri: [131.60246718, 0.00268329], node: [76.67984255, -0.27769418]
+    },
+    Earth: {
+        a: [1.00000261, 0.00000562], e: [0.01671123, -0.00004392], i: [-0.00001531, -0.01294668],
+        L: [100.46457166, 35999.37244981], peri: [102.93768193, 0.32327364], node: [0, 0]
+    },
+    Mars: {
+        a: [1.52371034, 0.00001847], e: [0.09339410, 0.00007882], i: [1.84969142, -0.00813131],
+        L: [-4.55343205, 19140.30268499], peri: [-23.94362959, 0.44441088], node: [49.55953891, -0.29257343]
+    },
+    Jupiter: {
+        a: [5.20288700, -0.00011607], e: [0.04838624, -0.00013253], i: [1.30439695, -0.00183714],
+        L: [34.39644051, 3034.74612775], peri: [14.72847983, 0.21252668], node: [100.47390909, 0.20469106]
+    },
+    Saturn: {
+        a: [9.53667594, -0.00125060], e: [0.05386179, -0.00050991], i: [2.48599187, 0.00193609],
+        L: [49.95424423, 1222.49362201], peri: [92.59887831, -0.41897216], node: [113.66242448, -0.28867794]
+    },
+    Uranus: {
+        a: [19.18916464, -0.00196176], e: [0.04725744, -0.00004397], i: [0.77263783, -0.00242939],
+        L: [313.23810451, 428.48202785], peri: [170.95427630, 0.40805281], node: [74.01692503, 0.04240589]
+    },
+    Neptune: {
+        a: [30.06992276, 0.00026291], e: [0.00859048, 0.00005105], i: [1.77004347, 0.00035372],
+        L: [-55.12002969, 218.45945325], peri: [44.96476227, -0.32241464], node: [131.78422574, -0.00508664]
+    }
+};
+
+/** How each body is drawn. Magnitudes are typical values, used only to order search results. */
+export const BODIES = {
+    Sun: { type: 'sun', color: '#FFFF00', size: 8, symbol: '☉', mag: -26.7 },
+    Moon: { type: 'moon', color: '#CCCCCC', size: 6, symbol: '☽', mag: -12.7 },
+    Mercury: { type: 'planet', color: '#B8A088', size: 3, symbol: '☿', mag: 0.2 },
+    Venus: { type: 'planet', color: '#FFC649', size: 5, symbol: '♀', mag: -4.1 },
+    Mars: { type: 'planet', color: '#FF6F50', size: 4, symbol: '♂', mag: 0.7 },
+    Jupiter: { type: 'planet', color: '#D8CA9D', size: 5, symbol: '♃', mag: -2.2 },
+    Saturn: { type: 'planet', color: '#FFF8DC', size: 4, symbol: '♄', mag: 0.5 },
+    Uranus: { type: 'planet', color: '#4FD0E3', size: 3, symbol: '♅', mag: 5.7 },
+    Neptune: { type: 'planet', color: '#7090FF', size: 3, symbol: '♆', mag: 7.8 }
+};
+
+/** Solve Kepler's equation M = E - e sin E for E (radians) by Newton's method */
+function solveKepler(meanAnomaly, eccentricity) {
+    let E = meanAnomaly + eccentricity * Math.sin(meanAnomaly);
+    for (let step = 0; step < 10; step++) {
+        const delta = (E - eccentricity * Math.sin(E) - meanAnomaly) / (1 - eccentricity * Math.cos(E));
+        E -= delta;
+        if (Math.abs(delta) < 1e-10) break;
+    }
+    return E;
+}
+
+/** Position relative to the Sun in AU, in J2000 ecliptic coordinates */
+function heliocentric(orbit, centuries) {
+    const at = ([start, rate]) => start + rate * centuries;
+    const a = at(orbit.a);
+    const e = at(orbit.e);
+    const inclination = at(orbit.i) * RAD;
+    const node = at(orbit.node) * RAD;
+    const argument = at(orbit.peri) * RAD - node;
+    const meanAnomaly = ((at(orbit.L) - at(orbit.peri)) % 360) * RAD;
+
+    // Position inside the orbit's own plane
+    const E = solveKepler(meanAnomaly, e);
+    const px = a * (Math.cos(E) - e);
+    const py = a * Math.sqrt(1 - e * e) * Math.sin(E);
+
+    // Rotate that plane into the ecliptic
+    const u = px * Math.cos(argument) - py * Math.sin(argument);
+    const v = px * Math.sin(argument) + py * Math.cos(argument);
+    return {
+        x: u * Math.cos(node) - v * Math.sin(node) * Math.cos(inclination),
+        y: u * Math.sin(node) + v * Math.cos(node) * Math.cos(inclination),
+        z: v * Math.sin(inclination)
+    };
+}
+
+/** Turn an ecliptic direction into RA (hours) and Dec (degrees) */
+function toEquatorial({ x, y, z }) {
+    const yEq = y * Math.cos(OBLIQUITY) - z * Math.sin(OBLIQUITY);
+    const zEq = y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY);
+    return {
+        ra: ((Math.atan2(yEq, x) / RAD + 360) % 360) / 15,
+        dec: Math.atan2(zEq, Math.hypot(x, yEq)) / RAD
+    };
+}
 
 export class SolarSystem {
-    constructor() {
-        // Orbital elements for planets (simplified Keplerian elements)
-        this.planets = {
-            Sun: {
-                color: '#FFFF00',
-                size: 8,
-                symbol: '☉'
-            },
-            Moon: {
-                color: '#CCCCCC',
-                size: 4,
-                symbol: '☽',
-                // Lunar orbital elements
-                period: 27.321661, // days
-                inclination: 5.145, // degrees
-                eccentricity: 0.0549
-            },
-            Mercury: {
-                color: '#8C7853',
-                size: 2,
-                symbol: '☿',
-                period: 87.969, // days
-                semiMajorAxis: 0.387, // AU
-                eccentricity: 0.2056,
-                inclination: 7.005, // degrees
-                longitudeAscendingNode: 48.331, // degrees
-                argumentPeriapsis: 29.124, // degrees
-                meanAnomalyEpoch: 174.796 // degrees at J2000
-            },
-            Venus: {
-                color: '#FFC649',
-                size: 3,
-                symbol: '♀',
-                period: 224.701,
-                semiMajorAxis: 0.723,
-                eccentricity: 0.0067,
-                inclination: 3.395,
-                longitudeAscendingNode: 76.680,
-                argumentPeriapsis: 54.884,
-                meanAnomalyEpoch: 50.115
-            },
-            Mars: {
-                color: '#CD5C5C',
-                size: 3,
-                symbol: '♂',
-                period: 686.980,
-                semiMajorAxis: 1.524,
-                eccentricity: 0.0934,
-                inclination: 1.850,
-                longitudeAscendingNode: 49.558,
-                argumentPeriapsis: 286.502,
-                meanAnomalyEpoch: 19.373
-            },
-            Jupiter: {
-                color: '#D8CA9D',
-                size: 6,
-                symbol: '♃',
-                period: 4332.590,
-                semiMajorAxis: 5.204,
-                eccentricity: 0.0489,
-                inclination: 1.303,
-                longitudeAscendingNode: 100.464,
-                argumentPeriapsis: 273.867,
-                meanAnomalyEpoch: 20.020
-            },
-            Saturn: {
-                color: '#FFF8DC',
-                size: 5,
-                symbol: '♄',
-                period: 10759.22,
-                semiMajorAxis: 9.537,
-                eccentricity: 0.0565,
-                inclination: 2.485,
-                longitudeAscendingNode: 113.665,
-                argumentPeriapsis: 339.392,
-                meanAnomalyEpoch: 317.020
-            },
-            Uranus: {
-                color: '#4FD0E3',
-                size: 4,
-                symbol: '♅',
-                period: 30688.5,
-                semiMajorAxis: 19.2,
-                eccentricity: 0.0457,
-                inclination: 0.772,
-                longitudeAscendingNode: 74.006,
-                argumentPeriapsis: 96.998857,
-                meanAnomalyEpoch: 142.2386
-            },
-            Neptune: {
-                color: '#4169E1',
-                size: 4,
-                symbol: '♆',
-                period: 60182,
-                semiMajorAxis: 30.05,
-                eccentricity: 0.0113,
-                inclination: 1.767,
-                longitudeAscendingNode: 131.784,
-                argumentPeriapsis: 276.336,
-                meanAnomalyEpoch: 256.228
-            }
+    /**
+     * Position of any body
+     * @param {string} name - 'Sun', 'Moon' or a planet name
+     * @param {Date} date - Date for calculation
+     * @returns {Object|null} {ra, dec, name}, or null for an unknown body or invalid date
+     */
+    getPosition(name, date) {
+        if (!TimeUtils.isValidDate(date)) return null;
+        if (name === 'Moon') return this.getMoonPosition(date);
+        if (name === 'Sun') return this.getSunPosition(date);
+        return this.getPlanetPosition(name, date);
+    }
+
+    /**
+     * Calculate Sun's position
+     * @param {Date} date - Date for calculation
+     * @returns {Object|null} Position object with ra, dec, and name
+     */
+    getSunPosition(date) {
+        if (!TimeUtils.isValidDate(date)) return null;
+        const earth = heliocentric(ORBITS.Earth, TimeUtils.getDaysSinceJ2000(date) / DAYS_PER_CENTURY);
+        // Seen from Earth, the Sun is in the opposite direction to Earth seen from the Sun
+        return { ...toEquatorial({ x: -earth.x, y: -earth.y, z: -earth.z }), name: 'Sun' };
+    }
+
+    /**
+     * Calculate Moon's position from the largest terms of the lunar theory
+     * (Meeus, "Astronomical Algorithms", chapter 47)
+     * @param {Date} date - Date for calculation
+     * @returns {Object|null} Position object with ra, dec, and name
+     */
+    getMoonPosition(date) {
+        if (!TimeUtils.isValidDate(date)) return null;
+
+        const d = TimeUtils.getDaysSinceJ2000(date);
+        const T = d / DAYS_PER_CENTURY;
+
+        const L = 218.3165 + 13.17639648 * d; // mean longitude
+        const D = (297.8502 + 12.19074912 * d) * RAD; // elongation from the Sun
+        const M = (357.5291 + 0.98560028 * d) * RAD; // Sun's mean anomaly
+        const Mm = (134.9634 + 13.06499295 * d) * RAD; // Moon's mean anomaly
+        const F = (93.2721 + 13.22935024 * d) * RAD; // argument of latitude
+
+        const longitude = L +
+            6.289 * Math.sin(Mm) + 1.274 * Math.sin(2 * D - Mm) + 0.658 * Math.sin(2 * D) +
+            0.214 * Math.sin(2 * Mm) - 0.185 * Math.sin(M) - 0.114 * Math.sin(2 * F) +
+            0.059 * Math.sin(2 * D - 2 * Mm) + 0.057 * Math.sin(2 * D - M - Mm) +
+            0.053 * Math.sin(2 * D + Mm) + 0.046 * Math.sin(2 * D - M) -
+            0.041 * Math.sin(M - Mm) - 0.035 * Math.sin(D) - 0.030 * Math.sin(M + Mm);
+        const latitude = 5.128 * Math.sin(F) + 0.281 * Math.sin(Mm + F) + 0.278 * Math.sin(Mm - F) +
+            0.173 * Math.sin(2 * D - F) + 0.055 * Math.sin(2 * D - Mm + F) + 0.046 * Math.sin(2 * D - Mm - F);
+
+        // The series gives longitude from the equinox of date; the star map uses J2000
+        const lon = (longitude - 1.397 * T) * RAD;
+        const lat = latitude * RAD;
+
+        return {
+            ...toEquatorial({
+                x: Math.cos(lat) * Math.cos(lon),
+                y: Math.cos(lat) * Math.sin(lon),
+                z: Math.sin(lat)
+            }),
+            name: 'Moon'
         };
     }
 
     /**
-     * Calculate Sun's position (simplified)
-     * @param {Date} date - Date for calculation
-     * @returns {Object} Position object with ra, dec, and name
-     */
-    getSunPosition(date) {
-        try {
-            if (!TimeUtils.isValidDate(date)) {
-                throw new Error('Invalid date provided');
-            }
-
-            const d = TimeUtils.getDaysSinceJ2000(date);
-
-            // Mean longitude of Sun
-            const L = (280.460 + 0.9856474 * d) % 360;
-
-            // Mean anomaly of Sun
-            const g = (357.528 + 0.9856003 * d) % 360;
-            const gRad = g * Math.PI / 180;
-
-            // Ecliptic longitude
-            const lambda = (L + 1.915 * Math.sin(gRad) + 0.020 * Math.sin(2 * gRad)) % 360;
-            const lambdaRad = lambda * Math.PI / 180;
-
-            // Convert to equatorial coordinates
-            const epsilon = 23.439 * Math.PI / 180; // obliquity of ecliptic
-
-            const ra = Math.atan2(Math.cos(epsilon) * Math.sin(lambdaRad), Math.cos(lambdaRad));
-            const dec = Math.asin(Math.sin(epsilon) * Math.sin(lambdaRad));
-
-            return {
-                ra: ((ra * 180 / Math.PI) + 360) % 360 / 15, // convert to hours
-                dec: dec * 180 / Math.PI,
-                name: 'Sun'
-            };
-        } catch (error) {
-            console.error('Error calculating Sun position:', error);
-            return { ra: 0, dec: 0, name: 'Sun' };
-        }
-    }
-
-    /**
-     * Calculate Moon's position (simplified)
-     * @param {Date} date - Date for calculation
-     * @returns {Object} Position object with ra, dec, and name
-     */
-    getMoonPosition(date) {
-        try {
-            if (!TimeUtils.isValidDate(date)) {
-                throw new Error('Invalid date provided');
-            }
-
-            const d = TimeUtils.getDaysSinceJ2000(date);
-
-            // Lunar mean longitude
-            const L = (218.316 + 13.176396 * d) % 360;
-
-            // Mean anomaly of Moon
-            const M = (134.963 + 13.064993 * d) % 360;
-            const MRad = M * Math.PI / 180;
-
-            // Mean anomaly of Sun
-            const Msun = (357.528 + 0.9856003 * d) % 360;
-            const MsunRad = Msun * Math.PI / 180;
-
-            // Moon's argument of latitude
-            const F = (93.272 + 13.229350 * d) % 360;
-            const FRad = F * Math.PI / 180;
-
-            // Longitude correction
-            const deltaL = 6.289 * Math.sin(MRad) - 2.056 * Math.sin(MRad - 2 * FRad) +
-                          1.273 * Math.sin(2 * FRad - MRad) - 0.186 * Math.sin(MsunRad);
-
-            // Latitude correction
-            const deltaB = 5.128 * Math.sin(FRad) + 0.281 * Math.sin(MRad + FRad);
-
-            const lambda = (L + deltaL) % 360;
-            const beta = deltaB;
-
-            const lambdaRad = lambda * Math.PI / 180;
-            const betaRad = beta * Math.PI / 180;
-
-            // Convert to equatorial coordinates
-            const epsilon = 23.439 * Math.PI / 180;
-
-            const ra = Math.atan2(
-                Math.cos(betaRad) * Math.sin(lambdaRad) * Math.cos(epsilon) -
-                Math.sin(betaRad) * Math.sin(epsilon),
-                Math.cos(betaRad) * Math.cos(lambdaRad)
-            );
-
-            const dec = Math.asin(
-                Math.sin(betaRad) * Math.cos(epsilon) +
-                Math.cos(betaRad) * Math.sin(lambdaRad) * Math.sin(epsilon)
-            );
-
-            return {
-                ra: ((ra * 180 / Math.PI) + 360) % 360 / 15,
-                dec: dec * 180 / Math.PI,
-                name: 'Moon'
-            };
-        } catch (error) {
-            console.error('Error calculating Moon position:', error);
-            return { ra: 0, dec: 0, name: 'Moon' };
-        }
-    }
-
-    /**
-     * Calculate planet position (simplified)
+     * Calculate planet position
      * @param {string} planetName - Name of the planet
      * @param {Date} date - Date for calculation
-     * @returns {Object|null} Position object with ra, dec, and name, or null if error
+     * @returns {Object|null} Position object with ra, dec, and name, or null if unknown or invalid
      */
     getPlanetPosition(planetName, date) {
-        try {
-            if (!TimeUtils.isValidDate(date)) {
-                throw new Error('Invalid date provided');
-            }
+        if (BODIES[planetName]?.type !== 'planet' || !TimeUtils.isValidDate(date)) return null;
 
-            const planet = this.planets[planetName];
-            if (!planet || !planet.period) {
-                console.warn(`Planet ${planetName} not found or has no orbital data`);
-                return null;
-            }
+        const T = TimeUtils.getDaysSinceJ2000(date) / DAYS_PER_CENTURY;
+        const planet = heliocentric(ORBITS[planetName], T);
+        const earth = heliocentric(ORBITS.Earth, T);
 
-            const d = TimeUtils.getDaysSinceJ2000(date);
-
-            // Mean anomaly
-            const M = (planet.meanAnomalyEpoch + 360 * d / planet.period) % 360;
-            const MRad = M * Math.PI / 180;
-
-            // True anomaly (simplified)
-            const nu = M + planet.eccentricity * Math.sin(MRad) * 180 / Math.PI;
-            const nuRad = nu * Math.PI / 180;
-
-            // Distance from Sun
-            const r = planet.semiMajorAxis * (1 - planet.eccentricity * planet.eccentricity) /
-                     (1 + planet.eccentricity * Math.cos(nuRad));
-
-            // Heliocentric longitude
-            const lon = (planet.argumentPeriapsis + nu) % 360;
-            const lonRad = lon * Math.PI / 180;
-
-            // Convert to geocentric coordinates (simplified)
-            const x = r * Math.cos(lonRad);
-            const y = r * Math.sin(lonRad) * Math.cos(planet.inclination * Math.PI / 180);
-            const z = r * Math.sin(lonRad) * Math.sin(planet.inclination * Math.PI / 180);
-
-            // Earth's position (simplified)
-            const earthL = (280.460 + 0.9856474 * d) % 360;
-            const earthLRad = earthL * Math.PI / 180;
-            const earthX = Math.cos(earthLRad);
-            const earthY = Math.sin(earthLRad);
-
-            // Geocentric coordinates
-            const deltaX = x - earthX;
-            const deltaY = y - earthY;
-            const deltaZ = z;
-
-            // Convert to RA/Dec
-            const ra = Math.atan2(deltaY, deltaX);
-            const dec = Math.atan2(deltaZ, Math.sqrt(deltaX * deltaX + deltaY * deltaY));
-
-            return {
-                ra: ((ra * 180 / Math.PI) + 360) % 360 / 15,
-                dec: dec * 180 / Math.PI,
-                name: planetName
-            };
-        } catch (error) {
-            console.error(`Error calculating position for ${planetName}:`, error);
-            return null;
-        }
+        return {
+            ...toEquatorial({ x: planet.x - earth.x, y: planet.y - earth.y, z: planet.z - earth.z }),
+            name: planetName
+        };
     }
 
     /**
-     * Get all visible solar system objects for a given date
+     * Get all solar system objects for a given date
      * @param {Date} date - Date for calculation
-     * @returns {Array} Array of solar system objects
+     * @returns {Array} Array of solar system objects, empty if the date is invalid
      */
     getAllObjects(date) {
-        try {
-            if (!TimeUtils.isValidDate(date)) {
-                throw new Error('Invalid date provided');
-            }
-
-            const objects = [];
-
-            // Add Sun
-            objects.push({
-                ...this.getSunPosition(date),
-                ...this.planets.Sun,
-                type: 'sun'
-            });
-
-            // Add Moon
-            objects.push({
-                ...this.getMoonPosition(date),
-                ...this.planets.Moon,
-                type: 'moon'
-            });
-
-            // Add planets
-            for (const planetName of ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']) {
-                const pos = this.getPlanetPosition(planetName, date);
-                if (pos) {
-                    objects.push({
-                        ...pos,
-                        ...this.planets[planetName],
-                        type: 'planet'
-                    });
-                }
-            }
-
-            return objects;
-        } catch (error) {
-            console.error('Error getting all solar system objects:', error);
-            return [];
-        }
+        if (!TimeUtils.isValidDate(date)) return [];
+        return Object.entries(BODIES).map(([name, body]) => ({ ...body, ...this.getPosition(name, date) }));
     }
 }

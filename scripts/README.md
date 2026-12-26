@@ -75,7 +75,7 @@ node -e "require('http-server').createServer({root:'src',cors:true}).listen(8000
 
 ## 🔧 Prerequisites
 
-- **Node.js** (version 14 or higher)
+- **Node.js** (version 20 or higher)
 - **npm** (comes with Node.js)
 - **npx** (comes with npm)
 

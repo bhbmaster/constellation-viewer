@@ -1,75 +1,168 @@
 /* Main styles for Interactive Star Map */
 
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
 body {
     margin: 0;
-    padding: 0;
-    background: #000;
-    font-family: 'Courier New', monospace;
+    background: #000011;
+    font: 14px/1.5 'Courier New', monospace;
     color: #fff;
     overflow: hidden;
 }
 
 #starCanvas {
     display: block;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
     cursor: crosshair;
+    touch-action: none; /* the map handles drag and pinch itself */
+}
+
+/* Panels */
+.panel {
+    position: absolute;
+    z-index: 100;
+    padding: 10px 14px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid #333;
+    border-radius: 5px;
+}
+
+.panel summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.panel[open] summary {
+    margin-bottom: 6px;
 }
 
 .controls {
-    position: absolute;
     top: 10px;
     left: 10px;
-    background: rgba(0, 0, 0, 0.8);
-    padding: 15px;
-    border-radius: 5px;
-    border: 1px solid #333;
-    max-width: 250px;
-    z-index: 100;
+    width: 240px;
+    z-index: 110; /* search results may reach other panels */
+}
+
+.controls label {
+    display: block;
+}
+
+.controls .field {
+    margin-top: 10px;
+}
+
+.controls .field input,
+.controls .field select {
+    width: 100%;
+}
+
+#helpButton {
+    margin-top: 12px;
+}
+
+.info-panel {
+    top: 10px;
+    right: 10px;
+    max-width: 280px;
+    text-align: right;
+    pointer-events: none; /* let drags through to the map */
+}
+
+#liveStatus,
+#followingObject,
+#timeAcceleration {
+    color: #88ff88;
+}
+
+#selectedObject {
+    white-space: pre-line;
+}
+
+#mouseCoords {
+    color: #aaa;
+}
+
+.legend {
+    right: 10px;
+    bottom: 10px;
+    font-size: 12px;
+}
+
+#appVersion {
+    margin-top: 8px;
+    color: #888;
+    font-size: 11px;
+}
+
+.star-brightness {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.star-sample {
+    width: var(--size);
+    height: var(--size);
+    margin: 0 calc((9px - var(--size)) / 2);
+    border-radius: 50%;
+    background: #fff;
 }
 
 .time-controls {
-    position: absolute;
     bottom: 10px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(0, 0, 0, 0.8);
-    padding: 15px;
-    border-radius: 5px;
-    border: 1px solid #333;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    align-items: center;
-    z-index: 100;
+    gap: 8px;
+    font-size: 12px;
 }
 
-.manual-controls, .playback-controls {
+.control-row {
     display: flex;
-    gap: 10px;
-    align-items: center;
     flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
     justify-content: center;
 }
 
-.playback-controls {
-    border-top: 1px solid #444;
-    padding-top: 10px;
+.step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
 }
 
 #timeAcceleration {
-    color: #88ff88;
+    min-width: 150px;
     font-weight: bold;
-    min-width: 120px;
-    text-align: center;
+}
+
+/* Form controls */
+button,
+select,
+input[type="date"],
+input[type="time"],
+input[type="text"] {
+    background: #1a1a1a;
+    color: #fff;
+    color-scheme: dark;
+    border: 1px solid #444;
+    border-radius: 3px;
+    padding: 5px 8px;
+    font: inherit;
 }
 
 button {
-    background: #1a1a1a;
-    color: #fff;
-    border: 1px solid #444;
-    padding: 8px 12px;
-    border-radius: 3px;
     cursor: pointer;
-    font-family: inherit;
     transition: background-color 0.2s;
 }
 
@@ -81,80 +174,26 @@ button:active {
     background: #555;
 }
 
-button:disabled {
-    background: #444;
-    color: #888;
-    cursor: not-allowed;
+:focus-visible {
+    outline: 2px solid #4a9eff;
+    outline-offset: 2px;
 }
 
-input[type="date"], input[type="time"], input[type="text"] {
-    background: #1a1a1a;
-    color: #fff;
-    border: 1px solid #444;
-    padding: 5px;
-    border-radius: 3px;
-    font-family: inherit;
-}
-
-input[type="text"] {
-    width: 100%;
-    margin-bottom: 5px;
-}
-
-.info-panel {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(0, 0, 0, 0.8);
-    padding: 15px;
-    border-radius: 5px;
-    border: 1px solid #333;
-    max-width: 250px;
-    z-index: 100;
-}
-
-.legend {
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    background: rgba(0, 0, 0, 0.8);
-    padding: 15px;
-    border-radius: 5px;
-    border: 1px solid #333;
-    z-index: 100;
-}
-
-.star-brightness {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin: 2px 0;
-}
-
-.star-sample {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #fff;
-}
-
-/* Search results styling */
+/* Search results */
 #searchResults {
-    background: rgba(0, 0, 0, 0.8);
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 4px;
+    padding: 4px;
+    background: #0a0a14;
     border: 1px solid #444;
     border-radius: 3px;
-    max-height: 200px;
-    overflow-y: auto;
-    padding: 5px;
-    margin-top: 5px;
 }
 
 .search-result-item {
-    padding: 5px;
+    padding: 4px;
     cursor: pointer;
     border-radius: 2px;
-    margin: 2px 0;
-    transition: background-color 0.2s;
 }
 
 .search-result-item:hover {
@@ -165,93 +204,95 @@ input[type="text"] {
     background: rgba(255, 255, 255, 0.2);
 }
 
-/* Mobile responsiveness */
+/* Help window and errors */
+#helpModal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.help-content {
+    max-width: 640px;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 10px 28px 24px;
+    background: #1a1a1a;
+    border: 2px solid #444;
+    border-radius: 10px;
+}
+
+.error-message {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1002;
+    padding: 20px;
+    background: #a00;
+    border-radius: 5px;
+}
+
+/* Small screens: folded panels on top, compact time controls below */
 @media (max-width: 768px) {
+    .panel {
+        padding: 8px 10px;
+    }
+
     .controls {
-        top: 5px;
-        left: 5px;
-        right: 5px;
-        max-width: none;
-        padding: 10px;
+        top: 6px;
+        left: 6px;
+        width: auto;
+        max-width: calc(100vw - 12px);
     }
-    
+
     .info-panel {
-        top: auto;
-        bottom: 120px;
-        right: 5px;
-        left: 5px;
-        max-width: none;
-    }
-    
-    .legend {
-        bottom: 5px;
-        right: 5px;
-        left: 5px;
-        max-width: none;
-    }
-    
-    .time-controls {
-        bottom: 5px;
-        left: 5px;
-        right: 5px;
-        transform: none;
-        padding: 10px;
-    }
-    
-    .manual-controls, .playback-controls {
-        flex-direction: column;
-        gap: 5px;
-    }
-    
-    button {
-        padding: 6px 10px;
+        top: 6px;
+        right: 6px;
+        max-width: 55vw;
         font-size: 12px;
     }
-}
 
-/* Performance indicator */
-#performanceInfo {
-    font-size: 10px;
-    color: #888;
-    margin-top: 10px;
-    font-family: monospace;
-}
-
-/* Loading states */
-.loading {
-    opacity: 0.5;
-    pointer-events: none;
-}
-
-/* Smooth transitions */
-* {
-    transition: opacity 0.3s ease;
-}
-
-/* Accessibility improvements */
-button:focus, input:focus, select:focus {
-    outline: 2px solid #4A9EFF;
-    outline-offset: 2px;
-}
-
-/* High contrast mode support */
-@media (prefers-contrast: high) {
-    .controls, .info-panel, .legend, .time-controls {
-        background: rgba(0, 0, 0, 0.95);
-        border: 2px solid #fff;
+    .legend {
+        top: 50px;
+        bottom: auto;
+        left: 6px;
+        right: auto;
     }
-    
+
+    .controls[open] ~ .legend {
+        display: none;
+    }
+
+    .time-controls {
+        left: 6px;
+        right: 6px;
+        bottom: 6px;
+        transform: none;
+    }
+
+    #timeAcceleration {
+        min-width: 0;
+    }
+
+    /* iOS zooms the page when a focused field has smaller text */
+    #searchInput {
+        font-size: 16px;
+    }
+}
+
+@media (prefers-contrast: more) {
+    .panel,
     button {
+        background: #000;
         border: 2px solid #fff;
     }
 }
 
-/* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
-    * {
-        transition: none;
-    }
-    
     button {
         transition: none;
     }
