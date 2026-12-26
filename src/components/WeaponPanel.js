@@ -18,7 +18,7 @@ export function setupWeapons(starMap) {
     if (!panel) return;
     const { arsenal } = starMap;
     const $ = id => document.getElementById(id);
-    const keys = Object.keys(WEAPONS);
+    const keys = Object.keys(WEAPONS).filter(id => !WEAPONS[id].isHidden);
 
     const list = $('weaponList');
     keys.forEach((id, i) => {
@@ -79,6 +79,7 @@ export function setupWeapons(starMap) {
         starMap.requestRender();
         update();
     });
+    $('weaponChains').addEventListener('change', (e) => { arsenal.chains = e.target.checked; });
     $('fireWeapon').addEventListener('click', fire);
     $('restoreSky').addEventListener('click', () => arsenal.restore());
     panel.addEventListener('toggle', () => {

@@ -5,6 +5,19 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-12-26
+
+### Added
+- **Challenges** for the sky weapons: Lights out in Orion, Slice the Big Dipper, Chain reaction, Planet hunt and Save Earth. With points, up to three stars each, and best results that are kept in the browser
+- **Chain reactions**: giant stars explode when they are hit, and set off other giants within 70 light years. A switch in the weapons panel turns them off
+- Sounds for points, chains, hits on Earth and the end of a challenge
+
+### Changed
+- The Gamma slicer shows its cut before you fire. The line turns, so you choose the direction with your timing
+
+### Fixed
+- Stars that an earlier shot had already eaten no longer count again
+
 ## [3.5.0] - 2026-12-26
 
 ### Added

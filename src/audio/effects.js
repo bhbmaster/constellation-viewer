@@ -1,6 +1,6 @@
 // Sounds of the sky weapons and other short sounds.
-// Each function plans a sound: (ctx, {dry, wet}, at, flight). dry is heard directly, wet goes through the hall.
-// The shot starts at the time at and hits after flight seconds, like the picture does.
+// Each function plans a sound: (ctx, {dry, wet}, at, flight, step). dry is heard directly, wet goes through the hall.
+// The shot starts at the time at and hits after flight seconds, like the picture does. step counts what happens in a row.
 import { bell, gainOf, noise, panOf, tone, warmthOf } from './Synth.js';
 
 /** Both the direct sound and its echo */
@@ -148,4 +148,65 @@ function restore(ctx, out, at) {
     return 3.5;
 }
 
-export const EFFECTS = { skyeater, supernova, slicer, twister, genesis, restore };
+/** A quick shot that bursts a rock */
+function breaker(ctx, out, at, flight) {
+    const main = both(ctx, out, 0.35);
+    const hit = at + flight;
+    tone(ctx, main, { type: 'sawtooth', at, pitch: [[0, 1400], [flight, 180]], level: [[0, 0.16], [flight, 0]], filter: { q: 4, sweep: [[0, 5000], [flight, 700]] } });
+    noise(ctx, main, { at: hit, level: [[0, 0.6], [0.08, 0.2], [0.35, 0]], filter: { type: 'bandpass', q: 1.2, sweep: [[0, 2600], [0.3, 500]] } });
+    noise(ctx, main, { color: 'brown', at: hit, level: [[0, 0.9], [0.3, 0.3], [1.1, 0]], filter: { sweep: [[0, 2400], [1, 160]] } });
+    tone(ctx, main, { at: hit, pitch: [[0, 130], [0.3, 42]], level: [[0, 0.6], [0.6, 0]] });
+    return flight + 1.4;
+}
+
+/** The next star of a chain explodes. Each one sounds higher than the one before. */
+function chain(ctx, out, at, flight, step = 1) {
+    const main = both(ctx, out, 0.6);
+    const note = 98 * Math.pow(2, [0, 3, 5, 7, 10][(step - 1) % 5] / 12 + Math.floor((step - 1) / 5));
+    noise(ctx, main, { color: 'brown', at, level: [[0, 0.9], [0.3, 0.35], [1.5, 0]], filter: { sweep: [[0, 4200], [0.4, 700], [1.4, 100]] } });
+    tone(ctx, main, { at, pitch: [[0, 140], [0.2, 48], [1, 30]], level: [[0, 0.6], [1.1, 0]] });
+    for (const [ratio, loudness] of [[1, 0.2], [2, 0.12], [3.01, 0.05]]) {
+        tone(ctx, main, { type: 'triangle', at, pitch: [[0, note * ratio]], level: [[0, 0], [0.015, loudness], [1.6, 0]] });
+    }
+    return 2;
+}
+
+/** Points. Higher with each one in a row. */
+function point(ctx, out, at, flight, step = 1) {
+    const main = both(ctx, out, 0.4);
+    const note = 587.3 * Math.pow(2, [0, 2, 4, 7, 9][(step - 1) % 5] / 12 + Math.min(1, Math.floor((step - 1) / 5)));
+    tone(ctx, main, { type: 'triangle', at, pitch: [[0, note]], level: [[0, 0], [0.005, 0.16], [0.09, 0]] });
+    tone(ctx, main, { type: 'triangle', at: at + 0.07, pitch: [[0, note * 1.5]], level: [[0, 0], [0.005, 0.16], [0.35, 0]] });
+    return 0.8;
+}
+
+/** A challenge is over: one chord for each star that was won, or a fall into the dark for none */
+function finale(ctx, out, at, flight, step = 0) {
+    const main = both(ctx, out, 0.8);
+    if (!step) {
+        for (const [i, frequency] of [220, 207.7, 155.6, 110].entries()) {
+            tone(ctx, main, { type: 'sawtooth', at: at + i * 0.28, pitch: [[0, frequency], [1.2, frequency * 0.94]], level: [[0, 0], [0.04, 0.16], [1.3, 0]], filter: { sweep: [[0, 900], [1.2, 200]] } });
+        }
+        return 3;
+    }
+    [[293.7, 370, 440], [329.6, 415.3, 493.9], [440, 554.4, 659.3, 880]].slice(0, step).forEach((notes, i) => {
+        for (const frequency of notes) {
+            tone(ctx, main, { type: 'triangle', at: at + i * 0.32, pitch: [[0, frequency]], level: [[0, 0], [0.02, 0.13], [i === step - 1 ? 2.2 : 0.5, 0]] });
+        }
+        bell(ctx, main, { at: at + i * 0.32, frequency: notes.at(-1) * 2, loudness: 0.07 });
+    });
+    return 4;
+}
+
+/** A rock hits Earth */
+function impact(ctx, out, at) {
+    const main = both(ctx, out, 0.8);
+    noise(ctx, main, { color: 'brown', at, level: [[0, 1.6], [0.5, 0.7], [2.8, 0]], filter: { sweep: [[0, 2600], [0.6, 500], [2.8, 70]] } });
+    tone(ctx, main, { at, pitch: [[0, 110], [0.5, 34], [2.4, 24]], level: [[0, 1], [0.8, 0.5], [2.6, 0]] });
+    for (const start of [0.25, 0.75]) {
+        tone(ctx, main, { type: 'square', at: at + start, pitch: [[0, 392], [0.3, 311]], level: [[0, 0], [0.02, 0.07], [0.3, 0.05], [0.36, 0]], filter: { sweep: [[0, 1400], [0.3, 900]] } });
+    }
+    return 3.5;
+}
+
+export const EFFECTS = { skyeater, supernova, slicer, twister, genesis, breaker, chain, point, finale, impact, restore };

@@ -19,10 +19,10 @@ const HOLE_TEXTURE_FROM = 90; // px radius above which a black hole is drawn at 
 const HOLE_TEXTURE_SIZE = 900;
 const CAMERA_DISTANCE = 1000; // planets on the map are seen from this many radii away
 const MOONS_FROM = 9; // px radius of a planet above which its moons show
-const BURST_KINDS = { supernova: 0, genesis: 1, twister: 2, slicer: 3 };
+const BURST_KINDS = { supernova: 0, breaker: 0, genesis: 1, twister: 2, slicer: 3 };
 const BOLT_TINTS = {
     skyeater: [0.55, 0.25, 1.0], supernova: [1.0, 0.42, 0.12], twister: [0.15, 0.65, 1.0], genesis: [0.4, 1.0, 0.45],
-    slicer: [0.25, 0.75, 1.0]
+    slicer: [0.25, 0.75, 1.0], breaker: [0.2, 0.85, 1.0]
 };
 const NO_DAMAGE = { u_voidCount: 0, u_twistCount: 0, u_eye: [0, 0, 0] };
 const STAR_VALUES = 9; // numbers stored for each star

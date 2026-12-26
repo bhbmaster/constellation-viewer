@@ -117,7 +117,7 @@ export class BodyRenderer {
         // Without the Sun, the light comes from behind, so that we see the night side
         const light = body.dark ? normalize(center) : body.sun ? normalize(subtract(body.sun, center)) : [0, 0, -1];
         const uniforms = {
-            ...camera, u_kind: isSun ? 0 : KINDS[name] ?? PLAIN_MOON, u_center: toBody(center), u_radius: radius,
+            ...camera, u_kind: isSun ? 0 : KINDS[body.look ?? name] ?? PLAIN_MOON, u_center: toBody(center), u_radius: radius,
             u_axisX: axes[0], u_axisY: axes[1], u_axisZ: axes[2], u_flat: flat, u_light: light, u_tint: tint,
             u_time: time, u_pixels: pixels, u_boost: body.boost ?? 1,
             // Giant stars boil in a few huge bubbles, and hot ones have no spots

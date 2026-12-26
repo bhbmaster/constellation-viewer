@@ -97,6 +97,8 @@ export class StarMap {
 
         this.renderRequest = null;
         this.listeners = []; // called when the time or the home base changes
+        this.onTap = null; // called with {x, y} for each click on the sky; true means that it was used
+        this.challenge = null; // the challenge that is played: see Challenges.js
         this.onKeys = []; // called for keys the map does not use itself; true means the key was used
         this.labels = [];
         this.scene = null; // what the sky renderer drew last
@@ -311,6 +313,7 @@ export class StarMap {
             start = null;
 
             const click = { x: e.clientX, y: e.clientY, time: Date.now() };
+            if (this.onTap?.(click)) return;
             const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
             const object = this.findObjectAt(click.x, click.y);
             if (lastClick && click.time - lastClick.time < DOUBLE_CLICK_TIME &&
@@ -1074,7 +1077,7 @@ export class StarMap {
             this.ctx.clearRect(0, 0, this.size.width, this.size.height);
             this.space.render(now);
             this.drawLabels();
-            this.arsenal.drawCrosshair(this.ctx);
+            this.drawAim(now);
             return;
         }
 
@@ -1102,7 +1105,12 @@ export class StarMap {
         if (this.showHorizon) this.drawHorizon();
         this.drawSelection();
         this.drawLabels();
+        this.drawAim(now);
+    }
+
+    drawAim(now) {
         this.arsenal.drawCrosshair(this.ctx);
+        this.challenge?.draw(this.ctx, now);
     }
 
     /** What there is to see from Earth, apart from what the weapons took: {stars, deepSky, blackHoles} */

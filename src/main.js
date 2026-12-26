@@ -1,5 +1,6 @@
 // Main entry point for the Interactive Star Map
 import { StarMap } from './components/StarMap.js';
+import { setupChallenges } from './components/Challenges.js';
 import { setupHomeBase } from './components/HomeBase.js';
 import { Explore } from './components/Explore.js';
 import { setupEvents } from './components/Events.js';
@@ -42,9 +43,10 @@ try {
     setupTours(starMap, explore, player);
     setupSatellites(starMap, explore, player);
     setupPointing(starMap, explore);
+    const challenges = setupChallenges(starMap, explore);
     setupShare(starMap, explore);
-    starMap.sound = setupSound(starMap, explore, player);
-    Object.assign(window, { starMap, player }); // handy in the browser console
+    starMap.sound = setupSound(starMap, explore, player, challenges);
+    Object.assign(window, { starMap, player, challenges }); // handy in the browser console
 } catch (error) {
     console.error('Failed to initialize star map:', error);
     showError('Failed to load star map. Please refresh the page.');

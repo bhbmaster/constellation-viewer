@@ -66,7 +66,7 @@ describe('effects', () => {
     test.each(Object.keys(EFFECTS))('%s starts on time and ends', (name) => {
         const ctx = new FakeAudioContext();
         const seconds = EFFECTS[name](ctx, { dry: ctx.node(), wet: ctx.node() }, 10, 1.1);
-        expect(seconds).toBeGreaterThan(2);
+        expect(seconds).toBeGreaterThan(0.5);
         expect(seconds).toBeLessThan(9);
         expect(Math.min(...ctx.started)).toBeGreaterThanOrEqual(10);
     });

@@ -321,7 +321,8 @@ button:active {
     background: linear-gradient(120deg, rgba(255, 90, 40, 0.55), rgba(190, 50, 255, 0.45));
 }
 
-#restoreSky {
+#restoreSky,
+#openChallenges {
     width: 100%;
     margin-top: 6px;
 }
@@ -751,6 +752,61 @@ button.small {
     margin-top: -8px;
     background: #ffd48a;
     border-radius: 1px;
+}
+
+/* A challenge uses the frame of the player */
+.game .facts {
+    flex: 1;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.game .score {
+    min-width: 3em;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #ffe9a8;
+    text-align: right;
+}
+
+.game p {
+    min-height: 0;
+}
+
+.game-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.game-actions[hidden] {
+    display: none;
+}
+
+.game-actions button {
+    flex: 1;
+}
+
+.stars {
+    font-size: 20px;
+    color: #ffd76a;
+    letter-spacing: 2px;
+}
+
+.stars span {
+    margin-left: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0;
+}
+
+.has-game .info-panel {
+    display: none;
+}
+
+.has-game #starCanvas {
+    cursor: crosshair !important;
 }
 
 /* The player has its own clock, in the time of the place */

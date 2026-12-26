@@ -85,6 +85,8 @@ export class SpaceView {
         this.meteors = null; // Meteors of a shower that is watched
         this.track = null; // way of a satellite across the sky: {points: [{altitude, azimuth, light}], labels: [{text, altitude, azimuth}]}
         this.path = null; // places on Earth along which the shadow of the Moon runs: [{latitude, longitude}]
+        this.guests = null; // function that returns more to draw: {bodies, lines}, such as the rocks of a challenge
+        this.isLocked = false; // the view cannot be moved
         this.pressed = new Set();
         this.velocity = [0, 0, 0]; // smoothed movement along right, up and forward, from -1 to 1
         this.push = 0; // way toward the target that the wheel still has to go, as in dolly
@@ -474,7 +476,7 @@ export class SpaceView {
         let moved = false;
         let lastTap = null;
         const active = handler => (event) => {
-            if (this.active) handler(event);
+            if (this.active && !this.isLocked) handler(event);
         };
         const pair = () => {
             const [a, b] = [...pointers.values()];
@@ -520,6 +522,7 @@ export class SpaceView {
             this.isHeld = pointers.size > 0;
             if (!wasTap) return;
             const tap = { x: e.clientX, y: e.clientY, time: Date.now() };
+            if (this.map.onTap?.(tap)) return;
             const object = this.findObjectAt(tap.x, tap.y);
             const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
             const isDouble = lastTap && tap.time - lastTap.time < DOUBLE_CLICK_TIME &&
@@ -563,7 +566,7 @@ export class SpaceView {
     /** Handle a key. Returns whether it belongs to the flight. */
     keyDown(key, { shift, option } = {}) {
         const action = KEYS[key];
-        if (!action) return false;
+        if (!action || this.isLocked) return false;
         // These may have gone down or up while another window had the keyboard
         for (const [isDown, name] of [[shift, 'boost'], [option, 'careful']]) {
             if (isDown) this.pressed.add(name);
@@ -774,6 +777,8 @@ export class SpaceView {
         const orbits = map.showOrbits && !telescope && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
         if (this.path && !telescope) orbits.push(this.describePath(earth));
         if (this.track && telescope?.stand) orbits.push(this.describeTrack());
+        const guests = this.guests?.() ?? { bodies: [], lines: [] };
+        orbits.push(...guests.lines);
         const strength = map.showConstellations && !(telescope?.field < 12) ? 0.16 * (1 - smoothstep(60, 300, sunDistance / LIGHT_YEAR)) : 0; // farther out the figures fall apart
         const figures = strength > 0.01
             ? this.lines.flatMap(({ from, to }) => this.cutLine(from, to, strength))
@@ -785,7 +790,7 @@ export class SpaceView {
             : { x: size.width / 2, y: size.height / 2 };
         sky.drawSpace({
             size, ratio: map.ratio, focal, position, axes, years: this.years,
-            bodies, orbits, figures, deepSky: things.clouds, holes: things.holes,
+            bodies: [...bodies, ...guests.bodies], orbits, figures, deepSky: things.clouds, holes: things.holes,
             damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,
             warpFocus: heading ? [heading.x - size.width / 2, size.height / 2 - heading.y] : [0, 0],
@@ -1031,13 +1036,18 @@ export class SpaceView {
         ctx.stroke();
     }
 
+    /** Direction toward a point in the window */
+    wayTo(x, y) {
+        const { size } = this.map;
+        const { right, up, forward } = this.camera.axes;
+        return normalize(add(add(scale(right, (x - size.width / 2) / this.focal()), scale(up, (size.height / 2 - y) / this.focal())), forward));
+    }
+
     /** The place on Earth under a screen point, or null when the point misses Earth */
     findPlace(x, y) {
-        const { size } = this.map;
-        const { axes, position } = this.camera;
+        const { position } = this.camera;
         const { axes: [ax, ay, az], position: center, radius } = this.body('Earth');
-        const ray = normalize(add(add(scale(axes.right, (x - size.width / 2) / this.focal()),
-            scale(axes.up, (size.height / 2 - y) / this.focal())), axes.forward));
+        const ray = this.wayTo(x, y);
         const offset = subtract(position, center);
         const along = dot(ray, offset);
         const square = along * along - dot(offset, offset) + radius * radius;
