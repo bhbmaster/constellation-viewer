@@ -1,137 +1,58 @@
 // Tests for SolarSystem
 import { SolarSystem } from '../components/SolarSystem.js';
+import { CoordinateUtils } from '../utils/CoordinateUtils.js';
+
+// Geocentric astrometric positions [RA hours, Dec degrees] from NASA JPL Horizons
+// https://ssd.jpl.nasa.gov/horizons/
+const DATES = ['2000-01-01T12:00:00Z', '2015-07-14T00:00:00Z', '2024-01-01T12:00:00Z', '2026-12-26T00:00:00Z'];
+const HORIZONS = {
+    Sun: [[18.7526, -23.033], [7.5177, 21.789], [18.7412, -23.043], [18.2784, -23.38]],
+    Moon: [[14.8306, -10.903], [5.7461, 18.398], [10.9486, 10.165], [8.2675, 21.546]],
+    Mercury: [[18.139, -24.42], [6.709, 23.428], [17.4242, -20.158], [17.9996, -24.692]],
+    Venus: [[15.9934, -18.452], [9.9942, 10.757], [16.0825, -18.835], [15.0503, -13.819]],
+    Mars: [[22.035, -13.181], [6.9313, 23.664], [17.8067, -23.965], [10.7602, 11.186]],
+    Jupiter: [[1.5913, 8.596], [9.7642, 14.377], [2.2242, 12.154], [9.9279, 13.578]],
+    Saturn: [[2.5844, 12.616], [15.7726, -17.789], [22.367, -11.941], [0.5402, 0.797]],
+    Uranus: [[21.1656, -17.019], [1.2613, 7.304], [3.1113, 17.183], [4.0035, 20.441]],
+    Neptune: [[20.3628, -19.212], [22.7478, -8.808], [23.7115, -3.221], [0.1151, -0.758]]
+};
 
 describe('SolarSystem', () => {
-    let solarSystem;
+    const solarSystem = new SolarSystem();
 
-    beforeEach(() => {
-        solarSystem = new SolarSystem();
-    });
-
-    describe('getSunPosition', () => {
-        test('should calculate Sun position for valid date', () => {
-            const testDate = new Date('2024-01-01T12:00:00Z');
-            const sunPos = solarSystem.getSunPosition(testDate);
-            
-            expect(sunPos).toHaveProperty('ra');
-            expect(sunPos).toHaveProperty('dec');
-            expect(sunPos).toHaveProperty('name', 'Sun');
-            expect(typeof sunPos.ra).toBe('number');
-            expect(typeof sunPos.dec).toBe('number');
-        });
-
-        test('should handle invalid date gracefully', () => {
-            const invalidDate = new Date('invalid');
-            const sunPos = solarSystem.getSunPosition(invalidDate);
-            
-            expect(sunPos).toHaveProperty('ra', 0);
-            expect(sunPos).toHaveProperty('dec', 0);
-            expect(sunPos).toHaveProperty('name', 'Sun');
+    test.each(Object.entries(HORIZONS))('%s is within 0.25° of JPL Horizons', (name, positions) => {
+        positions.forEach(([ra, dec], i) => {
+            const position = solarSystem.getPosition(name, new Date(DATES[i]));
+            expect(CoordinateUtils.angularSeparation(position, { ra, dec })).toBeLessThan(0.25);
         });
     });
 
-    describe('getMoonPosition', () => {
-        test('should calculate Moon position for valid date', () => {
-            const testDate = new Date('2024-01-01T12:00:00Z');
-            const moonPos = solarSystem.getMoonPosition(testDate);
-            
-            expect(moonPos).toHaveProperty('ra');
-            expect(moonPos).toHaveProperty('dec');
-            expect(moonPos).toHaveProperty('name', 'Moon');
-            expect(typeof moonPos.ra).toBe('number');
-            expect(typeof moonPos.dec).toBe('number');
-        });
-
-        test('should handle invalid date gracefully', () => {
-            const invalidDate = new Date('invalid');
-            const moonPos = solarSystem.getMoonPosition(invalidDate);
-            
-            expect(moonPos).toHaveProperty('ra', 0);
-            expect(moonPos).toHaveProperty('dec', 0);
-            expect(moonPos).toHaveProperty('name', 'Moon');
-        });
+    test('Mars moves backwards around its January 2025 opposition', () => {
+        const raOn = date => solarSystem.getPosition('Mars', new Date(date)).ra;
+        expect(raOn('2025-01-20')).toBeLessThan(raOn('2025-01-01'));
+        expect(raOn('2025-05-01')).toBeGreaterThan(raOn('2025-04-01'));
     });
 
-    describe('getPlanetPosition', () => {
-        test('should calculate planet position for valid planet and date', () => {
-            const testDate = new Date('2024-01-01T12:00:00Z');
-            const planetPos = solarSystem.getPlanetPosition('Mars', testDate);
-            
-            expect(planetPos).toHaveProperty('ra');
-            expect(planetPos).toHaveProperty('dec');
-            expect(planetPos).toHaveProperty('name', 'Mars');
-            expect(typeof planetPos.ra).toBe('number');
-            expect(typeof planetPos.dec).toBe('number');
-        });
-
-        test('should return null for invalid planet', () => {
-            const testDate = new Date('2024-01-01T12:00:00Z');
-            const planetPos = solarSystem.getPlanetPosition('InvalidPlanet', testDate);
-            
-            expect(planetPos).toBeNull();
-        });
-
-        test('should handle invalid date gracefully', () => {
-            const invalidDate = new Date('invalid');
-            const planetPos = solarSystem.getPlanetPosition('Mars', invalidDate);
-            
-            expect(planetPos).toBeNull();
-        });
+    test('returns null for unknown bodies and invalid dates', () => {
+        const now = new Date();
+        const invalid = new Date('invalid');
+        expect(solarSystem.getPosition('Pluto', now)).toBeNull();
+        expect(solarSystem.getPlanetPosition('Sun', now)).toBeNull();
+        expect(solarSystem.getSunPosition(invalid)).toBeNull();
+        expect(solarSystem.getMoonPosition(invalid)).toBeNull();
+        expect(solarSystem.getPlanetPosition('Mars', invalid)).toBeNull();
     });
 
-    describe('getAllObjects', () => {
-        test('should return array of solar system objects', () => {
-            const testDate = new Date('2024-01-01T12:00:00Z');
-            const objects = solarSystem.getAllObjects(testDate);
-            
-            expect(Array.isArray(objects)).toBe(true);
-            expect(objects.length).toBeGreaterThan(0);
-            
-            // Check that we have Sun and Moon
-            const sun = objects.find(obj => obj.name === 'Sun');
-            const moon = objects.find(obj => obj.name === 'Moon');
-            
-            expect(sun).toBeDefined();
-            expect(moon).toBeDefined();
-            expect(sun.type).toBe('sun');
-            expect(moon.type).toBe('moon');
-        });
-
-        test('should handle invalid date gracefully', () => {
-            const invalidDate = new Date('invalid');
-            const objects = solarSystem.getAllObjects(invalidDate);
-            
-            expect(Array.isArray(objects)).toBe(true);
-            expect(objects.length).toBe(0);
-        });
-    });
-
-    describe('planet data', () => {
-        test('should have all required planets with orbital data', () => {
-            const requiredPlanets = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
-            
-            requiredPlanets.forEach(planetName => {
-                const planet = solarSystem.planets[planetName];
-                expect(planet).toBeDefined();
-                expect(planet).toHaveProperty('period');
-                expect(planet).toHaveProperty('semiMajorAxis');
-                expect(planet).toHaveProperty('eccentricity');
-                expect(planet).toHaveProperty('inclination');
-                expect(planet).toHaveProperty('color');
-                expect(planet).toHaveProperty('size');
-                expect(planet).toHaveProperty('symbol');
+    test('getAllObjects lists nine bodies with drawing details', () => {
+        const objects = solarSystem.getAllObjects(new Date());
+        expect(objects).toHaveLength(9);
+        for (const object of objects) {
+            expect(object).toMatchObject({
+                name: expect.any(String), type: expect.stringMatching(/^(sun|moon|planet)$/),
+                ra: expect.any(Number), dec: expect.any(Number),
+                color: expect.any(String), size: expect.any(Number), symbol: expect.any(String)
             });
-        });
-
-        test('should have Sun and Moon data', () => {
-            expect(solarSystem.planets.Sun).toBeDefined();
-            expect(solarSystem.planets.Moon).toBeDefined();
-            expect(solarSystem.planets.Sun).toHaveProperty('color');
-            expect(solarSystem.planets.Sun).toHaveProperty('size');
-            expect(solarSystem.planets.Sun).toHaveProperty('symbol');
-            expect(solarSystem.planets.Moon).toHaveProperty('color');
-            expect(solarSystem.planets.Moon).toHaveProperty('size');
-            expect(solarSystem.planets.Moon).toHaveProperty('symbol');
-        });
+        }
+        expect(solarSystem.getAllObjects(new Date('invalid'))).toEqual([]);
     });
 });

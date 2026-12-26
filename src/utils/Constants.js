@@ -7,34 +7,30 @@ export const CONSTANTS = {
         CURSOR: 'crosshair'
     },
     STARS: {
-        MAX_MAGNITUDE: 5,
-        SIZE_MULTIPLIER: 1.5,
-        GLOW_OPACITY: 0.2,
-        BRIGHT_THRESHOLD: 2.5
+        // Faintest star that gets a name at zoom 1. Zooming in reveals fainter names.
+        LABEL_MAGNITUDE: 2
     },
-    RENDERING: {
-        MAX_FPS: 60,
-        CACHE_SIZE: 1000,
-        RENDER_THROTTLE: 16 // ms
+    PROJECTION: {
+        // Radius of the visible hemisphere at zoom 1, as a fraction of the smaller screen side
+        BASE_SCALE: 0.45
     },
     INTERACTION: {
-        MAX_CLICK_DISTANCE: 50,
-        ZOOM_MIN: 0.1,
-        ZOOM_MAX: 10,
-        ZOOM_FACTOR: 0.1
+        MAX_CLICK_DISTANCE: 25, // px
+        DRAG_THRESHOLD: 5, // px of movement before a press counts as a drag
+        DOUBLE_CLICK_TIME: 350, // ms
+        ZOOM_MIN: 0.5,
+        ZOOM_MAX: 20,
+        ZOOM_STEP: 1.1
     },
     TIME: {
-        J2000_EPOCH: new Date('2000-01-01T12:00:00Z'),
-        J2000_JD: 2451545.0
+        J2000_JD: 2451545.0,
+        UNIX_EPOCH_JD: 2440587.5,
+        MS_PER_DAY: 86400000,
+        // Range that the date input can show
+        MIN: Date.UTC(1000, 0, 2),
+        MAX: Date.UTC(9999, 11, 30)
     },
     COLORS: {
-        STAR: {
-            VERY_BRIGHT: '#BBCCFF',
-            BRIGHT: '#FFFFFF',
-            MEDIUM: '#FFFFCC',
-            DIM: '#FFDDAA',
-            FAINT: '#FFCCAA'
-        },
         DEEP_SKY: {
             GALAXY: '#FF6B6B',
             NEBULA: '#4ECDC4',
@@ -43,10 +39,10 @@ export const CONSTANTS = {
             DARK: '#666666'
         },
         UI: {
-            PANEL_BG: 'rgba(0, 0, 0, 0.8)',
-            BORDER: '#333',
-            TEXT: '#fff',
-            GRID: '#444488'
+            CONSTELLATION_LINE: '#444488',
+            CONSTELLATION_NAME: '#8888CC',
+            STAR_NAME: '#CCCCCC',
+            GRID_LABEL: '#667788'
         }
     }
 };

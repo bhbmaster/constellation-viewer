@@ -1,711 +1,304 @@
+// Tests for StarMap and the search box, using the real page markup
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { jest } from '@jest/globals';
 import { StarMap } from '../components/StarMap.js';
+import { setupSearch } from '../components/SearchBox.js';
+import { SolarSystem } from '../components/SolarSystem.js';
+import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 
-// Mock DOM elements and methods
-const mockCanvas = {
-    width: 800,
-    height: 600,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    getContext: jest.fn(() => ({
-        clearRect: jest.fn(),
-        fillRect: jest.fn(),
-        beginPath: jest.fn(),
-        arc: jest.fn(),
-        ellipse: jest.fn(),
-        moveTo: jest.fn(),
-        lineTo: jest.fn(),
-        stroke: jest.fn(),
-        fill: jest.fn(),
-        closePath: jest.fn(),
-        save: jest.fn(),
-        restore: jest.fn(),
-        translate: jest.fn(),
-        scale: jest.fn(),
-        rotate: jest.fn(),
-        setTransform: jest.fn(),
-        fillText: jest.fn(),
-        strokeText: jest.fn(),
-        measureText: jest.fn(() => ({ width: 10 })),
-        font: '',
-        fillStyle: '',
-        strokeStyle: '',
-        lineWidth: 1
-    }))
+const page = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const body = page.slice(page.indexOf('<body>') + 6, page.indexOf('<script type="module"'));
+
+const $ = id => document.getElementById(id);
+const click = id => $(id).click();
+const change = (id, value) => {
+    $(id).value = value;
+    $(id).dispatchEvent(new Event('change'));
 };
-
-// Mock window and document
-Object.defineProperty(window, 'innerWidth', { value: 800, writable: true });
-Object.defineProperty(window, 'innerHeight', { value: 600, writable: true });
-
-// Mock document.getElementById
-document.getElementById = jest.fn((id) => {
-    if (id === 'starCanvas') {
-        return mockCanvas;
-    }
-    return null;
-});
-
-// Mock window.addEventListener
-window.addEventListener = jest.fn();
-window.removeEventListener = jest.fn();
-
-// Mock MathUtils.throttle
-jest.mock('../utils/MathUtils.js', () => ({
-    MathUtils: {
-        throttle: jest.fn((fn) => fn),
-        clamp: jest.fn((value, min, max) => Math.max(min, Math.min(max, value))),
-        getStarSize: jest.fn((mag) => Math.max(1, 6 - mag)),
-        getStarColor: jest.fn((mag) => '#ffffff'),
-        distance: jest.fn((x1, y1, x2, y2) => Math.sqrt((x2-x1)**2 + (y2-y1)**2))
-    }
-}));
-
-// Mock other dependencies
-jest.mock('../components/SolarSystem.js', () => ({
-    SolarSystem: jest.fn().mockImplementation(() => ({
-        getPlanetPosition: jest.fn(() => ({ ra: 12, dec: 0 })),
-        getMoonPosition: jest.fn(() => ({ ra: 12, dec: 0 })),
-        getSunPosition: jest.fn(() => ({ ra: 12, dec: 0 })),
-        getAllObjects: jest.fn(() => [])
-    }))
-}));
-
-jest.mock('../components/ObjectSearch.js', () => ({
-    ObjectSearch: jest.fn().mockImplementation(() => ({
-        search: jest.fn(() => []),
-        findByName: jest.fn(() => null)
-    }))
-}));
-
-jest.mock('../utils/CoordinateUtils.js', () => ({
-    CoordinateUtils: {
-        skyToScreen: jest.fn(() => ({ x: 400, y: 300 })),
-        screenToSky: jest.fn(() => ({ ra: 12, dec: 0 })),
-        distance: jest.fn((p1, p2) => Math.sqrt((p2.x - p1.x) ** 2 + (p2.y - p1.y) ** 2))
-    }
-}));
-
-jest.mock('../utils/TimeUtils.js', () => ({
-    TimeUtils: {
-        getLocalSiderealTime: jest.fn(() => 12),
-        formatTime: jest.fn(() => '2023-01-01 12:00:00')
-    }
-}));
+const press = (key, target = document.body) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+const pointer = (type, x, y, pointerId = 1) => {
+    const event = new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true });
+    Object.defineProperty(event, 'pointerId', { value: pointerId });
+    $('starCanvas').dispatchEvent(event);
+};
+const drawnText = starMap => starMap.ctx.fillText.mock.calls.map(([text]) => text);
 
 describe('StarMap', () => {
     let starMap;
+    let removeListeners;
 
     beforeEach(() => {
-        // Reset mocks
-        jest.clearAllMocks();
-        mockCanvas.width = 800;
-        mockCanvas.height = 600;
-        
-        // Ensure document.getElementById returns our mock canvas
-        document.getElementById = jest.fn((id) => {
-            if (id === 'starCanvas') {
-                return mockCanvas;
-            }
-            return null;
+        jest.useFakeTimers({ now: new Date('2026-12-26T05:00:00Z') });
+        document.body.innerHTML = body;
+        window.innerWidth = 1600;
+        window.innerHeight = 1200;
+
+        // Listeners on document outlive the page markup, so remove them after each test
+        const added = [];
+        const add = document.addEventListener.bind(document);
+        jest.spyOn(document, 'addEventListener').mockImplementation((type, listener) => {
+            added.push([type, listener]);
+            add(type, listener);
         });
-        
-        // Create StarMap instance
+        removeListeners = () => added.forEach(([type, listener]) => document.removeEventListener(type, listener));
+
         starMap = new StarMap();
+        setupSearch(starMap);
     });
 
     afterEach(() => {
-        if (starMap && starMap.cleanup) {
-            starMap.cleanup();
-        }
+        starMap.stopPlayback();
+        removeListeners();
+        jest.restoreAllMocks();
+        jest.useRealTimers();
     });
 
-    describe('constructor', () => {
-        test('should initialize with canvas element', () => {
-            expect(starMap.canvas).toBe(mockCanvas);
-            expect(starMap.ctx).toBeDefined();
-        });
-
-        test('should throw error if canvas not found', () => {
-            document.getElementById = jest.fn(() => null);
-            
+    describe('setup', () => {
+        test('fails clearly without a canvas', () => {
+            document.body.innerHTML = '';
             expect(() => new StarMap()).toThrow('Canvas element not found');
         });
 
-        test('should initialize with default values', () => {
-            expect(starMap.currentDate).toBeInstanceOf(Date);
-            expect(starMap.viewCenter).toEqual({ ra: 12, dec: 0 });
-            expect(starMap.zoom).toBe(1.0);
-            expect(starMap.isDragging).toBe(false);
-            expect(starMap.isPlaying).toBe(false);
-            expect(starMap.followingObject).toBeNull();
-            expect(starMap.selectedTimezone).toBe('local');
-        });
-
-        test('should initialize display options', () => {
-            expect(starMap.showConstellations).toBe(true);
-            expect(starMap.showPlanets).toBe(true);
-            expect(starMap.showMoon).toBe(true);
-            expect(starMap.showStarNames).toBe(true);
-            expect(starMap.showGrid).toBe(true);
-            expect(starMap.showDeepSky).toBe(true);
-        });
-
-        test('should initialize performance monitoring', () => {
-            expect(starMap.positionCache).toBeInstanceOf(Map);
-            expect(starMap.performanceMonitor).toBeDefined();
-            expect(starMap.performanceMonitor.renderTime).toBeDefined();
-            expect(Array.isArray(starMap.performanceMonitor.renderTime)).toBe(true);
-            expect(starMap.performanceMonitor.frameRate).toBeDefined();
-        });
-    });
-
-    describe('resizeCanvas', () => {
-        test('should resize canvas to window dimensions', () => {
-            window.innerWidth = 1024;
-            window.innerHeight = 768;
-            
-            starMap.resizeCanvas();
-            
-            expect(mockCanvas.width).toBe(1024);
-            expect(mockCanvas.height).toBe(768);
-        });
-
-        test('should clear position cache on resize', () => {
-            const initialSize = starMap.positionCache.size;
-            starMap.positionCache.set('test', 'value');
-            
-            starMap.resizeCanvas();
-            
-            // Cache should be cleared, so size should be 0 or very small
-            expect(starMap.positionCache.size).toBeLessThanOrEqual(initialSize + 1);
-        });
-    });
-
-    describe('view center manipulation', () => {
-        test('should update view center directly', () => {
-            starMap.viewCenter.ra = 6;
-            starMap.viewCenter.dec = 30;
-            
-            expect(starMap.viewCenter.ra).toBe(6);
-            expect(starMap.viewCenter.dec).toBe(30);
-        });
-
-        test('should handle view center updates', () => {
-            const originalCenter = { ...starMap.viewCenter };
-            starMap.viewCenter.ra = 18;
-            starMap.viewCenter.dec = 45;
-            
-            expect(starMap.viewCenter.ra).toBe(18);
-            expect(starMap.viewCenter.dec).toBe(45);
-            expect(starMap.viewCenter).not.toEqual(originalCenter);
-        });
-    });
-
-    describe('zoom manipulation', () => {
-        test('should update zoom level directly', () => {
-            starMap.zoom = 2.5;
-            expect(starMap.zoom).toBe(2.5);
-        });
-
-        test('should handle zoom level changes', () => {
-            const originalZoom = starMap.zoom;
-            starMap.zoom = 3.0;
-            
-            expect(starMap.zoom).toBe(3.0);
-            expect(starMap.zoom).not.toBe(originalZoom);
-        });
-    });
-
-    describe('date manipulation', () => {
-        test('should update current date directly', () => {
-            const newDate = new Date('2023-06-15T12:00:00Z');
-            starMap.currentDate = newDate;
-            
-            expect(starMap.currentDate).toBe(newDate);
-        });
-
-        test('should handle date changes', () => {
-            const originalDate = starMap.currentDate;
-            const newDate = new Date('2024-01-01T00:00:00Z');
-            starMap.currentDate = newDate;
-            
-            expect(starMap.currentDate).toBe(newDate);
-            expect(starMap.currentDate).not.toBe(originalDate);
-        });
-    });
-
-    describe('followObject', () => {
-        test('should set following object', () => {
-            const object = { name: 'Test Star', ra: 12, dec: 30, type: 'star' };
-            starMap.followObject(object);
-            
-            expect(starMap.followingObject).toBe(object);
-            expect(starMap.followingType).toBe('star');
-        });
-
-        test('should update view center when following object', () => {
-            const object = { name: 'Test Star', ra: 6, dec: 45, type: 'star' };
-            starMap.followObject(object);
-            
-            expect(starMap.viewCenter.ra).toBe(6);
-            expect(starMap.viewCenter.dec).toBe(45);
-        });
-
-        test('should handle null object', () => {
-            // Test with a valid object first
-            const validObject = { name: 'Test Star', ra: 12, dec: 30, type: 'star' };
-            starMap.followObject(validObject);
-            expect(starMap.followingObject).toBe(validObject);
-            
-            // Test unfollow instead of null
-            starMap.unfollowObject();
-            expect(starMap.followingObject).toBeNull();
-        });
-    });
-
-    describe('unfollowObject', () => {
-        test('should clear following object', () => {
-            starMap.followingObject = { name: 'Test Star' };
-            starMap.followingType = 'star';
-            
-            starMap.unfollowObject();
-            
-            expect(starMap.followingObject).toBeNull();
-            expect(starMap.followingType).toBeNull();
-        });
-    });
-
-    describe('playback controls', () => {
-        test('should start playback', () => {
-            starMap.startPlayback();
-            expect(starMap.isPlaying).toBe(true);
-        });
-
-        test('should stop playback', () => {
-            starMap.startPlayback();
-            starMap.stopPlayback();
-            expect(starMap.isPlaying).toBe(false);
-        });
-
-        test('should toggle playback', () => {
-            expect(starMap.isPlaying).toBe(false);
-            
-            starMap.togglePlayback();
-            expect(starMap.isPlaying).toBe(true);
-            
-            starMap.togglePlayback();
-            expect(starMap.isPlaying).toBe(false);
-        });
-
-        test('should update playback speed directly', () => {
-            starMap.playbackSpeed = 2;
-            expect(starMap.playbackSpeed).toBe(2);
-        });
-
-        test('should update playback direction directly', () => {
-            starMap.playbackDirection = -1;
-            expect(starMap.playbackDirection).toBe(-1);
-        });
-    });
-
-    describe('display options', () => {
-        test('should toggle constellations display', () => {
-            expect(starMap.showConstellations).toBe(true);
-            
-            starMap.showConstellations = false;
-            expect(starMap.showConstellations).toBe(false);
-            
-            starMap.showConstellations = true;
-            expect(starMap.showConstellations).toBe(true);
-        });
-
-        test('should toggle planets display', () => {
-            expect(starMap.showPlanets).toBe(true);
-            
-            starMap.showPlanets = false;
-            expect(starMap.showPlanets).toBe(false);
-        });
-
-        test('should toggle moon display', () => {
-            expect(starMap.showMoon).toBe(true);
-            
-            starMap.showMoon = false;
-            expect(starMap.showMoon).toBe(false);
-        });
-
-        test('should toggle star names display', () => {
-            expect(starMap.showStarNames).toBe(true);
-            
-            starMap.showStarNames = false;
-            expect(starMap.showStarNames).toBe(false);
-        });
-
-        test('should toggle grid display', () => {
-            expect(starMap.showGrid).toBe(true);
-            
-            starMap.showGrid = false;
-            expect(starMap.showGrid).toBe(false);
-        });
-
-        test('should toggle deep sky objects display', () => {
-            expect(starMap.showDeepSky).toBe(true);
-            
-            starMap.showDeepSky = false;
-            expect(starMap.showDeepSky).toBe(false);
-        });
-    });
-
-    describe('timezone handling', () => {
-        test('should set timezone directly', () => {
-            starMap.selectedTimezone = 'UTC';
-            expect(starMap.selectedTimezone).toBe('UTC');
-        });
-
-        test('should handle timezone changes', () => {
-            const originalTimezone = starMap.selectedTimezone;
-            starMap.selectedTimezone = 'America/New_York';
-            expect(starMap.selectedTimezone).toBe('America/New_York');
-            expect(starMap.selectedTimezone).not.toBe(originalTimezone);
-        });
-    });
-
-    describe('performance monitoring', () => {
-        test('should get performance metrics', () => {
-            const metrics = starMap.getPerformanceMetrics();
-            
-            expect(metrics).toBeDefined();
-            expect(metrics).toHaveProperty('frameRate');
-            expect(metrics).toHaveProperty('averageRenderTime');
-            expect(metrics).toHaveProperty('memoryUsage');
-            expect(metrics).toHaveProperty('cacheSize');
-        });
-
-        test('should have performance monitor initialized', () => {
-            expect(starMap.performanceMonitor).toBeDefined();
-            expect(starMap.performanceMonitor).toHaveProperty('renderTime');
-            expect(starMap.performanceMonitor).toHaveProperty('frameRate');
-            expect(starMap.performanceMonitor).toHaveProperty('memoryUsage');
-        });
-    });
-
-    describe('coordinate conversion methods', () => {
-        test('should convert sky coordinates to screen coordinates', () => {
-            const screenPos = starMap.skyToScreen(12, 0);
-            
-            expect(screenPos).toBeDefined();
-            expect(screenPos).toHaveProperty('x');
-            expect(screenPos).toHaveProperty('y');
-            expect(typeof screenPos.x).toBe('number');
-            expect(typeof screenPos.y).toBe('number');
-        });
-
-        test('should convert screen coordinates to sky coordinates', () => {
-            const skyPos = starMap.screenToSky(400, 300);
-            
-            expect(skyPos).toBeDefined();
-            expect(skyPos).toHaveProperty('ra');
-            expect(skyPos).toHaveProperty('dec');
-            expect(typeof skyPos.ra).toBe('number');
-            expect(typeof skyPos.dec).toBe('number');
-        });
-
-        test('should get star size based on magnitude', () => {
-            const size1 = starMap.getStarSize(1.0);
-            const size5 = starMap.getStarSize(5.0);
-            
-            expect(typeof size1).toBe('number');
-            expect(typeof size5).toBe('number');
-            expect(size1).toBeGreaterThan(size5); // Brighter stars should be larger
-        });
-
-        test('should get star color based on magnitude', () => {
-            const color1 = starMap.getStarColor(1.0);
-            const color5 = starMap.getStarColor(5.0);
-            
-            expect(typeof color1).toBe('string');
-            expect(typeof color5).toBe('string');
-            expect(color1).toMatch(/^#[0-9A-Fa-f]{6}$/); // Valid hex color
-            expect(color5).toMatch(/^#[0-9A-Fa-f]{6}$/); // Valid hex color
-        });
-    });
-
-    describe('rendering and display methods', () => {
-        test('should handle render method calls', () => {
-            expect(() => starMap.render()).not.toThrow();
-        });
-
-        test('should handle updateDisplay method calls', () => {
-            expect(() => starMap.updateDisplay()).not.toThrow();
-        });
-
-        test('should handle updateTimeInputs method calls', () => {
-            expect(() => starMap.updateTimeInputs()).not.toThrow();
-        });
-
-        test('should handle updateSpeedDisplay method calls', () => {
-            expect(() => starMap.updateSpeedDisplay()).not.toThrow();
-        });
-
-        test('should handle updateFollowingView method calls', () => {
-            expect(() => starMap.updateFollowingView()).not.toThrow();
-        });
-    });
-
-    describe('drawing methods', () => {
-        test('should handle drawGrid method calls', () => {
-            expect(() => starMap.drawGrid()).not.toThrow();
-        });
-
-        test('should handle drawStars method calls', () => {
-            expect(() => starMap.drawStars()).not.toThrow();
-        });
-
-        test('should handle drawConstellations method calls', () => {
-            expect(() => starMap.drawConstellations()).not.toThrow();
-        });
-
-        test('should handle drawSolarSystemObjects method calls', () => {
-            expect(() => starMap.drawSolarSystemObjects()).not.toThrow();
-        });
-
-        test('should handle drawStarNames method calls', () => {
-            expect(() => starMap.drawStarNames()).not.toThrow();
-        });
-
-        test('should handle drawDeepSkyObjects method calls', () => {
-            expect(() => starMap.drawDeepSkyObjects()).not.toThrow();
-        });
-    });
-
-    describe('event handling methods', () => {
-        test('should handle double click events', () => {
-            expect(() => starMap.handleDoubleClick(400, 300)).not.toThrow();
-        });
-
-        test('should handle toggleHelp method calls', () => {
-            expect(() => starMap.toggleHelp()).not.toThrow();
-        });
-
-        test('should handle startAnimation method calls', () => {
-            expect(() => starMap.startAnimation()).not.toThrow();
-        });
-    });
-
-    describe('setup methods', () => {
-        test('should handle setupMouseEvents method calls', () => {
-            expect(() => starMap.setupMouseEvents()).not.toThrow();
-        });
-
-        test('should handle setupTouchEvents method calls', () => {
-            expect(() => starMap.setupTouchEvents()).not.toThrow();
-        });
-
-        test('should handle setupKeyboardEvents method calls', () => {
-            expect(() => starMap.setupKeyboardEvents()).not.toThrow();
-        });
-
-        test('should handle setupControlEvents method calls', () => {
-            expect(() => starMap.setupControlEvents()).not.toThrow();
-        });
-
-        test('should handle setupTimeControls method calls', () => {
-            expect(() => starMap.setupTimeControls()).not.toThrow();
-        });
-
-        test('should handle setupPlaybackControls method calls', () => {
-            expect(() => starMap.setupPlaybackControls()).not.toThrow();
-        });
-    });
-
-    describe('coordinate system validation', () => {
-        test('should handle extreme coordinate values', () => {
-            const extremeCoords = [
-                { ra: 0, dec: 0 },
-                { ra: 12, dec: 90 },
-                { ra: 12, dec: -90 },
-                { ra: 24, dec: 0 },
-                { ra: -1, dec: 0 }
-            ];
-
-            extremeCoords.forEach(coord => {
-                const screenPos = starMap.skyToScreen(coord.ra, coord.dec);
-                expect(screenPos).toBeDefined();
-                expect(screenPos).toHaveProperty('x');
-                expect(screenPos).toHaveProperty('y');
-            });
-        });
-
-        test('should handle screen coordinate conversion edge cases', () => {
-            const screenCoords = [
-                { x: 0, y: 0 },
-                { x: 400, y: 300 },
-                { x: 800, y: 600 },
-                { x: -100, y: -100 },
-                { x: 1000, y: 1000 }
-            ];
-
-            screenCoords.forEach(coord => {
-                const skyPos = starMap.screenToSky(coord.x, coord.y);
-                expect(skyPos).toBeDefined();
-                expect(skyPos).toHaveProperty('ra');
-                expect(skyPos).toHaveProperty('dec');
-            });
-        });
-    });
-
-    describe('star rendering properties', () => {
-        test('should handle different magnitude values for star size', () => {
-            const magnitudes = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-            
-            magnitudes.forEach(mag => {
-                const size = starMap.getStarSize(mag);
-                expect(typeof size).toBe('number');
-                expect(size).toBeGreaterThan(0);
-            });
-        });
-
-        test('should handle different magnitude values for star color', () => {
-            const magnitudes = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-            
-            magnitudes.forEach(mag => {
-                const color = starMap.getStarColor(mag);
-                expect(typeof color).toBe('string');
-                expect(color).toMatch(/^#[0-9A-Fa-f]{6}$/);
-            });
-        });
-
-        test('should return consistent star properties for same magnitude', () => {
-            const mag = 2.5;
-            const size1 = starMap.getStarSize(mag);
-            const size2 = starMap.getStarSize(mag);
-            const color1 = starMap.getStarColor(mag);
-            const color2 = starMap.getStarColor(mag);
-            
-            expect(size1).toBe(size2);
-            expect(color1).toBe(color2);
-        });
-    });
-
-    describe('performance and memory management', () => {
-        test('should handle position cache operations', () => {
-            const initialSize = starMap.positionCache.size;
-            
-            // Add some test entries
-            starMap.positionCache.set('test1', { x: 100, y: 200 });
-            starMap.positionCache.set('test2', { x: 300, y: 400 });
-            
-            expect(starMap.positionCache.size).toBe(initialSize + 2);
-            
-            // Clear cache
-            starMap.positionCache.clear();
-            expect(starMap.positionCache.size).toBe(0);
-        });
-
-        test('should handle performance metrics updates', () => {
-            const initialMetrics = starMap.getPerformanceMetrics();
-            expect(initialMetrics).toBeDefined();
-            
-            // Simulate some rendering
-            starMap.render();
-            
-            const updatedMetrics = starMap.getPerformanceMetrics();
-            expect(updatedMetrics).toBeDefined();
-            expect(updatedMetrics).toHaveProperty('frameRate');
-            expect(updatedMetrics).toHaveProperty('averageRenderTime');
-        });
-    });
-
-    describe('state management', () => {
-        test('should handle following object state changes', () => {
-            const object1 = { name: 'Star1', ra: 12, dec: 30, type: 'star' };
-            const object2 = { name: 'Star2', ra: 6, dec: 45, type: 'star' };
-            
-            starMap.followObject(object1);
-            expect(starMap.followingObject).toBe(object1);
-            expect(starMap.followingType).toBe('star');
-            
-            starMap.followObject(object2);
-            expect(starMap.followingObject).toBe(object2);
-            expect(starMap.followingType).toBe('star');
-            
-            starMap.unfollowObject();
-            expect(starMap.followingObject).toBeNull();
-        });
-
-        test('should handle playback state changes', () => {
-            expect(starMap.isPlaying).toBe(false);
-            
-            starMap.startPlayback();
-            expect(starMap.isPlaying).toBe(true);
-            
-            starMap.stopPlayback();
-            expect(starMap.isPlaying).toBe(false);
-            
-            starMap.togglePlayback();
-            expect(starMap.isPlaying).toBe(true);
-            
-            starMap.togglePlayback();
-            expect(starMap.isPlaying).toBe(false);
-        });
-
-        test('should handle display option state changes', () => {
-            const options = [
-                'showConstellations',
-                'showPlanets',
-                'showMoon',
-                'showStarNames',
-                'showGrid',
-                'showDeepSky'
-            ];
-            
-            options.forEach(option => {
-                const originalValue = starMap[option];
-                
-                starMap[option] = !originalValue;
-                expect(starMap[option]).toBe(!originalValue);
-                
-                starMap[option] = originalValue;
-                expect(starMap[option]).toBe(originalValue);
-            });
-        });
-    });
-
-    describe('error handling', () => {
-        test('should handle canvas context errors', () => {
-            // Temporarily modify the mock to return null
-            const originalGetContext = mockCanvas.getContext;
-            mockCanvas.getContext = jest.fn(() => null);
-            
+        test('fails clearly without a 2D context', () => {
+            $('starCanvas').getContext = () => null;
             expect(() => new StarMap()).toThrow('2D context not supported');
-            
-            // Restore the original mock
-            mockCanvas.getContext = originalGetContext;
         });
 
-        test('should handle missing canvas element', () => {
-            // Temporarily modify document.getElementById to return null
-            const originalGetElementById = document.getElementById;
-            document.getElementById = jest.fn(() => null);
-            
-            expect(() => new StarMap()).toThrow('Canvas element not found');
-            
-            // Restore the original mock
-            document.getElementById = originalGetElementById;
+        test('uses every pixel of a high density screen', () => {
+            window.devicePixelRatio = 2;
+            starMap.resizeCanvas();
+            window.devicePixelRatio = 1;
+
+            expect($('starCanvas').width).toBe(3200);
+            expect(starMap.size).toEqual({ width: 1600, height: 1200 });
+            expect(starMap.ctx.setTransform).toHaveBeenLastCalledWith(2, 0, 0, 2, 0, 0);
+        });
+    });
+
+    describe('drawing', () => {
+        test('draws constellation, star and planet names', () => {
+            starMap.render();
+            expect(drawnText(starMap)).toEqual(expect.arrayContaining(['Virgo', 'Spica', '♂ Mars', '♀ Venus']));
         });
 
-        test('should handle invalid coordinate values gracefully', () => {
-            const validCoords = [
-                { ra: 0, dec: 0 },
-                { ra: 12, dec: 45 },
-                { ra: 6, dec: -30 },
-                { ra: 18, dec: 60 }
-            ];
-            
-            validCoords.forEach(coord => {
-                expect(() => starMap.skyToScreen(coord.ra, coord.dec)).not.toThrow();
-                expect(() => starMap.screenToSky(coord.ra, coord.dec)).not.toThrow();
-            });
+        test('every display option hides its own objects', () => {
+            const hidden = {
+                showConstellations: 'Virgo', showStarNames: 'Spica', showPlanets: '♂ Mars',
+                showMoon: '☽ Moon', showGrid: '+60°'
+            };
+            for (const [option, text] of Object.entries(hidden)) {
+                starMap.ctx.fillText.mockClear();
+                starMap.render();
+                expect(drawnText(starMap)).toContain(text);
+
+                click(option);
+                starMap.ctx.fillText.mockClear();
+                jest.advanceTimersByTime(50);
+                expect(drawnText(starMap)).not.toContain(text);
+                click(option);
+            }
+        });
+
+        test('two changes in one frame draw once, and the last change is drawn', () => {
+            jest.advanceTimersByTime(50);
+            const render = jest.spyOn(starMap, 'render');
+            starMap.panBy(10, 0);
+            starMap.panBy(10, 0);
+            expect(render).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(50);
+            expect(render).toHaveBeenCalledTimes(1);
+        });
+
+        test('labels do not overlap, and a planet label moves below when needed', () => {
+            starMap.labels = [];
+            const style = { font: '10px Arial', color: '#fff' };
+            starMap.addLabel('faint', 100, 100, { ...style, priority: 2 });
+            starMap.addLabel('bright', 100, 100, { ...style, priority: 1 });
+            starMap.addLabel('planet', 100, 100, { ...style, priority: 1.5, fallbackY: 130 });
+            starMap.ctx.fillText.mockClear();
+            starMap.drawLabels();
+            expect(starMap.ctx.fillText.mock.calls).toEqual([['bright', 100, 100], ['planet', 100, 130]]);
+        });
+    });
+
+    describe('pointer', () => {
+        test('the sky follows the pointer while dragging', () => {
+            const before = starMap.screenToSky(800, 600);
+            pointer('pointerdown', 800, 600);
+            pointer('pointermove', 820, 610);
+            pointer('pointermove', 840, 620);
+            pointer('pointerup', 840, 620);
+
+            const after = starMap.skyToScreen(before.ra, before.dec);
+            expect(after.x).toBeCloseTo(840, 0);
+            expect(after.y).toBeCloseTo(620, 0);
+            expect(starMap.isDragging).toBe(false);
+        });
+
+        test('dragging stops following, so the view does not snap back', () => {
+            starMap.followObject({ name: 'Mars', type: 'planet' });
+            pointer('pointerdown', 800, 600);
+            pointer('pointermove', 840, 620);
+            expect(starMap.followingObject).toBeNull();
+        });
+
+        test('click shows details and double-click follows', () => {
+            const spica = starMap.skyToScreen(13.4199, -11.1614);
+            pointer('pointerdown', spica.x, spica.y);
+            pointer('pointerup', spica.x, spica.y);
+            expect($('selectedObject').textContent).toContain('Spica\nstar in Virgo\nMagnitude 1.0');
+            expect(starMap.followingObject).toBeNull();
+
+            pointer('pointerdown', spica.x, spica.y);
+            pointer('pointerup', spica.x, spica.y);
+            expect($('followingObject').textContent).toBe('Following: Spica');
+            expect(starMap.viewCenter.ra).toBeCloseTo(13.42, 2);
+        });
+
+        test('pinch zooms and is not taken for a click', () => {
+            pointer('pointerdown', 350, 300, 1);
+            pointer('pointerdown', 450, 300, 2);
+            pointer('pointermove', 500, 300, 2);
+            expect(starMap.zoom).toBeCloseTo(1.5);
+            pointer('pointerup', 350, 300, 1);
+            pointer('pointerup', 500, 300, 2);
+            expect(starMap.selectedObject).toBeNull();
+        });
+
+        test('wheel zooms around the pointer and stays within limits', () => {
+            const point = starMap.screenToSky(850, 620);
+            $('starCanvas').dispatchEvent(new WheelEvent('wheel', { deltaY: -1, clientX: 850, clientY: 620 }));
+            expect(starMap.zoom).toBeCloseTo(1.1);
+            const after = starMap.skyToScreen(point.ra, point.dec);
+            expect(CoordinateUtils.distance(after, { x: 850, y: 620 })).toBeLessThan(1);
+
+            starMap.zoomAt(1000);
+            expect(starMap.zoom).toBe(20);
+            starMap.zoomAt(0.0001);
+            expect(starMap.zoom).toBe(0.5);
+        });
+    });
+
+    describe('keyboard', () => {
+        test('space plays and pauses', () => {
+            press(' ');
+            expect(starMap.isPlaying).toBe(true);
+            press(' ');
+            expect(starMap.isPlaying).toBe(false);
+        });
+
+        test('typing in the search box does not trigger shortcuts', () => {
+            starMap.followObject({ name: 'Mars', type: 'planet' });
+            const input = $('searchInput');
+            for (const key of ['u', ' ', '?']) {
+                expect(press(key, input)).toBe(true); // true: the browser still types the character
+            }
+            expect(starMap.followingObject).not.toBeNull();
+            expect(starMap.isPlaying).toBe(false);
+            expect($('helpModal').hidden).toBe(true);
+        });
+
+        test('escape closes help first, then stops following', () => {
+            starMap.followObject({ name: 'Mars', type: 'planet' });
+            press('?');
+            expect($('helpModal').hidden).toBe(false);
+            press('Escape');
+            expect($('helpModal').hidden).toBe(true);
+            expect(starMap.followingObject).not.toBeNull();
+            press('Escape');
+            expect(starMap.followingObject).toBeNull();
+        });
+    });
+
+    describe('time', () => {
+        test('follows the clock until the time is changed, and again after Now', () => {
+            jest.advanceTimersByTime(3000);
+            expect(starMap.currentDate.toISOString()).toBe('2026-12-26T05:00:03.000Z');
+
+            click('nextHour');
+            jest.advanceTimersByTime(3000);
+            expect(starMap.currentDate.toISOString()).toBe('2026-12-26T06:00:03.000Z');
+            expect($('liveStatus').textContent).toBe('');
+
+            click('resetToNow');
+            expect($('liveStatus').textContent).toBe('● Live');
+            expect(starMap.currentDate.toISOString()).toBe('2026-12-26T05:00:06.000Z');
+        });
+
+        test('clock and inputs agree in the selected timezone', () => {
+            change('timezoneSelect', 'America/Los_Angeles');
+            expect($('dateInput').value).toBe('2026-12-25'); // still the 25th there
+            expect($('timeInput').value).toBe('21:00:00');
+            expect($('currentDateTime').textContent).toMatch(/25.*9:00:00/);
+
+            change('timeInput', '22:30:00');
+            expect(starMap.currentDate.toISOString()).toBe('2026-12-26T06:30:00.000Z');
+        });
+
+        test('plays at the selected speed in both directions', () => {
+            change('speedSelect', '3600');
+            const start = starMap.currentDate.getTime();
+            click('playPause');
+            jest.advanceTimersByTime(2000);
+            click('playPause');
+            const hours = (starMap.currentDate - start) / 3600000;
+            expect(hours).toBeGreaterThan(1.9);
+            expect(hours).toBeLessThan(2.05);
+
+            click('fastRewind');
+            expect($('timeAcceleration').textContent).toBe('Speed: Reverse 10 hr/sec');
+            jest.advanceTimersByTime(1000);
+            expect(starMap.currentDate.getTime()).toBeLessThan(start);
+        });
+
+        test('playback stops at the end of the supported range', () => {
+            starMap.setDate(new Date(Date.UTC(9999, 11, 29)));
+            change('speedSelect', '31556952');
+            click('playPause');
+            jest.advanceTimersByTime(1000);
+            expect(starMap.isPlaying).toBe(false);
+        });
+    });
+
+    describe('search', () => {
+        const type = (text) => {
+            $('searchInput').value = text;
+            $('searchInput').dispatchEvent(new Event('input'));
+        };
+
+        test.each([
+            ['M31', 'M31 (Andromeda Galaxy)', 0.7125, 41.27],
+            ['orion', 'Orion', 5.44, 6.51],
+            ['betelgeuse', 'Betelgeuse', 5.92, 7.41]
+        ])('%s centers the map on it', (query, name, ra, dec) => {
+            type(query);
+            press('Enter', $('searchInput'));
+            expect($('followingObject').textContent).toBe(`Following: ${name}`);
+            expect(starMap.viewCenter.ra).toBeCloseTo(ra, 1);
+            expect(starMap.viewCenter.dec).toBeCloseTo(dec, 1);
+            expect($('searchResults').hidden).toBe(true);
+        });
+
+        test('a followed planet stays centered as time passes', () => {
+            type('jupiter');
+            press('Enter', $('searchInput'));
+            for (let i = 0; i < 12; i++) click('nextMonth');
+            const expected = new SolarSystem().getPosition('Jupiter', starMap.currentDate);
+            expect(starMap.viewCenter.ra).toBeCloseTo(expected.ra, 6);
+        });
+
+        test('arrow keys pick a result and a miss is harmless', () => {
+            type('leo');
+            press('ArrowDown', $('searchInput'));
+            press('ArrowDown', $('searchInput'));
+            expect($('searchResults').children[1].classList.contains('selected')).toBe(true);
+
+            type('zzzz');
+            press('Enter', $('searchInput'));
+            expect($('searchResults').textContent).toBe('No objects found');
+            expect(starMap.followingObject).toBeNull();
         });
     });
 });
-

@@ -1,376 +1,66 @@
 # API Documentation
 
-## Overview
-
-The Constellation Viewer is built with a modular ES6 architecture. This document provides comprehensive API documentation for all components and utilities.
-
-## Core Components
-
-### StarMap Class
-
-The main rendering and interaction engine.
-
-**Location**: `src/components/StarMap.js`
-
-#### Constructor
-```javascript
-new StarMap(canvas, options)
-```
-
-**Parameters**:
-- `canvas` (HTMLCanvasElement): The canvas element to render on
-- `options` (Object): Configuration options
-
-**Options**:
-```javascript
-{
-  width: 800,           // Canvas width
-  height: 600,          // Canvas height
-  showConstellations: true,  // Show constellation lines
-  showStars: true,      // Show star points
-  showPlanets: true,    // Show solar system objects
-  showDeepSky: true,    // Show deep sky objects
-  showGrid: false,      // Show coordinate grid
-  showLabels: true,     // Show object labels
-  timeSpeed: 1,         // Time playback speed multiplier
-  latitude: 0,          // Observer latitude
-  longitude: 0,         // Observer longitude
-  timezone: 'UTC'       // Observer timezone
-}
-```
-
-#### Methods
-
-##### `render()`
-Renders the current star map state to the canvas.
-
-##### `updateTime(deltaTime)`
-Updates the internal time state.
-
-**Parameters**:
-- `deltaTime` (number): Time delta in milliseconds
-
-##### `pan(dx, dy)`
-Pans the view by the specified amount.
-
-**Parameters**:
-- `dx` (number): Horizontal pan amount
-- `dy` (number): Vertical pan amount
-
-##### `zoom(factor, centerX, centerY)`
-Zooms the view by the specified factor.
-
-**Parameters**:
-- `factor` (number): Zoom factor (>1 to zoom in, <1 to zoom out)
-- `centerX` (number): X coordinate of zoom center
-- `centerY` (number): Y coordinate of zoom center
-
-##### `setTime(date)`
-Sets the current time for astronomical calculations.
-
-**Parameters**:
-- `date` (Date): The date/time to set
-
-##### `setLocation(latitude, longitude, timezone)`
-Sets the observer location.
-
-**Parameters**:
-- `latitude` (number): Latitude in degrees
-- `longitude` (number): Longitude in degrees
-- `timezone` (string): Timezone identifier
-
-##### `searchObjects(query)`
-Searches for astronomical objects.
-
-**Parameters**:
-- `query` (string): Search query
-
-**Returns**: Array of matching objects
-
-##### `followObject(objectId)`
-Centers the view on a specific object.
-
-**Parameters**:
-- `objectId` (string): ID of the object to follow
-
-### SolarSystem Class
-
-Handles solar system object calculations.
-
-**Location**: `src/components/SolarSystem.js`
-
-#### Methods
-
-##### `getSunPosition(julianDay)`
-Calculates the Sun's position for a given Julian day.
-
-**Parameters**:
-- `julianDay` (number): Julian day number
-
-**Returns**: Object with `ra` (right ascension) and `dec` (declination)
-
-##### `getMoonPosition(julianDay)`
-Calculates the Moon's position for a given Julian day.
-
-**Parameters**:
-- `julianDay` (number): Julian day number
-
-**Returns**: Object with `ra` (right ascension) and `dec` (declination)
-
-##### `getPlanetPosition(planet, julianDay)`
-Calculates a planet's position for a given Julian day.
-
-**Parameters**:
-- `planet` (string): Planet name ('mercury', 'venus', 'mars', etc.)
-- `julianDay` (number): Julian day number
-
-**Returns**: Object with `ra` (right ascension) and `dec` (declination)
-
-### ObjectSearch Class
-
-Provides search functionality for astronomical objects.
-
-**Location**: `src/components/ObjectSearch.js`
-
-#### Methods
-
-##### `search(query)`
-Searches for objects matching the query.
-
-**Parameters**:
-- `query` (string): Search query
-
-**Returns**: Array of matching objects with relevance scores
-
-##### `buildSearchIndex()`
-Builds the search index from available data.
-
-## Utility Functions
-
-### CoordinateUtils
-
-**Location**: `src/utils/CoordinateUtils.js`
-
-#### `getJulianDay(date)`
-Converts a JavaScript Date to Julian day number.
-
-**Parameters**:
-- `date` (Date): JavaScript Date object
-
-**Returns**: Julian day number
-
-#### `getDaysSinceJ2000(julianDay)`
-Calculates days since J2000.0 epoch.
-
-**Parameters**:
-- `julianDay` (number): Julian day number
-
-**Returns**: Days since J2000.0
-
-#### `getLocalSiderealTime(julianDay, longitude)`
-Calculates local sidereal time.
-
-**Parameters**:
-- `julianDay` (number): Julian day number
-- `longitude` (number): Observer longitude in degrees
-
-**Returns**: Local sidereal time in hours
-
-#### `skyToScreen(ra, dec, centerRa, centerDec, scale)`
-Converts sky coordinates to screen coordinates.
-
-**Parameters**:
-- `ra` (number): Right ascension in hours
-- `dec` (number): Declination in degrees
-- `centerRa` (number): Center right ascension
-- `centerDec` (number): Center declination
-- `scale` (number): Scale factor
-
-**Returns**: Object with `x` and `y` screen coordinates
-
-#### `screenToSky(x, y, centerRa, centerDec, scale)`
-Converts screen coordinates to sky coordinates.
-
-**Parameters**:
-- `x` (number): Screen X coordinate
-- `y` (number): Screen Y coordinate
-- `centerRa` (number): Center right ascension
-- `centerDec` (number): Center declination
-- `scale` (number): Scale factor
-
-**Returns**: Object with `ra` and `dec` sky coordinates
-
-### TimeUtils
-
-**Location**: `src/utils/TimeUtils.js`
-
-#### `formatTime(date)`
-Formats a date for display.
-
-**Parameters**:
-- `date` (Date): Date to format
-
-**Returns**: Formatted time string
-
-#### `formatDate(date)`
-Formats a date for display.
-
-**Parameters**:
-- `date` (Date): Date to format
-
-**Returns**: Formatted date string
-
-### MathUtils
-
-**Location**: `src/utils/MathUtils.js`
-
-#### `degreesToRadians(degrees)`
-Converts degrees to radians.
-
-**Parameters**:
-- `degrees` (number): Angle in degrees
-
-**Returns**: Angle in radians
-
-#### `radiansToDegrees(radians)`
-Converts radians to degrees.
-
-**Parameters**:
-- `radians` (number): Angle in radians
-
-**Returns**: Angle in degrees
-
-#### `normalizeAngle(angle)`
-Normalizes an angle to 0-360 degrees.
-
-**Parameters**:
-- `angle` (number): Angle in degrees
-
-**Returns**: Normalized angle
-
-## Constants
-
-### CONSTANTS
-
-**Location**: `src/utils/Constants.js`
-
-Contains all configuration constants:
+The app is a set of ES6 modules without a framework or bundler. `src/main.js` creates one `StarMap` and connects the search box to it. In the browser console the map is available as `starMap`.
+
+Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in degrees.
+
+## StarMap (`src/components/StarMap.js`)
+
+`new StarMap()` takes over the page: it needs `<canvas id="starCanvas">` and uses the controls in `index.html` when they exist.
+
+| Member | Purpose |
+| --- | --- |
+| `setDate(date, live = false)` | Show a moment. `live` keeps following the real clock |
+| `startPlayback()`, `stopPlayback()`, `togglePlayback()` | Run time at `playbackSpeed` (seconds per second) times `playbackDirection` (1 or -1) |
+| `followObject(object)`, `unfollowObject()` | Keep an object centered |
+| `selectObject(object)` | Show details of an object, or clear them with `null` |
+| `findObjectAt(x, y)` | Closest object to a screen point, or `null` |
+| `panBy(dx, dy)`, `zoomAt(factor, x, y)` | Move the view, in pixels |
+| `skyToScreen(ra, dec)`, `screenToSky(x, y)` | Convert between sky and screen |
+| `requestRender()` | Draw on the next frame. Use this after changing state |
+| `render()` | Draw immediately |
+
+Display options are the boolean properties `showConstellations`, `showPlanets`, `showMoon`, `showStarNames`, `showGrid` and `showDeepSky`.
 
 ```javascript
-CONSTANTS = {
-  CANVAS: {
-    DEFAULT_WIDTH: 800,
-    DEFAULT_HEIGHT: 600,
-    MIN_ZOOM: 0.1,
-    MAX_ZOOM: 10.0
-  },
-  STARS: {
-    MAX_MAGNITUDE: 6.0,
-    POINT_SIZE: 2,
-    BRIGHT_POINT_SIZE: 4
-  },
-  RENDERING: {
-    TARGET_FPS: 60,
-    CACHE_SIZE: 1000,
-    UPDATE_THROTTLE: 16
-  }
-}
+// Where was Mars on 1 July 2018?
+starMap.setDate(new Date('2018-07-01T00:00:00Z'));
+starMap.followObject({ name: 'Mars', type: 'planet' });
 ```
 
-## Data Structures
+## SolarSystem (`src/components/SolarSystem.js`)
 
-### Constellation Data
+| Method | Returns |
+| --- | --- |
+| `getPosition(name, date)` | `{ ra, dec, name }` for `'Sun'`, `'Moon'` or a planet. `null` if unknown or the date is invalid |
+| `getAllObjects(date)` | All nine bodies with position, `type`, `color`, `size` and `symbol` |
 
-**Location**: `src/data/ConstellationData.js`
+Planets use the JPL elements for 1800 to 2050. Accuracy drops outside those years.
+
+## ObjectSearch (`src/components/ObjectSearch.js`)
+
+| Method | Returns |
+| --- | --- |
+| `search(query)` | Matching objects, best match first. Needs at least 2 characters |
+| `findByName(name)` | The object with exactly this name, or `null` |
+
+Results can be passed to `starMap.followObject()`.
+
+## Utilities (`src/utils/`)
+
+- **CoordinateUtils**: `createProjector`, `skyToScreen`, `screenToSky`, `angularSeparation`, `distance`, `normalizeRA`, `clampDec`, `format`
+- **TimeUtils**: `getJulianDay`, `getDaysSinceJ2000`, `getZonedParts`, `fromZonedParts`, `toInputValues`, `fromInputValues`, `shift`, `clamp`, `formatTime`, `isValidDate`. Timezones are `'local'` or IANA names such as `'Asia/Tokyo'`
+- **MathUtils**: `getStarSize`, `getStarColor`, `clamp`, `degToRad`, `radToDeg`
+- **Constants**: colors, zoom limits and other settings
+
+## Data (`src/data/`)
+
+`ConstellationData.js` exports:
 
 ```javascript
-CONSTELLATION_DATA = [
-  {
-    name: "Andromeda",
-    abbreviation: "And",
-    lines: [
-      { from: "alpheratz", to: "mirach" },
-      // ... more lines
-    ]
-  }
-  // ... more constellations
-]
+STARS            // { name, designation, constellation, ra, dec, mag, bv }, brightest first
+CONSTELLATIONS   // { abbr, name, genitive, ra, dec, lines }; each line is a list of [ra, dec]
+DEEP_SKY_OBJECTS // { name, ra, dec, type, mag, size }
 ```
 
-### Bright Stars
-
-```javascript
-BRIGHT_STARS = [
-  {
-    name: "Vega",
-    ra: 18.61565,
-    dec: 38.78369,
-    magnitude: 0.03,
-    constellation: "Lyra"
-  }
-  // ... more stars
-]
-```
-
-### Deep Sky Objects
-
-```javascript
-DEEP_SKY_OBJECTS = [
-  {
-    name: "Andromeda Galaxy",
-    type: "galaxy",
-    ra: 0.71125,
-    dec: 41.26917,
-    magnitude: 3.4,
-    constellation: "Andromeda"
-  }
-  // ... more objects
-]
-```
-
-## Event System
-
-The StarMap class emits custom events:
-
-### Events
-
-- `timeChanged`: Emitted when time is updated
-- `locationChanged`: Emitted when observer location changes
-- `objectSelected`: Emitted when an object is selected
-- `viewChanged`: Emitted when pan/zoom changes
-
-### Usage
-
-```javascript
-const starMap = new StarMap(canvas);
-
-starMap.addEventListener('timeChanged', (event) => {
-  console.log('New time:', event.detail.time);
-});
-
-starMap.addEventListener('objectSelected', (event) => {
-  console.log('Selected object:', event.detail.object);
-});
-```
-
-## Performance Considerations
-
-- **Rendering**: Uses requestAnimationFrame for smooth 60 FPS rendering
-- **Caching**: Implements position caching to avoid recalculations
-- **Throttling**: Throttles updates to prevent excessive calculations
-- **Memory Management**: Automatically cleans up unused cache entries
-
-## Browser Compatibility
-
-- **ES6 Modules**: Requires modern browser with ES6 module support
-- **Canvas API**: Uses HTML5 Canvas for rendering
-- **Web APIs**: Uses modern JavaScript APIs (fetch, requestAnimationFrame, etc.)
-
-## Error Handling
-
-All components include comprehensive error handling:
-
-- **Input Validation**: Validates all input parameters
-- **Graceful Degradation**: Falls back to safe defaults on errors
-- **User Feedback**: Provides clear error messages to users
-- **Logging**: Logs errors for debugging purposes
+Stars and constellations come from `SkyCatalog.js`, which is generated. Change `scripts/build-catalog.mjs` instead of editing it.

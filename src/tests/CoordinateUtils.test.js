@@ -1,130 +1,72 @@
 // Tests for CoordinateUtils
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 
+const canvas = { width: 800, height: 600 };
+
 describe('CoordinateUtils', () => {
-    describe('skyToScreen', () => {
-        test('should convert valid coordinates to screen position', () => {
-            const viewCenter = { ra: 12, dec: 0 };
-            const zoom = 1.0;
-            const canvas = { width: 800, height: 600 };
-            const lst = 12;
-
-            const result = CoordinateUtils.skyToScreen(12, 0, viewCenter, zoom, canvas, lst);
-            
-            expect(result).toBeDefined();
-            expect(result).not.toBeNull();
-            // Check that coordinates are within canvas bounds
-            expect(result.x).toBeGreaterThanOrEqual(0);
-            expect(result.x).toBeLessThanOrEqual(800);
-            expect(result.y).toBeGreaterThanOrEqual(0);
-            expect(result.y).toBeLessThanOrEqual(600);
-        });
-
-        test('should return null for coordinates behind viewer', () => {
-            const viewCenter = { ra: 12, dec: 0 };
-            const zoom = 1.0;
-            const canvas = { width: 800, height: 600 };
-            const lst = 12;
-
-            // Test with declination > 90 degrees (behind viewer)
-            const result = CoordinateUtils.skyToScreen(12, 95, viewCenter, zoom, canvas, lst);
-            
-            expect(result).toBeNull();
-        });
-
-        test('should handle edge cases gracefully', () => {
-            const viewCenter = { ra: 12, dec: 0 };
-            const zoom = 1.0;
-            const canvas = { width: 800, height: 600 };
-            const lst = 12;
-
-            // Test with extreme values
-            expect(() => {
-                CoordinateUtils.skyToScreen(0, 0, viewCenter, zoom, canvas, lst);
-            }).not.toThrow();
-        });
+    test('the view center is drawn in the middle', () => {
+        expect(CoordinateUtils.skyToScreen(5, 40, { ra: 5, dec: 40 }, 1, canvas)).toEqual({ x: 400, y: 300 });
     });
 
-    describe('screenToSky', () => {
-        test('should convert screen coordinates to sky coordinates', () => {
-            const viewCenter = { ra: 12, dec: 0 };
-            const zoom = 1.0;
-            const canvas = { width: 800, height: 600 };
-            const lst = 12;
+    test('north is up and east is left, as seen from the ground', () => {
+        const center = { ra: 5.5, dec: 0 };
+        const north = CoordinateUtils.skyToScreen(5.5, 10, center, 1, canvas);
+        const east = CoordinateUtils.skyToScreen(6.5, 0, center, 1, canvas);
+        expect(north.y).toBeLessThan(300);
+        expect(east.x).toBeLessThan(400);
 
-            const result = CoordinateUtils.screenToSky(400, 300, viewCenter, zoom, canvas, lst);
-            
-            expect(result).toBeDefined();
-            // Check that coordinates are within valid ranges
-            expect(result.ra).toBeGreaterThanOrEqual(0);
-            expect(result.ra).toBeLessThanOrEqual(24);
-            expect(result.dec).toBeGreaterThanOrEqual(-90);
-            expect(result.dec).toBeLessThanOrEqual(90);
-            expect(isNaN(result.ra)).toBe(false);
-            expect(isNaN(result.dec)).toBe(false);
-        });
-
-        test('should handle edge coordinates', () => {
-            const viewCenter = { ra: 12, dec: 0 };
-            const zoom = 1.0;
-            const canvas = { width: 800, height: 600 };
-            const lst = 12;
-
-            // Test corners
-            expect(() => {
-                CoordinateUtils.screenToSky(0, 0, viewCenter, zoom, canvas, lst);
-                CoordinateUtils.screenToSky(800, 600, viewCenter, zoom, canvas, lst);
-            }).not.toThrow();
-        });
-
-        test('should handle center coordinates', () => {
-            const viewCenter = { ra: 12, dec: 0 };
-            const zoom = 1.0;
-            const canvas = { width: 800, height: 600 };
-            const lst = 12;
-
-            const result = CoordinateUtils.screenToSky(400, 300, viewCenter, zoom, canvas, lst);
-            
-            expect(result).toBeDefined();
-            expect(result.ra).toBeCloseTo(viewCenter.ra, 1);
-            expect(result.dec).toBeCloseTo(viewCenter.dec, 1);
-        });
+        // In Orion, Betelgeuse is the upper left shoulder and Rigel the lower right foot
+        const betelgeuse = CoordinateUtils.skyToScreen(5.9195, 7.4071, center, 1, canvas);
+        const rigel = CoordinateUtils.skyToScreen(5.2423, -8.2016, center, 1, canvas);
+        expect(betelgeuse.x).toBeLessThan(rigel.x);
+        expect(betelgeuse.y).toBeLessThan(rigel.y);
     });
 
-    describe('distance', () => {
-        test('should calculate distance between two points', () => {
-            const point1 = { x: 0, y: 0 };
-            const point2 = { x: 3, y: 4 };
-            
-            const distance = CoordinateUtils.distance(point1, point2);
-            expect(distance).toBe(5);
-        });
-
-        test('should return 0 for same points', () => {
-            const point1 = { x: 5, y: 5 };
-            const point2 = { x: 5, y: 5 };
-            
-            const distance = CoordinateUtils.distance(point1, point2);
-            expect(distance).toBe(0);
-        });
+    test('returns null behind the viewer and for impossible positions', () => {
+        const center = { ra: 12, dec: 0 };
+        expect(CoordinateUtils.skyToScreen(0, 0, center, 1, canvas)).toBeNull();
+        expect(CoordinateUtils.skyToScreen(12, 95, center, 1, canvas)).toBeNull();
+        expect(CoordinateUtils.skyToScreen(NaN, 0, center, 1, canvas)).toBeNull();
     });
 
-    describe('normalizeRA', () => {
-        test('should normalize RA to 0-24 range', () => {
-            expect(CoordinateUtils.normalizeRA(25)).toBe(1);
-            expect(CoordinateUtils.normalizeRA(-1)).toBe(23);
-            expect(CoordinateUtils.normalizeRA(12)).toBe(12);
-            expect(CoordinateUtils.normalizeRA(0)).toBe(0);
-            expect(CoordinateUtils.normalizeRA(24)).toBe(0);
-        });
+    test('screenToSky undoes skyToScreen everywhere in view', () => {
+        for (const center of [{ ra: 12, dec: 0 }, { ra: 23.5, dec: 60 }, { ra: 3, dec: -89 }]) {
+            for (const zoom of [0.5, 1, 7]) {
+                for (let ra = 0; ra < 24; ra += 1.7) {
+                    for (let dec = -85; dec <= 85; dec += 17) {
+                        const point = CoordinateUtils.skyToScreen(ra, dec, center, zoom, canvas);
+                        if (!point) continue;
+                        const sky = CoordinateUtils.screenToSky(point.x, point.y, center, zoom, canvas);
+                        expect(CoordinateUtils.angularSeparation(sky, { ra, dec })).toBeLessThan(0.001);
+                        expect(sky.visible).toBe(true);
+                    }
+                }
+            }
+        }
     });
 
-    describe('clampDec', () => {
-        test('should clamp declination to -90 to 90 range', () => {
-            expect(CoordinateUtils.clampDec(91)).toBe(90);
-            expect(CoordinateUtils.clampDec(-91)).toBe(-90);
-            expect(CoordinateUtils.clampDec(45)).toBe(45);
-            expect(CoordinateUtils.clampDec(0)).toBe(0);
-        });
+    test('screenToSky marks points outside the drawn hemisphere', () => {
+        expect(CoordinateUtils.screenToSky(0, 0, { ra: 12, dec: 0 }, 1, canvas).visible).toBe(false);
+        expect(CoordinateUtils.screenToSky(400, 300, { ra: 12, dec: 5 }, 1, canvas))
+            .toEqual({ ra: 12, dec: 5, visible: true });
+    });
+
+    test('angularSeparation works across RA 0h', () => {
+        expect(CoordinateUtils.angularSeparation({ ra: 23.9, dec: 0 }, { ra: 0.1, dec: 0 })).toBeCloseTo(3);
+        expect(CoordinateUtils.angularSeparation({ ra: 0, dec: 90 }, { ra: 7, dec: -90 })).toBeCloseTo(180);
+    });
+
+    test('distance', () => {
+        expect(CoordinateUtils.distance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5);
+    });
+
+    test('normalizeRA and clampDec', () => {
+        expect([25, -1, 12, 0, 24].map(CoordinateUtils.normalizeRA)).toEqual([1, 23, 12, 0, 0]);
+        expect([91, -91, 45].map(CoordinateUtils.clampDec)).toEqual([90, -90, 45]);
+    });
+
+    test('format', () => {
+        expect(CoordinateUtils.format(5.9195, 7.4071)).toBe('RA 05h 55m, Dec +7.4°');
+        expect(CoordinateUtils.format(23.9999, -8.2)).toBe('RA 00h 00m, Dec −8.2°');
     });
 });

@@ -27,7 +27,7 @@ Thank you for your interest in contributing to the Constellation Viewer! This do
 ## 🛠 Development Setup
 
 ### Prerequisites
-- Node.js 14 or higher
+- Node.js 20 or higher
 - Git
 - Modern web browser
 

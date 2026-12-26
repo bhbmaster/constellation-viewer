@@ -5,7 +5,7 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live-brightgreen)](https://bhbmaster.github.io/constellation-viewer)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-blue)](https://github.com/bhbmaster/constellation-viewer)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/Node.js-14%2B-green)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-green)](https://nodejs.org/)
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-yellow)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 
 A modern, high-performance web application for exploring the night sky with real-time astronomical calculations, constellation visualization, and solar system object tracking.
@@ -17,30 +17,28 @@ A modern, high-performance web application for exploring the night sky with real
 ## ✨ Features
 
 ### 🌟 Core Functionality
-- **21 Constellations** with 150+ accurate star positions from the Hipparcos catalog
-- **Real-time Solar System** with accurate orbital mechanics for planets, Sun, and Moon
+- **All 88 Constellations** and 1,627 stars down to magnitude 5, based on the Hipparcos catalog
+- **Real-time Solar System** with planets within 0.2° of NASA JPL's positions (best between 1800 and 2050)
 - **Deep Sky Objects** including galaxies, nebulae, and star clusters from the Messier catalog
 - **Interactive Navigation** with smooth panning, zooming, and object following
 - **Time Controls** with playback speeds from 1 second/second to 1 year/second
 - **Search Functionality** to quickly find stars, planets, and deep sky objects
 
 ### 🚀 Performance Optimizations
-- **60 FPS Rendering** with throttled updates and position caching
-- **Memory Management** with automatic cache cleanup and garbage collection
+- **Smooth Rendering** with at most one draw per screen refresh
 - **Mobile Support** with touch gestures and responsive design
 - **Accessibility** with keyboard navigation and high contrast support
 
 ### 🎨 User Experience
 - **Modern UI** with clean, space-themed interface
-- **Loading States** and error handling for smooth user experience
-- **Performance Monitoring** with real-time FPS and memory usage display
+- **Object Details** when you click a star, planet or deep sky object
 - **Help System** with comprehensive keyboard shortcuts and navigation guide
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 - Modern web browser with ES6 module support
-- Node.js 14+ (for development)
+- Node.js 20+ (for development)
 
 ### Installation
 
@@ -77,7 +75,6 @@ npm run serve        # Alternative development server
 # Building
 npm run build        # Build for production
 npm run clean        # Clean build directory
-npm run prebuild     # Pre-build cleanup
 
 # Testing
 npm test             # Run test suite
@@ -94,12 +91,14 @@ npm run lint:fix     # Fix ESLint issues
 ```
 constellation-viewer/
 ├── src/                    # Source code
-│   ├── components/         # React-like components
+│   ├── components/         # Map, solar system and search
 │   │   ├── StarMap.js     # Main rendering engine
 │   │   ├── SolarSystem.js # Solar system calculations
-│   │   └── ObjectSearch.js # Search functionality
+│   │   ├── ObjectSearch.js # Search functionality
+│   │   └── SearchBox.js   # Search box behavior
 │   ├── data/              # Astronomical data
-│   │   └── ConstellationData.js
+│   │   ├── ConstellationData.js # Stars and deep sky objects
+│   │   └── SkyCatalog.js  # Generated star catalog
 │   ├── utils/             # Utility functions
 │   │   ├── Constants.js   # Configuration constants
 │   │   ├── CoordinateUtils.js # Coordinate transformations
@@ -111,8 +110,7 @@ constellation-viewer/
 │   └── main.js           # Application entry point
 ├── scripts/               # Development scripts
 ├── dist/                  # Build output
-├── .github/workflows/     # CI/CD pipelines
-└── docs/                  # Documentation
+└── .github/workflows/     # CI/CD pipelines
 ```
 
 ## 🧪 Testing
@@ -130,11 +128,21 @@ npm run test:watch
 npm run test:coverage
 ```
 
-### Test Coverage
-- **CoordinateUtils**: 100% coverage
-- **SolarSystem**: 100% coverage
-- **MathUtils**: 100% coverage
-- **TimeUtils**: 100% coverage
+Solar system positions are checked against NASA JPL Horizons.
+
+## 🚢 Releasing a New Version
+
+Merging into `main` publishes the site. There is no separate release step.
+
+1. Change `version` in `package.json` and add an entry to `CHANGELOG.md`.
+2. Open a pull request. GitHub runs the tests but publishes nothing.
+3. Merge it. `.github/workflows/deploy.yml` tests, builds `dist/` and sends it to GitHub Pages.
+4. Watch the run in the [Actions tab](https://github.com/bhbmaster/constellation-viewer/actions).
+5. Open the site and check the version at the bottom of the legend, for example `v2.1.0 (abc1234)`. The second part is the commit.
+
+Browsers may keep the old page for up to 10 minutes. Reload to check for a newer one.
+
+To publish `main` again without a change, open the "Deploy to GitHub Pages" workflow in the Actions tab and choose **Run workflow**. To undo a release, revert its pull request and merge the revert.
 
 ## 📚 Documentation
 
@@ -145,21 +153,16 @@ npm run test:coverage
 
 ## 🔧 Configuration
 
-### Environment Variables
-- `NODE_ENV`: Environment (development/production)
-- `PORT`: Development server port (default: 8000)
-
 ### Customization
 - **Constants**: Modify `src/utils/Constants.js` for configuration
 - **Styling**: Update `src/styles/main.css` for visual changes
-- **Data**: Add objects in `src/data/ConstellationData.js`
+- **Data**: Add deep sky objects in `src/data/ConstellationData.js`. Change the star limit in `scripts/build-catalog.mjs` and run `node scripts/build-catalog.mjs`
 
 ## 🌍 Browser Support
 
-- **Chrome**: 61+
-- **Firefox**: 60+
-- **Safari**: 10.1+
-- **Edge**: 79+
+- **Chrome** and **Edge**: 108+
+- **Firefox**: 101+
+- **Safari**: 15.4+
 
 ## 🤝 Contributing
 
@@ -181,7 +184,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🙏 Acknowledgments
 
-- **Hipparcos Catalog** for star position data
+- **[d3-celestial](https://github.com/ofrohn/d3-celestial)** by Olaf Frohn for star and constellation data based on the Hipparcos Catalog ([license](THIRD_PARTY_NOTICES.md))
+- **NASA JPL** for planetary orbits
 - **Messier Catalog** for deep sky object data
 - **Astronomical Algorithms** by Jean Meeus
 - **Open source community** for inspiration and tools
@@ -194,8 +198,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🗺 Roadmap
 
-- [ ] Additional constellation data
-- [ ] Enhanced mobile interactions
+- [ ] Local horizon for the viewer's location
 - [ ] Offline support
 - [ ] Plugin system
 - [ ] Internationalization
