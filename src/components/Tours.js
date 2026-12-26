@@ -40,33 +40,31 @@ export function planTour(starMap, { title, stops }) {
         if (name === MILKY_WAY.name) return MILKY_WAY;
         return type ? starMap.findObject({ name, type }) ?? { name, type } : named(name);
     };
+    // Places that the user has blown up are left out
+    const there = stops.map(stop => ({ ...stop, object: find(stop.at) })).filter(({ object }) => !arsenal.isGone(object));
     return {
         title,
-        // Places that the user has blown up are left out
-        stops: stops.filter(({ at }) => !arsenal.eaten.has(at.name)).map(({ at, caption, close = 1, rate = 0, turn = TURN, calm = false }) => {
-            const object = find(at);
-            return {
-                caption, name: at.name, seconds: readingTime(caption),
-                go() {
-                    this.time = findDaylight(starMap.solarSystem, object, starMap.currentDate.getTime());
-                    starMap.setDate(new Date(this.time));
-                    space.visit(object, { close, calm, lift: 0.08 }); // clear of the captions
-                    return space.camera.flight?.duration ?? 0;
-                },
-                act(share, seconds) {
-                    const { camera } = space;
-                    // Circle slowly after the arrival, unless the user has flown off
-                    if (!camera.flight && space.active && space.target?.name === object.name) {
-                        camera.circle(space.locate(object).position, turn * seconds * Math.PI / 180, 0);
-                        starMap.requestRender();
-                    }
-                    if (rate && !camera.flight) {
-                        this.time += seconds * rate * 1000;
-                        starMap.setDate(new Date(this.time));
-                    }
+        stops: there.map(({ at, object, caption, close = 1, rate = 0, turn = TURN, calm = false }) => ({
+            caption, name: at.name, seconds: readingTime(caption),
+            go() {
+                this.time = findDaylight(starMap.solarSystem, object, starMap.currentDate.getTime());
+                starMap.setDate(new Date(this.time));
+                space.visit(object, { close, calm, lift: 0.08 }); // clear of the captions
+                return space.camera.flight?.duration ?? 0;
+            },
+            act(share, seconds) {
+                const { camera } = space;
+                // Circle slowly after the arrival, unless the user has flown off
+                if (!camera.flight && space.active && space.target?.name === object.name) {
+                    camera.circle(space.locate(object).position, turn * seconds * Math.PI / 180, 0);
+                    starMap.requestRender();
                 }
-            };
-        })
+                if (rate && !camera.flight) {
+                    this.time += seconds * rate * 1000;
+                    starMap.setDate(new Date(this.time));
+                }
+            }
+        }))
     };
 }
 
@@ -91,7 +89,9 @@ export function setupTours(starMap, explore, player) {
                 el('button.main-button.small', {
                     text: 'Start', 'aria-label': `Start: ${tour.title}`, click: () => {
                         explore.close();
-                        player.playTour(planTour(starMap, tour));
+                        const plan = planTour(starMap, tour);
+                        if (plan.stops.length) player.playTour(plan);
+                        else starMap.showNotice('Every stop of this tour is gone. Restore the sky to bring them back.', 9000);
                     }
                 })));
         }

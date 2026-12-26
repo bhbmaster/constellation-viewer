@@ -56,6 +56,12 @@ export class MapGlide {
         this.start();
     }
 
+    /** Zoom to a level, wherever a movement that still runs would end */
+    zoomTo(zoom) {
+        this.zoom = null;
+        this.zoomBy(zoom / this.map.zoom);
+    }
+
     start() {
         this.previous ??= performance.now();
         this.loop ??= requestAnimationFrame(now => this.step(now));

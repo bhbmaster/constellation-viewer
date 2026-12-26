@@ -26,6 +26,17 @@ describe('TimeUtils', () => {
         }
     });
 
+    test('takes the first years as typed, and stops at the year 1000', () => {
+        expect(TimeUtils.fromInputValues('0050-06-01', '10:00', 'UTC').getUTCFullYear()).toBe(1000);
+        expect(iso(TimeUtils.fromZonedParts({ year: 50, month: 6, day: 1, hour: 10, minute: 2, second: 3 }, 'UTC'))).toBe('0050-06-01T10:02:03Z');
+    });
+
+    test('says whether the browser knows a timezone', () => {
+        expect(TimeUtils.knowsZone('America/Denver')).toBe(true);
+        expect(TimeUtils.knowsZone('Mars/Olympus')).toBe(false);
+        expect(TimeUtils.knowsZone(undefined)).toBe(false);
+    });
+
     test('handles daylight saving changes', () => {
         const zone = 'America/New_York';
         expect(iso(TimeUtils.fromInputValues('2026-03-08', '01:30', zone))).toBe('2026-03-08T06:30:00Z');

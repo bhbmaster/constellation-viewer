@@ -125,6 +125,15 @@ describe('gliding', () => {
         expect(map.zoom).toBeCloseTo(2);
         expect(frame).toBeNull();
     });
+
+    test('zooming to a level ends there, also in the middle of another zoom', () => {
+        glide.zoomBy(8);
+        run(60);
+        expect(map.zoom).toBeGreaterThan(1.2);
+        glide.zoomTo(1);
+        run(3000);
+        expect(map.zoom).toBeCloseTo(1);
+    });
 });
 
 test('smoothstep goes from 0 to 1 and stays there', () => {

@@ -13,6 +13,7 @@ const RINGS = 'saturn-ring';
 const NEEDED_FROM = 14; // px radius from which a map shows more than the formulas
 const KEEP = 20000; // ms to keep a large map that is not in view
 const FADE = 600; // ms for a map to appear
+const RETRY = 30000; // ms until a map that did not load is asked for again
 
 export class SurfaceMaps {
     /**
@@ -22,7 +23,7 @@ export class SurfaceMaps {
     constructor(gl, onLoad) {
         this.gl = gl;
         this.onLoad = onLoad;
-        this.maps = new Map(); // name: {texture, width, arrived, seen, loading, failed}
+        this.maps = new Map(); // name: {texture, width, arrived, seen, loading, waits: until when not to ask again}
         // Phones have less memory and smaller screens
         const isSmall = globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false;
         this.limit = Math.min(isSmall ? 4096 : 8192, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -38,7 +39,7 @@ export class SurfaceMaps {
     get(name, pixels, now = performance.now()) {
         const sizes = name === RINGS ? [4096] : SIZES[name];
         if (!sizes || pixels < NEEDED_FROM) return null;
-        const entry = this.maps.get(name) ?? { width: 0, loading: 0, failed: false };
+        const entry = this.maps.get(name) ?? { width: 0, loading: 0, waits: -Infinity };
         this.maps.set(name, entry);
         entry.seen = now;
         // Half the way around the body is spread over about pi times the radius
@@ -46,7 +47,7 @@ export class SurfaceMaps {
         const allowed = sizes.filter(size => size <= Math.min(this.limit, wanted));
         // Start with the small one, which is there sooner
         const next = entry.width ? allowed[allowed.length - 1] : sizes[0];
-        if (next > entry.width && !entry.loading && !entry.failed) this.load(name, entry, next);
+        if (next > entry.width && !entry.loading && now > entry.waits) this.load(name, entry, next);
         this.forget(now);
         return entry.texture ? { texture: entry.texture, strength: Math.min(1, (now - entry.arrived) / FADE) } : null;
     }
@@ -67,7 +68,7 @@ export class SurfaceMaps {
             image.close();
             this.onLoad();
         } catch (error) {
-            entry.failed = true; // the surface stays as it is
+            entry.waits = performance.now() + RETRY; // the surface stays as it is until then
             console.warn('A surface map did not load:', error.message);
         }
         entry.loading = 0;

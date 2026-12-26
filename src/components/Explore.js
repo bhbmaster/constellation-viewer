@@ -31,7 +31,7 @@ export class Explore {
         this.placeRow();
         window.matchMedia?.('(max-width: 768px)').addEventListener?.('change', () => this.placeRow());
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.current) {
+            if (event.key === 'Escape' && this.current && !this.map.isHelpOpen) {
                 this.close();
                 event.stopPropagation();
             }
@@ -81,8 +81,18 @@ export class Explore {
         for (const feature of this.buttons.keys()) if (feature.id === id) this.open(feature);
     }
 
+    /**
+     * Fill the open panel again, once time stands still. Working out some of the lists takes longer than a
+     * picture may, so the sky would stutter if they followed the time while it runs.
+     */
+    refreshLater() {
+        clearTimeout(this.waiting);
+        this.waiting = setTimeout(() => (this.map.isPlaying ? this.refreshLater() : this.refresh()), 300);
+    }
+
     /** Fill the open panel again */
     refresh() {
+        clearTimeout(this.waiting);
         if (!this.current) return;
         const { scrollTop } = this.body;
         this.body.replaceChildren();

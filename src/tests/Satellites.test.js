@@ -1,3 +1,4 @@
+import { ISS, ROCKET, TV, answer, csv } from './samples.js';
 import { MODELS, VALUES } from '../graphics/StationModels.js';
 import { SolarSystem } from '../components/SolarSystem.js';
 import { ObjectSearch } from '../components/ObjectSearch.js';
@@ -7,14 +8,8 @@ import { Orbit, readOrbits } from '../space/Sgp4.js';
 import { KM } from '../utils/Units.js';
 import { dot, length, normalize, subtract } from '../utils/Vector.js';
 
-const HEAD = 'OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT';
-const ISS = 'ISS (ZARYA),1998-067A,2026-12-25T16:51:43.133184,15.49996160,.00066468,51.6324,72.1812,167.1757,192.9402,0,U,25544,999,60144,.11918023E-3,.6352E-4,0';
-const ROCKET = 'SL-16 R/B,1987-041B,2026-12-25T12:00:00.000000,14.15,.0004,71.0,10,20,30,0,U,17974,999,1,.1E-3,0,0';
-const TV = 'TVSAT,2015-001A,2026-12-25T12:00:00.000000,1.00271,.0002,.05,80,200,10,0,U,40000,999,1,0,0,0';
 const NOW = new Date('2026-12-26T08:00:00Z');
 const DENVER = { name: 'Denver', latitude: 39.74, longitude: -104.99 };
-const csv = (...rows) => [HEAD, ...rows].join('\r\n');
-const answer = (text, ok = true) => ({ ok, status: ok ? 200 : 403, text: async () => text });
 const solarSystem = new SolarSystem();
 
 describe('orbits', () => {
@@ -73,6 +68,21 @@ describe('satellites', () => {
         expect(fetch).toHaveBeenCalledTimes(2); // the copy serves
         expect(satellites.swarm).toHaveLength(1); // the station itself is drawn apart
         expect(satellites.has('International Space Station')).toBe(true);
+    });
+
+    test('ask again soon after the connection was lost', async () => {
+        fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+        const online = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        expect(await satellites.start()).toBe(false);
+        online.mockReturnValue(true); // but the source can not be reached
+        expect(await satellites.start()).toBe(false);
+        expect(fetch).toHaveBeenCalledTimes(4);
+        fetch.mockImplementation(async () => answer(csv(ISS)));
+        expect(await satellites.start()).toBe(false);
+        expect(fetch).toHaveBeenCalledTimes(4);
+        jest.setSystemTime(NOW.getTime() + 3 * 60000);
+        expect(await satellites.start()).toBe(true);
+        online.mockRestore();
     });
 
     test('do not keep asking when the source refuses', async () => {

@@ -14,7 +14,8 @@ function createMap() {
     const search = new ObjectSearch();
     const camera = new SpaceCamera();
     const map = {
-        solarSystem, currentDate: new Date('2026-12-26T07:00:00Z'), onKeys: [], arsenal: { eaten: new Set() },
+        solarSystem, currentDate: new Date('2026-12-26T07:00:00Z'), onKeys: [],
+        arsenal: { eaten: new Set(), isGone: ({ name }) => map.arsenal.eaten.has(name) },
         keepView: () => map.goBack, goBack: jest.fn(), stopPlayback: jest.fn(), requestRender: jest.fn(),
         setDate: jest.fn((date) => { map.currentDate = date; }),
         findObject: ({ name, type }) => (name === 'Earth' ? { name, type } : [search.findByName(name)].find(found => found?.type === type) ?? null),
@@ -81,6 +82,39 @@ describe('tours', () => {
         map.onKeys.forEach(listener => listener('escape'));
         expect(map.goBack).toHaveBeenCalled();
         expect(panel.hidden).toBe(true);
+    });
+
+    test('keeps its speed when another tour starts in the middle of one', () => {
+        const frames = new Map();
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) => {
+            frames.set(frames.size + 1, draw);
+            return frames.size;
+        });
+        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => frames.delete(id));
+        const map = createMap();
+        const player = new Player(map);
+        player.playTour(planTour(map, TOURS[0]));
+        player.playTour(planTour(map, TOURS[1]));
+        expect(frames.size).toBe(1);
+        expect(player.isPlaying).toBe(true);
+        player.close();
+        expect(frames.size).toBe(0);
+        jest.restoreAllMocks();
+    });
+
+    test('the arrow keys on its slider lead from stop to stop', () => {
+        const map = createMap();
+        const player = new Player(map);
+        player.playTour(planTour(map, TOURS[0]));
+        const slide = key => player.slider.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+        expect(slide('ArrowRight')).toBe(false);
+        expect(player.stop).toBe(1);
+        slide('ArrowUp');
+        expect(player.stop).toBe(2);
+        slide('ArrowLeft');
+        expect(player.stop).toBe(1);
+        expect(slide('Tab')).toBe(true);
+        player.close();
     });
 
     test('waits until Phobos comes out of the shadow of Mars', () => {

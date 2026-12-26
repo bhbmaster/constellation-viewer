@@ -74,7 +74,7 @@ describe('surface maps', () => {
         expect(asked).toEqual(['mars-2048.webp', 'mars-4096.webp', 'mars-8192.webp']);
     });
 
-    test('a missing file is asked for only once', async () => {
+    test('a missing file is not asked for again and again', async () => {
         jest.spyOn(console, 'warn').mockImplementation(() => {});
         globalThis.fetch = jest.fn(async () => ({ ok: false, status: 404 }));
         const maps = new SurfaceMaps(createGl(), () => {});
@@ -84,6 +84,9 @@ describe('surface maps', () => {
         }
         expect(globalThis.fetch).toHaveBeenCalledTimes(1);
         expect(console.warn).toHaveBeenCalledTimes(1);
+        maps.get('io', 100, performance.now() + 31000); // the network may be back
+        await settle();
+        expect(globalThis.fetch).toHaveBeenCalledTimes(2);
         console.warn.mockRestore();
     });
 

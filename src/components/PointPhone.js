@@ -43,7 +43,7 @@ export function nameWhatIsThere(starMap, way) {
         .map(object => ({ object, way: subtract(object.position, position), lead: 3 }));
     let best = null;
     for (const { object, way: there, lead } of [...bodies, ...SKY]) {
-        if (starMap.arsenal.eaten.has(object.name)) continue;
+        if (starMap.arsenal.isGone(object)) continue;
         const away = angleBetween(way, there) / RAD;
         // Bright things win over faint ones that are a little closer to the middle
         if (away < REACH && away - lead < (best?.score ?? Infinity)) best = { object, score: away - lead };
@@ -85,6 +85,8 @@ export class PointPhone {
         if (!map.sky.available) return 'This needs WebGL 2, which this browser does not offer.';
         const sensor = new PhoneSensor(map.homeBase, pose => this.point(pose));
         if (!await sensor.start()) return 'The phone did not allow it. On an iPhone, close this tab, open the page again and choose Allow.';
+        clearTimeout(this.wait);
+        this.sensor?.stop(); // when Start was pressed twice
         this.sensor = sensor;
         this.pose = null;
         this.wait = setTimeout(() => {

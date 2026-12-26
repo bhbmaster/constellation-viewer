@@ -1,10 +1,12 @@
 // The panel that tells what to look for tonight
 import { el, svg } from '../utils/Dom.js';
 import { nameOfWind } from '../utils/Horizon.js';
+import { TimeUtils } from '../utils/TimeUtils.js';
 import { nameOfPhase, planNight } from './NightPlan.js';
 
 const WIDTH = 100;
 const HEIGHT = 24;
+const MAX_SPEED = 40000; // seconds per second up to which the list follows running time
 
 /** Write clock times for a place. Falls back to the clock of the map where the time zone is unknown. */
 export function clockOf(starMap) {
@@ -13,7 +15,8 @@ export function clockOf(starMap) {
 }
 
 /** Clock times in a time zone, or in that of this device */
-export function clockFor(zone) {
+export function clockFor(wanted) {
+    const zone = TimeUtils.knowsZone(wanted) ? wanted : undefined;
     const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' });
     const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric' });
     const precise = new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
@@ -144,7 +147,11 @@ export function setupTonight(starMap, explore) {
     starMap.onChange(() => {
         if (explore.current !== feature) return;
         const now = starMap.currentDate.getTime();
-        const isSame = shown.startsWith(starMap.homeBase.name) && now > (plan.sun === 'sets' ? plan.from : 0) - 43200000 && now < plan.to;
-        if (!isSame) explore.refresh();
+        const isHere = shown.startsWith(starMap.homeBase.name);
+        const isSame = isHere && now > (plan.sun === 'sets' ? plan.from : 0) - 43200000 && now < plan.to;
+        if (isSame) return;
+        // Above some speed the nights rush by faster than anyone can read
+        if (isHere && starMap.isPlaying && starMap.playbackSpeed > MAX_SPEED) explore.refreshLater();
+        else explore.refresh();
     });
 }

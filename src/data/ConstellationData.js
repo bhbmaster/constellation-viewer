@@ -19,11 +19,12 @@ function spellOutBayer(bayer, constellation) {
     return greek && constellation ? `${greek} ${constellation.genitive}` : '';
 }
 
-/** Every star down to magnitude 5, brightest first */
-export const STARS = STAR_ROWS.map(([ra, dec, mag, bv, name, bayer, abbr, motionRa, motionDec, parallax]) => {
+/** Every star down to magnitude 5, brightest first. id: its place in this list, which copies of a star keep. */
+export const STARS = STAR_ROWS.map(([ra, dec, mag, bv, name, bayer, abbr, motionRa, motionDec, parallax], id) => {
     const constellation = constellationsByAbbr.get(abbr);
     const designation = spellOutBayer(bayer, constellation);
     return {
+        id,
         name: name || designation,
         designation,
         constellation: constellation?.name ?? '',
