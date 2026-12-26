@@ -4,7 +4,7 @@
 import { STARS } from '../data/ConstellationData.js';
 import { objectRadius } from './sizes.js';
 import { FAINT_STARS_URL } from './assets.js';
-import { DEEP_SKY_KINDS, SHAPES } from './deepSkyShapes.js';
+import { DEEP_SKY_KINDS, SHAPES, seedOf, shapeOf } from './deepSkyShapes.js';
 import * as shaders from './shaders.js';
 import { BOLT_FRAGMENT, BURST_FRAGMENT, LENS_FRAGMENT } from './weaponShaders.js';
 import { StationRenderer } from './StationRenderer.js';
@@ -323,11 +323,11 @@ export class SkyRenderer {
 
         for (const item of view.deepSky.map(sprite).filter(Boolean)) {
             const { object } = item;
-            const shape = SHAPES[object.name.match(/^(M\d+|NGC \d+)/)?.[0]] ?? {};
+            const shape = shapeOf(SHAPES, object);
             this.drawSprite(programs.deepSky, {
                 ...common, ...item.uniforms, u_extent: 1.9, u_fade: object.fade ?? 1,
                 u_kind: DEEP_SKY_KINDS[object.kind ?? shape.kind ?? object.type],
-                u_seed: (object.ra * 7.3 + object.dec * 1.7 + 200) % 50,
+                u_seed: seedOf(object),
                 u_flat: shape.flat ?? 0.6,
                 u_angle: (shape.angle ?? 0) + item.angle
             });
