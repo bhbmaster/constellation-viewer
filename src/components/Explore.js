@@ -58,9 +58,12 @@ export class Explore {
     measureControls() {
         const controls = document.querySelector('.time-controls');
         if (!controls || !window.ResizeObserver) return;
-        new ResizeObserver(() => {
+        // The info panel is also observed. Resizing it inside the same delivery
+        // can cause WebKit to drop a notification when the calendar opens.
+        const measure = () => {
             document.body.style.setProperty('--time-height', `${controls.offsetHeight}px`);
-        }).observe(controls);
+        };
+        new ResizeObserver(() => requestAnimationFrame(measure)).observe(controls);
     }
 
     /**

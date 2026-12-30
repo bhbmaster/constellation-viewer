@@ -1805,6 +1805,8 @@ kbd {
 /* Phones and other small windows, upright or on their side */
 @media (max-width: 768px), (max-height: 500px) {
     :root {
+        /* Keep labels on the sky from showing through when blur is unavailable. */
+        --glass: rgba(12, 19, 38, 0.88);
         --gap: 6px;
         --row: 44px; /* from one folded panel to the next */
     }
