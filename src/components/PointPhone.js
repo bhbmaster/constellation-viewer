@@ -54,7 +54,7 @@ export function nameWhatIsThere(starMap, way) {
     }, { away: Infinity });
     if (!best) return { name: figure.name, text: 'Constellation', object: null };
     const { object } = best;
-    const kind = { sun: 'Our star', moon: 'Our Moon', planet: 'Planet', star: 'Star', blackhole: 'Black hole, too dark to see', galaxy: 'Galaxy', nebula: 'Nebula', dark: 'Dark nebula', open: 'Star cluster', globular: 'Globular star cluster' }[object.type];
+    const kind = { sun: 'Our star', moon: 'Our Moon', planet: 'Planet', star: 'Star', blackhole: 'Black hole, too dark to see', galaxy: 'Galaxy', nebula: 'Nebula', dark: 'Dark nebula', open: 'Star cluster', globular: 'Globular star cluster', pulsar: 'Neutron star', binary: 'Double star', spinner: 'Spinning star' }[object.type];
     const distance = length(subtract(space.locate(object).position, position));
     if (object.type === 'satellite') return { name: object.name, object, text: `${object.note ?? 'Satellite'}. ${formatDistance(distance)} away.` };
     return { name: object.name, object, text: `${kind} in ${figure.name}. Its light took ${lightTime(distance)} to reach you.` };

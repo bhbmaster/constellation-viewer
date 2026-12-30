@@ -1,6 +1,7 @@
 // Stars and constellations in the shape the app uses, plus deep sky objects.
 // The raw star rows and constellation figures are generated: see SkyCatalog.js.
 import { CONSTELLATIONS, STAR_ROWS } from './SkyCatalog.js';
+import { WONDERS } from './Wonders.js';
 
 export { CONSTELLATIONS };
 
@@ -41,6 +42,7 @@ export const DEEP_SKY_OBJECTS = [
     { name: 'M82 (Cigar Galaxy)', ra: 9.9256, dec: 69.6781, type: 'galaxy', mag: 8.4, size: 3 },
     { name: 'M51 (Whirlpool Galaxy)', ra: 13.4980, dec: 47.1951, type: 'galaxy', mag: 8.4, size: 3 },
     { name: 'M104 (Sombrero Galaxy)', ra: 12.6652, dec: -11.6237, type: 'galaxy', mag: 8.0, size: 3 },
+    { name: 'Centaurus A', ra: 13.4243, dec: -43.0191, type: 'galaxy', mag: 6.8, size: 4, note: 'Swallowed another galaxy. The black hole in its middle shoots out two jets.' },
 
     // Nebulae
     { name: 'M1 (Crab Nebula)', ra: 5.5756, dec: 22.0145, type: 'nebula', mag: 8.4, size: 4 },
@@ -87,7 +89,17 @@ export const DEEP_SKY_OBJECTS = [
     { name: 'Double Cluster (h & χ Persei)', ra: 2.3333, dec: 57.1333, type: 'open', mag: 4.3, size: 5 },
     { name: 'Coal Sack Nebula', ra: 12.8333, dec: -63.0000, type: 'dark', mag: 7.0, size: 4 },
     { name: 'Hyades Cluster', ra: 4.4667, dec: 15.8667, type: 'open', mag: 0.5, size: 8 },
-    { name: 'Alpha Persei Cluster', ra: 3.4483, dec: 49.1167, type: 'open', mag: 1.2, size: 6 }
+    { name: 'Alpha Persei Cluster', ra: 3.4483, dec: 49.1167, type: 'open', mag: 1.2, size: 6 },
+
+    // What dying, exploding and newborn stars throw off
+    { name: 'Homunculus (Eta Carinae)', ra: 10.7510, dec: -59.6844, type: 'nebula', mag: 6.2, size: 4, note: 'Thrown out by a giant star in the 1840s, when it was the second brightest star in the sky.' },
+    { name: 'WR 104 (Pinwheel)', ra: 18.0345, dec: -23.6284, type: 'nebula', mag: 13.5, size: 3, note: 'Two hot stars wind their dust into a spiral that turns once in 8 months.' },
+    { name: 'SN 1987A', ra: 5.5911, dec: -69.2698, type: 'nebula', size: 3, note: 'A star that people saw explode in 1987, inside three rings it had thrown off long before.' },
+    { name: 'Cassiopeia A', ra: 23.3906, dec: 58.8113, type: 'nebula', size: 4, note: 'A star that exploded about 350 years ago. Nobody is known for sure to have noticed.' },
+    { name: 'NGC 6543 (Cat\'s Eye Nebula)', ra: 17.9760, dec: 66.6330, type: 'nebula', mag: 8.1, size: 3 },
+    { name: 'HH 212 (newborn star)', ra: 5.7310, dec: -1.0481, type: 'nebula', size: 3, note: 'A star still in its cradle, a dark disk of dust. Two jets shoot out of it.' },
+
+    ...WONDERS
 ];
 
 // Black holes with well measured positions. They are far too small and dark to see:
@@ -100,5 +112,9 @@ export const BLACK_HOLES = [
     { name: 'V404 Cygni', type: 'blackhole', lightYears: 7800, suns: 9, ra: 20.4011, dec: 33.8672, size: 4, note: 'Pulls gas from a companion star, 9 Suns' },
     { name: 'A0620-00', type: 'blackhole', lightYears: 3300, suns: 6, ra: 6.3790, dec: -0.3456, size: 4, note: 'Nearest known until 2022, 3,300 light years away' },
     { name: 'Gaia BH1', type: 'blackhole', lightYears: 1560, suns: 9.6, ra: 17.4781, dec: -0.5810, size: 4, note: 'Nearest known from 2022 to 2026, 1,560 light years away' },
-    { name: 'Gaia BH27', type: 'blackhole', lightYears: 421, suns: 8.9, ra: 17.6190, dec: 24.3398, size: 4, note: 'Nearest known since December 2026, 421 light years away' }
+    { name: 'Gaia BH27', type: 'blackhole', lightYears: 421, suns: 8.9, ra: 17.6190, dec: 24.3398, size: 4, note: 'Nearest known since December 2026, 421 light years away' },
+    { name: 'SS 433', type: 'blackhole', lightYears: 17900, suns: 10, ra: 19.1971, dec: 4.9827, size: 4, note: 'Two jets at a quarter of the speed of light swing around once in 162 days. Its mass is not certain.' },
+    { name: 'MAXI J1820+070', type: 'blackhole', lightYears: 9650, suns: 8.5, ra: 18.3394, dec: 7.1854, size: 4, note: 'Eats a light orange star that races around it in 16.5 hours' },
+    { name: 'AT2019qiz', type: 'blackhole', lightYears: 2.15e8, suns: 1e6, ra: 4.7772, dec: -10.2264, size: 4, note: 'Tore a star apart in 2019. How fast that star turned is not known: here it spins.' },
+    { name: '3C 273', type: 'blackhole', lightYears: 2.4e9, suns: 2.6e8, ra: 12.4852, dec: 2.0524, size: 5, note: 'The first quasar ever recognized, with a jet about 200,000 light years long' }
 ];

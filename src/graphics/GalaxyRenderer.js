@@ -1,14 +1,19 @@
 // Our galaxy as seen from any place: a disk with thickness, dust and single stars
-import { FULLSCREEN_VERTEX } from './shaders.js';
+import { FULLSCREEN_VERTEX, STAR_FRAGMENT } from './shaders.js';
+import { GALAXY_FIELD } from './clusterShaders.js';
 import { CLOUD_BLOCK, GALAXY_FACE, GALAXY_STARS, GALAXY_STAR_FRAGMENT, GALAXY_VOLUME } from './galaxyShaders.js';
 import { intoAxes } from './BodyRenderer.js';
+import { drawBlocks } from './fieldBlocks.js';
+import { thingsNear } from './galaxyThings.js';
 import { LIGHT_YEAR } from '../utils/Units.js';
-import { cross, direction, dot, length, normalize, scale, smoothstep, subtract } from '../utils/Vector.js';
+import { add, cross, direction, dot, length, normalize, scale, smoothstep, subtract } from '../utils/Vector.js';
 
 const THOUSAND = 1000 * LIGHT_YEAR;
 const STAR_COUNT = 45000;
 const FACE_SIZE = 3072;
 const BLOCK_SIZE = 128;
+const FIELD = { sizes: [5, 2.5, 1.25, 0.62, 0.31, 0.155], cells: 14, each: 10, height: 2.2 }; // see fieldStars
+const SPAN = 60.5; // radius of the disk in thousands of light years
 const RESOLUTION = 0.5; // the soft light needs fewer pixels than the rest
 
 /** Centre and axes of the galaxy. The Sun lies 26,700 light years from the centre. */
@@ -28,6 +33,9 @@ export function insideGalaxy(position) {
     const [x, y, z] = inGalaxy(position);
     return (1 - smoothstep(0.12, 1.6, Math.abs(z))) * (1 - smoothstep(48, 72, Math.hypot(x, y)));
 }
+
+/** 0 in the part of the galaxy that the catalogs of stars and nebulae cover, 1 far away from it */
+const farFromHome = position => smoothstep(3, 9, length(position) / THOUSAND);
 
 /** Random numbers that are the same on every visit */
 function createRandom(seed) {
@@ -78,7 +86,8 @@ export class GalaxyRenderer {
         const { gl } = sky;
         this.programs = {
             volume: sky.createProgram(FULLSCREEN_VERTEX, GALAXY_VOLUME),
-            stars: sky.createProgram(GALAXY_STARS, GALAXY_STAR_FRAGMENT)
+            stars: sky.createProgram(GALAXY_STARS, GALAXY_STAR_FRAGMENT),
+            field: sky.createProgram(GALAXY_FIELD, STAR_FRAGMENT)
         };
         this.face = sky.createTarget(FACE_SIZE, FACE_SIZE, false);
         gl.disable(gl.BLEND);
@@ -164,5 +173,36 @@ export class GalaxyRenderer {
         sky.use(this.programs.stars, values);
         gl.bindVertexArray(this.stars);
         gl.drawArrays(gl.POINTS, 0, STAR_COUNT);
+    }
+
+    /**
+     * Single, made-up stars around a camera that is far from the Sun. Close to it the real ones are enough.
+     * @param {Object} common, position, axes - As in draw
+     */
+    drawField(common, position, axes) {
+        const { sky } = this;
+        const { gl } = sky;
+        const fade = farFromHome(position);
+        const from = inGalaxy(position);
+        if (!fade || length(from) > 90) return;
+        const [x, y, z] = AXES.map(axis => intoAxes(axis, axes));
+        sky.bindTexture(1, this.face);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.bindVertexArray(sky.emptyArray);
+        drawBlocks(sky, this.programs.field, {
+            ...common, u_face: 1, u_fade: fade, u_axisX: x, u_axisY: y, u_axisZ: z,
+            u_center: AXES.reduce((sum, axis, i) => add(sum, scale(intoAxes(axis, axes), -from[i])), [0, 0, 0])
+        }, from, FIELD);
+    }
+
+    /** Made-up nebulae and clusters around a camera that is far from the Sun: [{object, position: in AU}] */
+    findThings(position) {
+        const fade = farFromHome(position);
+        const from = inGalaxy(position);
+        if (!fade || length(from) > 110) return [];
+        return thingsNear(scale(from, 1 / SPAN), { wind: 7, turn: 0, arms: 1, young: 0.6 }).map(thing => ({
+            object: { seed: thing.seed, fade: thing.fade * fade, radius: thing.radius * SPAN * THOUSAND, look: thing.look },
+            position: AXES.reduce((sum, axis, i) => add(sum, scale(axis, thing.at[i] * SPAN * THOUSAND)), GALAXY_CENTER)
+        }));
     }
 }

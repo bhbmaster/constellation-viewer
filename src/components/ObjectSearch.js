@@ -3,6 +3,12 @@ import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/Co
 import { STATIONS } from '../space/Satellites.js';
 import { BODIES, MOONS } from './SolarSystem.js';
 
+/** Words that also find objects of a type */
+const KINDS = {
+    blackhole: 'black hole', satellite: 'satellite space station', pulsar: 'pulsar neutron star',
+    binary: 'binary double star', spinner: 'fast spinning rotating star'
+};
+
 /** Lower case without accents, so 'bootes' finds 'Boötes' */
 const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -27,12 +33,12 @@ export class ObjectSearch {
             )),
             ...STATIONS.map(({ name, designation, type, note, bright }) => ({ name, designation, type, note, magnitude: bright })),
             ...BLACK_HOLES,
-            ...DEEP_SKY_OBJECTS.map(({ name, type, ra, dec, mag }) => ({ name, type, ra, dec, magnitude: mag }))
+            ...DEEP_SKY_OBJECTS.map(({ name, type, ra, dec, mag, note, spaceOnly }) => ({ name, type, ra, dec, magnitude: mag, note, spaceOnly }))
         ];
         return items.map(item => ({
             item,
             names: [item.name, item.designation].filter(Boolean).map(normalize),
-            other: [item.constellation, item.parent, item.type === 'blackhole' ? 'black hole' : item.type === 'satellite' ? 'satellite space station' : item.type].filter(Boolean).map(normalize)
+            other: [item.constellation, item.parent, KINDS[item.type] ?? item.type].filter(Boolean).map(normalize)
         }));
     }
 

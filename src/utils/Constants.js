@@ -38,7 +38,10 @@ export const CONSTANTS = {
             GLOBULAR: '#FFE66D',
             OPEN: '#A8E6CF',
             DARK: '#8a7f78',
-            BLACKHOLE: '#FFB060'
+            BLACKHOLE: '#FFB060',
+            PULSAR: '#8FB8FF',
+            BINARY: '#FFD27A',
+            SPINNER: '#9FD0FF'
         },
         UI: {
             CONSTELLATION_LINE: '#6f8fe8',

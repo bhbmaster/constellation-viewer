@@ -5,7 +5,7 @@ import { TimeUtils } from './TimeUtils.js';
 export const LINK_OPTIONS = [
     'showConstellations', 'showPlanets', 'showMoon', 'showStarNames', 'showGrid', 'showDeepSky', 'showOrbits', 'showHorizon'
 ];
-const TYPES = ['sun', 'moon', 'planet', 'star', 'galaxy', 'nebula', 'dark', 'globular', 'open', 'blackhole', 'constellation', 'satellite'];
+const TYPES = ['sun', 'moon', 'planet', 'star', 'galaxy', 'nebula', 'dark', 'globular', 'open', 'blackhole', 'constellation', 'satellite', 'pulsar', 'binary', 'spinner'];
 
 const short = (value, digits) => String(Number(value.toFixed(digits)));
 const exact = value => String(Number(value.toPrecision(9)));
@@ -54,7 +54,7 @@ export function writeView({ date, map, space, watch, options, selected, home }) 
 export function readView(hash) {
     const query = new URLSearchParams(hash.replace(/^#/, ''));
     const map = numbers(query.get('map'), 3, (value, i) => [value >= 0 && value <= 24, Math.abs(value) <= 90, value > 0 && value < 1e4][i]);
-    const position = numbers(query.get('at'), 3, value => Math.abs(value) < 1e13);
+    const position = numbers(query.get('at'), 3, value => Math.abs(value) < 1e16);
     const rotation = numbers(query.get('turn'), 4, value => Math.abs(value) <= 1.001);
     const isTurned = rotation && Math.abs(Math.hypot(...rotation) - 1) < 0.01;
     const watch = readWatch(query);

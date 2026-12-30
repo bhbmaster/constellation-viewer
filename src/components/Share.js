@@ -28,11 +28,10 @@ export function describeView(starMap) {
         view.watch = { place, field, turned, aim };
         view.selected = object ?? selectedObject;
     } else if (space.active) {
-        const { position, rotation } = space.camera;
         const carrier = space.anchor && space.body(space.anchor);
         // Only the stations can be found again by their name
         const anchor = carrier?.type === 'satellite' && !STATIONS.some(({ name }) => name === carrier.name) ? space.body('Earth') : carrier;
-        view.space = { rotation, anchor: anchor?.name, position: position.map((value, i) => value - (anchor?.position[i] ?? 0)) };
+        view.space = space.describePlace(anchor || undefined);
     } else {
         view.map = { ...starMap.viewCenter, zoom: starMap.zoom };
         if (starMap.showHorizon) view.home = starMap.homeBase;

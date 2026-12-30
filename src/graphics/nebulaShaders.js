@@ -4,6 +4,11 @@ import { HEADER } from './shaders.js';
 
 export const REACH = 1.6; // how far from its middle a nebula is followed
 
+/** Shifts the samples of neighbouring pixels against each other. NEBULA_SMOOTH takes the average of 3 by 3 pixels, which cover all depths evenly */
+export const DITHER = `
+float ditherAt(vec2 pixel) { return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))); }
+`;
+
 const GAS = `
 uniform highp sampler3D u_clouds; // soft clouds in red, torn sheets in green, repeats in all directions
 uniform int u_form;       // follows FORMS in NebulaRenderer
@@ -63,7 +68,7 @@ void main() {
 }`;
 
 /** Follows each line of sight through the gas */
-export const NEBULA_VOLUME = `${HEADER}${GAS}
+export const NEBULA_VOLUME = `${HEADER}${DITHER}${GAS}
 out vec4 color;
 uniform vec2 u_resolution;
 uniform float u_focal, u_fade, u_steps, u_glow;
@@ -87,9 +92,7 @@ void main() {
     vec3 o = vec3(dot(miss, u_axisX), dot(miss, u_axisY), dot(miss, u_axisZ));
     vec3 d = vec3(dot(ray, u_axisX), dot(ray, u_axisY), dot(ray, u_axisZ));
 
-    // Neighbours sample at four different depths, and NEBULA_SMOOTH takes the average of just these four
-    ivec2 cell = ivec2(gl_FragCoord.xy) & 1;
-    float dither = (float(cell.x ^ cell.y) * 2.0 + float(cell.y) + 0.5) / 4.0;
+    float dither = ditherAt(gl_FragCoord.xy);
 
     vec3 light = vec3(0.0), clear = vec3(1.0);
     int steps = int(u_steps);
@@ -124,6 +127,34 @@ void main() {
             glow = colorAt(r * 1.05) * wall * (0.02 + threads) * 0.55
                 + mix(u_outer, u_edge, 0.5) * inner * threads * 0.35 + u_inner * inner * gas.amount * gas.amount * u_core;
             dust = u_dust * wall * gas.threads;
+        } else if (u_form == 4) { // two bubbles and a torn skirt between them
+            vec3 q = vec3(p.xy, abs(p.z) - 0.46);
+            float ball = length(q) * (1.0 + 0.30 * (gas.broad - 0.48) + 0.30 * (gas.amount - 0.5)), flat_ = length(p.xy);
+            float wall = exp(-sq((ball - 0.42) * 15.0)), lumps = smoothstep(0.38, 0.62, gas.amount);
+            float rays = pow(max(0.5 + 0.5 * sin(atan(p.y, p.x) * 11.0 + gas.broad * 14.0), 0.0), 2.0);
+            float skirt = exp(-sq(p.z * 17.0)) * smoothstep(0.10, 0.22, flat_) * (1.0 - smoothstep(0.55, 1.05, flat_)) * rays;
+            glow = mix(u_outer, u_inner, lumps) * wall * (0.35 + 1.9 * lumps + 10.0 * gas.threads) * 1.5 + u_edge * skirt * (0.6 + 9.0 * gas.threads) * 1.1
+                + vec3(1.0, 0.90, 0.85) * u_core * exp(-dot(p, p) * 260.0) * 9.0;
+            dust = u_dust * wall * (1.2 - lumps);
+        } else if (u_form == 5) { // dust of two stars, wound up like water from a turning sprinkler
+            float flat_ = length(p.xy), lane = fract(flat_ / 0.34 - atan(p.y, p.x) / 6.2831853 - u_time * 0.035) - 0.5;
+            float arm = exp(-sq((lane + 0.25 * (gas.broad - 0.48)) * (6.5 - 2.0 * flat_))) * exp(-sq(p.z / (0.025 + 0.10 * flat_)));
+            glow = colorAt(flat_ * 0.9) * arm * smoothstep(0.02, 0.10, flat_) * exp(-flat_ * 1.9) * (1.0 - smoothstep(0.95, 1.35, flat_)) * (0.5 + 1.2 * smoothstep(0.35, 0.65, gas.amount) + 7.0 * gas.threads) * 5.0
+                + vec3(0.75, 0.86, 1.0) * u_core * exp(-dot(p, p) * 900.0) * 30.0;
+            dust = u_dust * arm * exp(-flat_ * 1.2);
+        } else if (u_form == 6) { // three rings that a star threw off before it exploded, and what is left of it
+            float flat_ = length(p.xy), a = atan(p.y, p.x), ragged = 0.05 * (gas.broad - 0.48);
+            float inner = exp(-(sq(flat_ - 0.36 + ragged) + sq(p.z)) * 900.0), pearls = 0.5 + 1.9 * pow(max(0.5 + 0.5 * sin(a * 26.0 + 5.0 * sin(a * 3.0)), 0.0), 4.0);
+            float outer = exp(-(sq(flat_ - 0.82 + ragged) + sq(abs(p.z) - 0.66)) * 1300.0);
+            float bubble = exp(-sq((flat_ - (0.36 + 0.50 * smoothstep(0.0, 0.66, abs(p.z)))) * 13.0)) * (1.0 - smoothstep(0.6, 0.72, abs(p.z)));
+            float rest = exp(-dot(p * vec3(1.0, 1.4, 0.8), p * vec3(1.0, 1.4, 0.8)) * 90.0);
+            glow = u_outer * inner * pearls * 11.0 + u_edge * outer * (0.7 + 6.0 * gas.threads) * 7.0 + u_edge * bubble * (0.08 + 0.8 * gas.threads) + u_inner * rest * (0.6 + 12.0 * gas.threads) * 2.6;
+        } else if (u_form == 7) { // the cradle of a star: a thick dark disk, lit from within
+            float flat_ = length(p.xy), high = p.z / (0.05 + 0.24 * flat_), edge = 1.0 - smoothstep(0.62, 0.95, flat_ * (1.0 + 0.4 * (gas.broad - 0.48)));
+            float disk = exp(-high * high * 1.3) * edge, cone = exp(-sq((abs(high) - 1.9) * 1.6)) * (1.0 - smoothstep(0.5, 1.2, r));
+            glow = u_inner * cone * (0.25 + 5.0 * gas.threads + gas.amount) / (0.12 + 3.0 * r * r) * 0.35 + u_outer * disk * (1.0 - smoothstep(0.2, 0.7, flat_)) * 0.10
+                + u_edge * exp(-r * r * 2.6) * (0.03 + 0.7 * gas.threads) + u_inner * exp(-r * r * 160.0) * 5.0;
+            dust = u_dust * disk * (0.5 + gas.amount);
         } else { // dust that hides what is behind it
             dust = u_dust * gas.amount;
             glow = u_outer * gas.amount * (0.35 + 7.0 * gas.threads) * smoothstep(0.0, 1.2, r);
@@ -145,7 +176,7 @@ uniform sampler2D u_image;
 uniform vec2 u_resolution;
 void main() {
     vec2 uv = gl_FragCoord.xy / u_resolution, texel = 1.0 / vec2(textureSize(u_image, 0));
-    texel *= 0.5;
+    texel *= 0.6667; // between two pixels, so that four looks take in nine of them
     color = 0.25 * (texture(u_image, uv + texel) + texture(u_image, uv - texel)
         + texture(u_image, uv + texel * vec2(1, -1)) + texture(u_image, uv + texel * vec2(-1, 1)));
 }`;

@@ -135,9 +135,15 @@ Results can be passed to `starMap.followObject()`.
 
 `DeepSkyRenderer` draws deep sky objects in space with real depth, in axes that stay with the object (`axesOf(object, angle, flat)`), so every side looks different. It follows each line of sight through the gas of nebulae and the disks of galaxies at half resolution, and adds single stars on top. `boxOf(center, radius, focal)` limits the work to the part of the screen that an object covers. How each one looks is set in `lookOf(object)` in `src/graphics/deepSkyShapes.js`: its form (`gas`, `shell`, `remnant`, `dark`, `disk`, `globular`, `open` or `veiled`), colors, dust, arms and more. The sky map still shows flat pictures, because it only ever shows these objects from Earth.
 
+Around a camera inside a galaxy, `thingsNear(from, galaxy)` in `galaxyThings.js` places nebulae and clusters along the arms, always in the same places, and `fieldBlocks(from, field)` in `fieldBlocks.js` fills cells around the camera with single stars. Both fade with distance, so nothing pops up.
+
+## Neutron stars, close pairs and jets (`src/graphics/WonderRenderer.js`)
+
+`WonderRenderer` draws the objects of `src/data/Wonders.js` (types `pulsar`, `binary` and `spinner`), the stars next to black holes (`companion`) and jets (`jets`). Two stars that touch or lose gas get the shape that their gravity gives them: `potential(x, mass)` is that gravity on the line between them, and `balancePoint(mass)` the place where it cancels out. To add one, add an entry to `WONDERS`. `HOLE_EXTRAS` and `CLOUD_JETS` give a black hole or a galaxy its companion and jets, and `SPINNING_STARS` flattens bright stars that turn fast. With `spaceOnly` an object is left out on the sky map.
+
 ## Space (`src/space/`)
 
-`starMap.space` is a `SpaceView`. `visit(object)`, `takeOff()` and `leave()` travel; `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.
+`starMap.space` is a `SpaceView`. `visit(object, options)`, `takeOff()` and `leave()` travel (`whole` picks the pair or the hole for a black hole with a companion); `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.
 
 `starMap.arsenal` is an `Arsenal`. Set `weapon` (a key of `WEAPONS`), `range` (AU), `size` (blast radius as a share of the range) and `lock` (hit the selected object), then call `fire()`. `restore()` undoes all damage. `hides(position, eye)`, `bend(position)` and `eaten` tell what is left.
 

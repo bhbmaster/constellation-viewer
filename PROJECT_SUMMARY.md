@@ -53,7 +53,7 @@ All requested improvements have been successfully implemented and the star map d
 ### **Interactive Star Map**
 - 21 constellations with 150+ accurate star positions
 - Real-time solar system with orbital mechanics
-- Deep sky objects (galaxies, nebulae, star clusters)
+- Deep sky objects (galaxies, nebulae, star clusters, neutron stars, close double stars, black holes)
 - Smooth panning, zooming, and object following
 
 ### **Advanced Search**
