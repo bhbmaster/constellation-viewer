@@ -1,11 +1,11 @@
 /* Main styles for Interactive Star Map */
 
 :root {
-    --glass: rgba(12, 18, 38, 0.52);
-    --line: rgba(150, 180, 255, 0.16);
-    --text: #e8edfb;
-    --muted: #93a1c4;
-    --accent: #8fd8ff;
+    --glass: rgba(12, 19, 38, 0.72);
+    --line: rgba(162, 190, 246, 0.21);
+    --text: #eef4ff;
+    --muted: #acbbd9;
+    --accent: #90dfff;
     /* Distance of the panels from the edges, clear of the camera and the round corners of a phone */
     --gap: 10px;
     --top: max(var(--gap), env(safe-area-inset-top, 0px));
@@ -103,16 +103,43 @@ input[type="checkbox"] {
 }
 
 .controls .field {
-    margin-top: 10px;
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
 }
 
 .controls .field input,
 .controls .field select {
     width: 100%;
+    font-size: 14px;
+    font-weight: 400;
+    background-color: #060c1c91;
+    min-height: 36px;
+}
+
+.controls .field select {
+    margin-top: 4px;
+}
+
+.flight-actions {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    margin-top: 14px;
+}
+
+#spaceButton {
+    margin: 0;
 }
 
 #helpButton {
-    margin-top: 12px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    margin-left: auto;
+    color: var(--accent);
 }
 
 .info-panel {
@@ -126,20 +153,25 @@ input[type="checkbox"] {
 }
 
 .info-text {
+    min-height: 0;
     overflow-wrap: anywhere;
 }
 
 #selectedObject::first-line {
+    font-size: 1.2em;
+    line-height: 1.6;
     font-weight: 700;
+    color: var(--text);
 }
 
 #currentDateTime {
-    font-weight: 600;
+    text-wrap: balance;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
 
 #setHomeBase,
-#zoomToObject {
+.object-actions {
     flex: none;
     align-self: flex-end;
     margin-top: 8px;
@@ -153,7 +185,18 @@ input[type="checkbox"] {
 }
 
 #selectedObject {
+    color: #c9d7f4;
     white-space: pre-line;
+}
+
+#selectedObject:not(:empty) {
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+    margin-top: 6px;
+}
+
+#followingObject {
+    font-size: 0.9em;
 }
 
 #mouseCoords {
@@ -169,6 +212,8 @@ input[type="checkbox"] {
 
 #appVersion {
     margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 11px;
 }
@@ -214,12 +259,8 @@ input[type="checkbox"] {
     white-space: nowrap;
 }
 
-#moreTime {
-    display: none; /* only small screens hide something */
-}
-
 #timeAcceleration {
-    min-width: 150px;
+    min-width: 0;
     font-weight: 600;
 }
 
@@ -251,7 +292,7 @@ button {
     }
 
     .main-button:hover {
-        background: linear-gradient(120deg, rgba(90, 130, 255, 0.65), rgba(190, 100, 255, 0.6));
+        background: linear-gradient(120deg, #315fc1, #704bc7);
     }
 
     .explore button:hover {
@@ -268,9 +309,9 @@ button:active {
     outline-offset: 2px;
 }
 
-/* Night mode affects only the screen, including the settings dialog in the top layer. */
+/* Night mode affects only the screen, including dialogs in the top layer. */
 html.night-mode,
-.night-mode #settings {
+.night-mode dialog {
     filter: url("#redLight");
 }
 
@@ -307,7 +348,7 @@ html.night-mode,
     color: var(--accent);
 }
 
-#settings {
+:is(#settings, #profile) {
     --room: max(14px, var(--left), var(--right));
     width: min(630px, 100vw - 2 * var(--room));
     max-height: calc(100vh - 36px);
@@ -322,16 +363,16 @@ html.night-mode,
     color-scheme: dark;
 }
 
-#settings[open] {
+:is(#settings, #profile)[open] {
     display: flex;
     flex-direction: column;
 }
 
-#settings::backdrop {
+:is(#settings, #profile)::backdrop {
     background: rgba(0, 3, 14, 0.68);
 }
 
-#settings header {
+:is(#settings, #profile) header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -339,7 +380,7 @@ html.night-mode,
     border-bottom: 1px solid var(--line);
 }
 
-#settings h2 {
+:is(#settings, #profile) h2 {
     margin: 0;
     font-size: 21px;
 }
@@ -476,7 +517,7 @@ html.night-mode,
     margin-top: 10px;
     padding: 8px;
     font-weight: 600;
-    background: linear-gradient(120deg, rgba(70, 110, 255, 0.45), rgba(170, 80, 255, 0.4));
+    background: linear-gradient(120deg, #264f9c, #513e9e);
     border-color: rgba(160, 180, 255, 0.45);
 }
 
@@ -607,6 +648,10 @@ input:disabled {
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     backdrop-filter: blur(16px) saturate(150%);
     white-space: nowrap;
+}
+
+.explore .icon {
+    color: #bad9ff;
 }
 
 .explore button[aria-expanded="true"] {
@@ -1064,7 +1109,7 @@ button.small {
 .has-player #currentDateTime,
 .has-player #liveStatus,
 .has-player #notice,
-.has-player #zoomToObject,
+.has-player .object-actions,
 .has-player .controls,
 .has-player .weapons,
 .has-player .legend,
@@ -1163,15 +1208,24 @@ a.button {
     }
 }
 
-@media (max-width: 1000px) {
-    .has-sheet .explore {
-        right: auto;
+@media (max-width: 1000px), (max-height: 600px) {
+    .info-text {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        pointer-events: auto;
     }
 
     .info-panel {
-        max-height: calc(100vh - var(--time-height, 180px) - 36px);
-        max-height: calc(100dvh - var(--time-height, 180px) - 36px);
+        max-height: calc(100vh - var(--time-height, 80px) - 36px);
+        max-height: calc(100dvh - var(--time-height, 80px) - 36px);
         overflow: hidden;
+    }
+}
+
+@media (max-width: 1000px) {
+    .has-sheet .explore {
+        right: auto;
     }
 
     .has-sheet .info-panel {
@@ -1215,10 +1269,42 @@ a.button {
     }
 }
 
-/* Search results */
+/* Search and announcements */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.search-field {
+    position: relative;
+}
+
+.search-field svg {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+#searchInput {
+    padding-left: 32px;
+}
+
+#searchInput::placeholder {
+    color: var(--muted);
+    font-size: 13px;
+}
+
 #searchResults {
-    max-height: 220px;
+    max-height: min(250px, 42vh);
     overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
     margin-top: 4px;
     padding: 4px;
     background: rgba(8, 12, 28, 0.94);
@@ -1227,9 +1313,34 @@ a.button {
 }
 
 .search-result-item {
-    padding: 5px 8px;
+    display: grid;
+    grid-template-columns: 19px minmax(0, 1fr);
+    column-gap: 6px;
+    align-items: center;
+    padding: 7px;
+    overflow-wrap: anywhere;
     cursor: pointer;
     border-radius: 7px;
+}
+
+.search-icon {
+    grid-row: span 2;
+    color: var(--accent);
+    text-align: center;
+}
+
+.search-name {
+    font-weight: 600;
+}
+
+.search-meta,
+#searchResults [aria-disabled] {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+#searchResults [aria-disabled] {
+    padding: 8px;
 }
 
 .search-result-item:hover {
@@ -1237,7 +1348,8 @@ a.button {
 }
 
 .search-result-item.selected {
-    background: rgba(255, 255, 255, 0.2);
+    background: #233c68;
+    box-shadow: inset 3px 0 var(--accent);
 }
 
 /* Help: a window with a page for each topic */
@@ -1488,6 +1600,8 @@ kbd {
 @media (pointer: coarse) {
     button,
     select,
+    .controls .field select,
+    .controls .field input,
     input[type="date"],
     input[type="time"],
     input[type="text"] {
@@ -1497,6 +1611,8 @@ kbd {
 
     /* iOS zooms the page when a focused field has smaller text */
     select,
+    .controls .field select,
+    .controls .field input,
     input[type="date"],
     input[type="time"],
     input[type="text"] {
@@ -1551,6 +1667,141 @@ kbd {
     }
 }
 
+/* The calendar folds away between adjustments, leaving the sky clear. */
+.time-controls {
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+}
+
+.time-controls:not(.expanded) .moment,
+.time-controls:not(.expanded) .playback {
+    display: contents;
+}
+
+.time-controls:not(.expanded) :is(.steps, #dateInput, #timeInput, #timeAcceleration) {
+    display: none;
+}
+
+.time-controls.expanded .control-row {
+    flex: 1 1 100%;
+}
+
+.time-controls:not(.expanded) #resetToNow {
+    order: 1;
+}
+
+#moreTime {
+    order: 2;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+#moreTime[aria-expanded="true"] {
+    background: #294982;
+    border-color: #729de3;
+}
+
+#playPause {
+    background: #99ddff;
+    color: #0a1c3b;
+    font-weight: 700;
+    min-width: 38px;
+    font-size: 14px;
+}
+
+#playPause:hover {
+    background: #c2eeff;
+}
+
+@media (min-width: 961px) and (min-height: 501px) {
+    .time-controls.expanded {
+        width: 650px;
+    }
+
+    .has-sheet .time-controls.expanded {
+        max-width: min(650px, calc(100vw - 548px));
+    }
+
+    .time-controls:not(.expanded) :is(button, select) {
+        min-height: 36px;
+    }
+}
+
+/* Keep the two date fields side by side and reserve a row for transport buttons. */
+@media (max-width: 960px) and (min-height: 501px) {
+    .time-controls.expanded {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px 6px;
+    }
+
+    .time-controls.expanded :is(.explore, .steps) {
+        grid-column: 1 / -1;
+    }
+
+    .time-controls.expanded :is(.moment, .playback) {
+        display: contents;
+    }
+
+    .time-controls.expanded :is(input, select, #timeAcceleration) {
+        min-width: 0;
+        grid-column: span 3;
+        padding-inline: 3px;
+        text-align: center;
+    }
+
+    .time-controls.expanded .playback :is(select, #timeAcceleration) {
+        order: 3;
+    }
+
+    .time-controls.expanded :is(.playback, .moment) button {
+        min-width: 0;
+        padding-inline: 2px;
+    }
+
+    .time-controls.expanded .steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 8px;
+    }
+
+    .step {
+        justify-content: space-between;
+    }
+}
+
+@media (max-width: 960px), (max-height: 500px) {
+    .time-controls:not(.expanded) :is(#fastRewind, #fastForward) {
+        display: none;
+    }
+
+    .time-controls:not(.expanded) #speedSelect {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: 150px;
+    }
+}
+
+@media (min-width: 769px) and (min-height: 501px) and (max-width: 1100px) {
+    .time-controls.expanded {
+        max-height: calc(100dvh - 100px);
+        overflow-y: auto;
+    }
+
+    /* With a sheet open, the time row shares the space between the two side panels. */
+    .has-sheet .time-controls:not(.expanded) :is(#fastRewind, #fastForward) {
+        display: none;
+    }
+
+    .has-sheet .time-controls:not(.expanded) #speedSelect {
+        min-width: 0;
+        flex: 1 1 0;
+    }
+}
+
 /* Phones and other small windows, upright or on their side */
 @media (max-width: 768px), (max-height: 500px) {
     :root {
@@ -1600,15 +1851,9 @@ kbd {
         max-width: calc(100vw - var(--left) - var(--right));
     }
 
-    .info-text {
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scrollbar-width: thin;
-        pointer-events: auto;
-    }
-
     .info-panel {
         font-size: 12px;
+        line-height: 1.4;
     }
 
     .legend {
@@ -1653,46 +1898,6 @@ kbd {
 
     #flightPad {
         bottom: calc(var(--time-height, 160px) + var(--bottom) + 8px) !important;
-    }
-
-    /* The time controls start with the few that matter most, and show the others on request */
-    .time-controls {
-        flex-flow: row wrap;
-        gap: 8px 6px;
-        justify-content: center;
-    }
-
-    .time-controls:not(.expanded) .moment,
-    .time-controls:not(.expanded) .playback {
-        display: contents;
-    }
-
-    .time-controls:not(.expanded) .steps,
-    .time-controls:not(.expanded) #dateInput,
-    .time-controls:not(.expanded) #timeInput,
-    .time-controls:not(.expanded) #fastRewind,
-    .time-controls:not(.expanded) #fastForward,
-    .time-controls:not(.expanded) #timeAcceleration {
-        display: none;
-    }
-
-    .time-controls:not(.expanded) #speedSelect {
-        flex: 0 1 150px;
-        min-width: 0;
-    }
-
-    .time-controls:not(.expanded) #resetToNow {
-        order: 1;
-    }
-
-    #moreTime {
-        display: block;
-        order: 2;
-    }
-
-    #moreTime[aria-expanded="true"] {
-        background: rgba(80, 120, 230, 0.55);
-        border-color: rgba(160, 190, 255, 0.6);
     }
 
     #helpModal {
@@ -1745,6 +1950,8 @@ kbd {
 
     .info-panel {
         max-width: min(280px, calc(100vw - 620px));
+        padding-inline: 10px;
+        font-size: 12px;
     }
 }
 
@@ -1915,29 +2122,8 @@ kbd {
         transform: none;
     }
 
-    /* A zero basis lets the speed menu take the space left by the four buttons
-       without pushing Date onto its own line on narrow phones. */
-    .time-controls:not(.expanded) #speedSelect {
-        flex: 1 1 0;
-        max-width: 150px;
-    }
-
-    .time-controls.expanded .control-row {
-        flex: 1 1 100%;
-    }
-
-    .time-controls.expanded .steps {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-    }
-
-    .step {
-        justify-content: space-between;
-    }
-
-    #timeAcceleration {
-        min-width: 0;
+    .time-controls {
+        gap: 8px 6px;
     }
 
     /* Room for the flight buttons */
@@ -1961,6 +2147,10 @@ kbd {
 }
 
 @media (max-width: 340px) and (min-height: 501px) {
+    #currentDateTime {
+        font-size: 11px;
+    }
+
     .explore button,
     .has-sheet .explore button {
         font-size: 9px;
@@ -2059,8 +2249,11 @@ kbd {
     }
 
     .explore {
-        left: calc(var(--left) + 138px);
+        left: calc(var(--left) + 146px);
         gap: 3px;
+        max-width: calc(100vw - var(--left) - var(--right) - 146px);
+        overflow-x: auto;
+        scrollbar-width: none;
         transform: none;
     }
 
@@ -2153,5 +2346,230 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
     button {
         transition: none;
+    }
+}
+
+/* Object profiles */
+.object-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+}
+
+#detailsButton {
+    color: #b7e6ff;
+    background: #1c426d;
+    border-color: #78bbff70;
+    font-weight: 600;
+}
+
+#detailsButton:hover {
+    background: #285987;
+}
+
+#profile {
+    --tint: var(--accent);
+    width: min(492px, 100vw - 2 * var(--room));
+}
+
+#profile header {
+    flex: none;
+    gap: 14px;
+    background: radial-gradient(ellipse at top left, #3d5b9366, transparent 85%);
+}
+
+/* The star in the miniature orbit uses the same B−V tint as the map. */
+.profile-symbol {
+    position: relative;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    color: var(--tint);
+    border: 1px solid #cce0ff44;
+    background: radial-gradient(circle, #fff 2px, currentColor 3px, transparent 6px);
+}
+
+.profile-symbol::before,
+.profile-symbol::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+}
+
+.profile-symbol::before {
+    inset: 14px;
+    box-shadow: 0 0 15px currentColor, inset 0 0 8px currentColor;
+}
+
+.profile-symbol::after {
+    inset: 16px -4px;
+    border: 1px solid currentColor;
+    opacity: 0.65;
+    transform: rotate(-32deg);
+}
+
+#profile[data-kind="blackhole"] .profile-symbol {
+    color: #ffb97a;
+    background: radial-gradient(circle, #020410 7px, currentColor 9px, transparent 11px);
+}
+
+#profile:is([data-kind="star"], [data-kind="sun"], [data-kind="spinner"]) .profile-symbol::after {
+    inset: 3px;
+    background: currentColor;
+    opacity: 0.9;
+    transform: rotate(15deg);
+    clip-path: polygon(50% 0, 54% 44%, 92% 50%, 54% 56%, 50% 100%, 46% 56%, 8% 50%, 46% 44%);
+}
+
+.profile-heading {
+    min-width: 0;
+    flex: 1;
+}
+
+#profileType {
+    color: var(--tint);
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+}
+
+#profile #profileTitle {
+    margin-top: 3px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    font-size: 23px;
+}
+
+.profile-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 20px 20px;
+    scrollbar-width: thin;
+    scrollbar-color: #63789e88 transparent;
+}
+
+.profile-body:focus-visible {
+    outline-offset: -3px;
+}
+
+.profile-body p:not(.muted) {
+    color: #d5e2f8;
+}
+
+.profile-body .planet-list {
+    list-style: none;
+    margin: 0;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #253b6354;
+}
+
+.planet-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding-block: 7px;
+}
+
+.planet-list li + li {
+    border-top: 1px solid var(--line);
+}
+
+.planet-list a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+    padding-block: 4px;
+}
+
+.planet-list a:hover {
+    text-decoration: underline;
+}
+
+.planet-list span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.profile-body dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    font-variant-numeric: tabular-nums;
+}
+
+.profile-body :is(dt, dd) {
+    padding-block: 7px;
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}
+
+.profile-body dt {
+    color: #b4c3e2;
+    padding-right: 10px;
+}
+
+.profile-body dd {
+    text-align: right;
+    font-weight: 600;
+}
+
+.profile-body .muted {
+    font-size: 13px;
+    margin-block: 8px;
+}
+
+.profile-body h3 {
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 8px;
+}
+
+.references {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.references a {
+    color: var(--text);
+    text-decoration: none;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    background: #24395b80;
+    border-radius: 10px;
+}
+
+.references a:hover {
+    background: #315282;
+}
+
+@media (max-width: 374px), (max-height: 500px), (min-width: 769px) and (max-width: 800px) {
+    .object-actions button {
+        padding-inline: 5px;
+    }
+}
+
+@media (max-width: 374px), (max-height: 500px) {
+    #profile header {
+        gap: 10px;
+        padding: 10px 14px;
+    }
+
+    #profile #profileTitle {
+        font-size: 19px;
+    }
+
+    .profile-symbol {
+        display: none;
+    }
+
+    .profile-body {
+        padding-inline: 14px;
     }
 }

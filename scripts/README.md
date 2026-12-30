@@ -1,13 +1,14 @@
 # Scripts
 
-Run these from the root of the project. You need Node.js 20 or newer.
+Run these from the root of the project. Use Node.js 20 or newer for the app and Python 3 to regenerate star profiles.
 
 | Script | What it does |
 | --- | --- |
-| `dev.sh` | Installs what is missing and starts a server for `src/` at http://localhost:8000. Same as `npm run dev` |
+| `dev.sh` | Serves `src/` at http://localhost:8000 with `npx http-server`, like `npm run dev` |
 | `test.sh` | Runs the tests. Same as `npm test` |
 | `build.mjs` | Builds the site into `dist/`. Same as `npm run build` |
-| `deploy.sh` | Builds, commits everything and pushes it to `main`, which publishes it without a review. A pull request is the safer way |
+| `deploy.sh` | Builds, stages all changes, commits on the current branch and pushes local `main`. Use the [release checklist](../README.md#release-a-new-version) for reviewed releases |
+| `build-profiles.py` | Joins Hipparcos IDs to XHIP and NASA planetary systems for the Details window |
 | `build-catalog.mjs` | Makes the star catalog: `src/data/SkyCatalog.js` and `src/data/faint-stars.bin` |
 | `build-moons.mjs` | Fits the orbits of the moons to NASA's positions: `src/data/MoonOrbits.js` |
 | `build-planets.mjs` | Fits the Moon and planets to NASA's positions: `src/data/EphemerisTerms.js` |
@@ -15,17 +16,38 @@ Run these from the root of the project. You need Node.js 20 or newer.
 
 ## The build
 
-`build.mjs` puts the code of each version into a folder of its own, such as `dist/3.0.0-abc1234/`, and `index.html` points to it. A browser or server that still holds files of the previous version can therefore never mix them with new ones. Maps keep their addresses, so visitors download them only once.
+`build.mjs` recreates `dist/` and copies the app without tests. The generated `index.html` points to code, styles and data under a versioned path such as `3.0.0-abc1234/`. Textures and third-party notices keep stable paths. Use `npx http-server dist -p 8001` to check this build separately from the source server.
+
+## Optional visitor analytics
+
+The public Pages site uses [Cloudflare Web Analytics](../docs/architecture.md#visitor-counts). Local builds omit the beacon unless `CF_WEB_ANALYTICS_TOKEN` is set. For another deployment, register its hostname using [manual setup](https://developers.cloudflare.com/web-analytics/get-started/) and copy the public 32-character hexadecimal site token from the snippet. Never use a private API key or account token here.
+
+Set the GitHub Actions repository variable `CF_WEB_ANALYTICS_TOKEN` to that value. Run **Deploy to GitHub Pages** on `main`. To disable analytics, remove the variable and redeploy.
 
 ## Star catalog, moons and planets
 
-These scripts download their sources and write a file. Change the script, not the generated file.
+Normal builds use checked-in snapshots. To refresh a snapshot, run its generator with network access. Rebuild the profiles whenever you change the star catalog. The moon and planet generators can run independently.
 
 ```bash
 node scripts/build-catalog.mjs
+python3 scripts/build-profiles.py
 node scripts/build-moons.mjs
 node scripts/build-planets.mjs
 ```
+
+The profile generator uses the Python 3 standard library and downloads data from GitHub, VizieR and the NASA Exoplanet Archive. It checks the order of both catalogs against their coordinates and rejects duplicate HIP identifiers before writing either profile file. Preserve the order because shared links can refer to a row by index. When refreshing the data, update the snapshot date in [the source credits](../THIRD_PARTY_NOTICES.md#object-profiles).
+
+### Profile row format
+
+Each row in [star-profiles.json](../src/data/star-profiles.json) or [faint-profiles.json](../src/data/faint-profiles.json) uses this order. Missing numeric measurements are `null`. The spectral type and HD number are strings and may be empty.
+
+```text
+[HIP, spectralType, distancePc, errorPercent, B−V, luminositySolar, ageGyr, HD, system?]
+system = [temperatureK, radiusSolar, massSolar, ageGyr, planets]
+planets = [[name, discoveryYear, method], ...]
+```
+
+Only HIP matches with the exoplanet archive have a `system` field. One HIP entry may represent more than one star. The generator retains the planet records while leaving host measurements empty when the archive identifies a companion or multiple components.
 
 ## Maps
 

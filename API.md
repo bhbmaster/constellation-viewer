@@ -19,8 +19,8 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 | `lookFromHome(object, time, zoom)` | Show an object above the horizon of the home base |
 | `toggleSpace()` | Take off from the home base, or return to the map |
 | `setHomeBase({ name, latitude, longitude })` | Change where we are on Earth, in degrees |
-| `selectObject(object)` | Show details of an object, or clear them with `null` |
-| `findObjectAt(x, y)` | Closest object to a screen point, or `null` |
+| `selectObject(object)` | Update the readout and show the Details button. Pass `null` to clear the selection |
+| `findObjectAt(x, y)` | Pick an object at a screen point, or return `null`. The WebGL map also checks nearby faint stars at 4× zoom and above |
 | `panBy(dx, dy)`, `zoomAt(factor, x, y)` | Move the view, in pixels |
 | `skyToScreen(ra, dec)`, `screenToSky(x, y)` | Convert between sky and screen |
 | `requestRender()` | Draw on the next frame. Use this after changing state |
@@ -35,6 +35,16 @@ Display options are the boolean properties `showConstellations`, `showPlanets`, 
 starMap.setDate(new Date('2018-07-01T00:00:00Z'));
 starMap.followObject({ name: 'Mars', type: 'planet' });
 ```
+
+## Object profiles ([Profile.js](src/components/Profile.js))
+
+| Function | Purpose |
+| --- | --- |
+| `setupProfile(starMap)` | Connect the Details dialog to the current selection. Pressing **I** triggers the same button. Closing and reopening ignores stale responses. |
+| `catalog(faint)` | Return a promise for the bright (`false`) or faint (`true`) profile rows. Concurrent callers share a request and failed requests can be retried. |
+| `profile(object, map, row)` | Build display data including title, facts, notes, references and optional planet records. The optional `row` supplies star measurements. |
+
+Keep the row index separate from the public identifier. For example, Sirius is row `0` in the bright table and has Hipparcos number `32349`. Index the bright table by `star.id` and the faint table by `star.faintIndex`. Either index can be zero. See the [profile row format](scripts/README.md#profile-row-format).
 
 ## SolarSystem (`src/components/SolarSystem.js`)
 
@@ -108,7 +118,7 @@ The first home base is one of `CITIES` in `src/data/Earth.js`, in the visitor's 
 
 ## Links and pictures (`src/components/Share.js`)
 
-`describeView(starMap)` collects what is on the screen, `writeView` and `readView` in `src/utils/ViewLink.js` turn it into the end of an address and back, and `openLink(starMap, hash)` shows it. `starMap.takePicture({ width, height, names, lines })` returns a canvas.
+`describeView(starMap)` collects what is on the screen, `writeView` and `readView` in `src/utils/ViewLink.js` turn it into the end of an address and back, and `openLink(starMap, hash)` shows it. Star links use a name when it identifies a single star, or a catalog row such as `bright:123` or `faint:0`. Preserve row order and append new `LINK_OPTIONS` to keep older links working. `await starMap.takePicture({ width, height, names, lines })` returns a canvas.
 
 ## ObjectSearch (`src/components/ObjectSearch.js`)
 
@@ -117,7 +127,7 @@ The first home base is one of `CITIES` in `src/data/Earth.js`, in the visitor's 
 | `search(query)` | Matching objects, best match first. Needs at least 2 characters |
 | `findByName(name)` | The object with exactly this name, or `null` |
 
-Results can be passed to `starMap.followObject()`.
+Results can be passed to `starMap.followObject()`. The name index recognizes common names, designations, object kinds and catalog aliases such as `M1` and `Messier 1`. The search box also accepts HIP and HD numbers using the profile tables.
 
 ## SkyRenderer (`src/graphics/SkyRenderer.js`)
 
@@ -139,7 +149,11 @@ Around a camera inside a galaxy, `thingsNear(from, galaxy)` in `galaxyThings.js`
 
 ## Neutron stars, close pairs and jets (`src/graphics/WonderRenderer.js`)
 
-`WonderRenderer` draws the objects of `src/data/Wonders.js` (types `pulsar`, `binary` and `spinner`), the stars next to black holes (`companion`) and jets (`jets`). Two stars that touch or lose gas get the shape that their gravity gives them: `potential(x, mass)` is that gravity on the line between them, and `balancePoint(mass)` the place where it cancels out. To add one, add an entry to `WONDERS`. `HOLE_EXTRAS` and `CLOUD_JETS` give a black hole or a galaxy its companion and jets, and `SPINNING_STARS` flattens bright stars that turn fast. With `spaceOnly` an object is left out on the sky map.
+`WonderRenderer` draws pulsars, binaries and fast-spinning stars from [Wonders.js](src/data/Wonders.js). Add an entry to `WONDERS` for a new system. Its `km` field sets the model's length scale, converted to light-years in `span`. For a binary, this describes the separation of its components. `spaceOnly` keeps an object off the sky map while retaining it as a flight destination.
+
+For a binary, `potential(x, mass)` evaluates the effective potential along the line between the stars. `balancePoint(mass)` finds the stationary point between them. The stars sit at `x = 0` and `x = 1`, and `mass` is the second star’s fraction of the total mass.
+
+`HOLE_EXTRAS` adds companions and jets to black holes. `CLOUD_JETS` adds jets to galaxies and nebulae. `SPINNING_STARS` supplies the flattening and orientation of rapidly rotating bright stars. The display animation can run in slow motion. Keep the observed period in the object's notes separate from the animation speed.
 
 ## Space (`src/space/`)
 
@@ -161,12 +175,12 @@ Around a camera inside a galaxy, `thingsNear(from, galaxy)` in `galaxyThings.js`
 `ConstellationData.js` exports:
 
 ```javascript
-STARS            // { name, designation, constellation, ra, dec, mag, bv, motionRa, motionDec, parallax }, brightest first
+STARS            // { id, name, designation, constellation, ra, dec, mag, bv, motionRa, motionDec, parallax }, brightest first
 CONSTELLATIONS   // { abbr, name, genitive, ra, dec, lines }; each line is a list of [ra, dec]
-DEEP_SKY_OBJECTS // { name, ra, dec, type, mag, size }
+DEEP_SKY_OBJECTS // { name, ra, dec, type, size, mag?, note?, spaceOnly?, ... }, includes WONDERS
 BLACK_HOLES      // { name, ra, dec, type, size, note, lightYears, suns }
 ```
 
 `moveStars(years)` in `StarMotion.js` moves `STARS` and `CONSTELLATIONS` to their places a number of years after 2000. Motions are in thousandths of an arcsecond per year.
 
-Stars and constellations come from `SkyCatalog.js`, and the stars that are too faint to name from `faint-stars.bin`. Both are generated. Change `scripts/build-catalog.mjs` instead of editing them.
+The [catalog generator](scripts/build-catalog.mjs) writes `SkyCatalog.js` and `faint-stars.bin`. After regenerating them, run [build-profiles.py](scripts/build-profiles.py) to validate the order and refresh the matching profile tables.

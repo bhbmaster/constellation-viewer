@@ -1,5 +1,6 @@
 // Turns what is on the screen into a web address and back
 import { TimeUtils } from './TimeUtils.js';
+import { STARS } from '../data/ConstellationData.js';
 
 // In a fixed order: old links must keep their meaning, so only add to the end
 export const LINK_OPTIONS = [
@@ -9,6 +10,22 @@ const TYPES = ['sun', 'moon', 'planet', 'star', 'galaxy', 'nebula', 'dark', 'glo
 
 const short = (value, digits) => String(Number(value.toFixed(digits)));
 const exact = value => String(Number(value.toPrecision(9)));
+
+/** Keep existing named links readable. A star with no unique name needs its catalog row. */
+export function starKey({ name, id, faintIndex }) {
+    if (faintIndex != null) return `faint:${faintIndex}`;
+    if (id == null) return name;
+    const unique = name && STARS[id]?.name === name &&
+        !STARS.some(star => star.id !== id && (star.name === name || star.designation === name));
+    return unique ? name : `bright:${id}`;
+}
+
+/** Parse indexed star selections and camera anchors. The map checks against the loaded catalog. */
+export function readStarKey(key) {
+    const [, catalog, index] = /^(bright|faint):(\d{1,6})$/.exec(key) ?? [];
+    if (!catalog) return null;
+    return { type: 'star', [catalog === 'faint' ? 'faintIndex' : 'id']: Number(index) };
+}
 
 /** Read a list of numbers and return it only if all of them make sense */
 function numbers(text, count, isValid = () => true) {
@@ -40,7 +57,7 @@ export function writeView({ date, map, space, watch, options, selected, home }) 
         if (aim) query.set('aim', [short(aim.azimuth, 2), short(aim.altitude, 2)].join());
     }
     query.set('show', LINK_OPTIONS.map(name => (options[name] ? 1 : 0)).join(''));
-    if (selected) query.set('object', `${selected.type}:${selected.name}`);
+    if (selected) query.set('object', `${selected.type}:${selected.type === 'star' ? starKey(selected) : selected.name}`);
     if (home) query.set('home', [short(home.latitude, 2), short(home.longitude, 2), home.name].join());
     // Commas, colons and dates are fine in this part of an address and easier to read
     return query.toString().replace(/%2C/g, ',').replace(/%3A/g, ':');
@@ -71,7 +88,7 @@ export function readView(hash) {
         view.options = Object.fromEntries(LINK_OPTIONS.slice(0, show.length).map((name, i) => [name, show[i] === '1']));
     }
     const [, type, name] = /^([a-z]+):(.{1,60})$/.exec(query.get('object') ?? '') ?? [];
-    if (TYPES.includes(type)) view.selected = { type, name };
+    if (TYPES.includes(type)) view.selected = (type === 'star' && readStarKey(name)) || { type, name };
     view.home = readPlace(query.get('home'));
     return view;
 }

@@ -14,6 +14,7 @@ import { setupSearch } from '../components/SearchBox.js';
 import { setupWeapons } from '../components/WeaponPanel.js';
 import { SolarSystem } from '../components/SolarSystem.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
+import { motionVectors } from '../data/StarMotion.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { altitudeOf, azimuthOf, standOn } from '../utils/Horizon.js';
 import { direction, dot, length, normalize, subtract } from '../utils/Vector.js';
@@ -97,6 +98,27 @@ describe('StarMap', () => {
     });
 
     describe('pointer', () => {
+        test('zoomed clicks pick a moving faint star over a nearby label, but never through a planet', () => {
+            const star = { ra: 6, dec: 0, mag: 6, bv: 0.5, motionDec: 3200 };
+            const { start, change, closeness } = motionVectors(star);
+            const data = new Float32Array([...start, star.mag, star.bv, ...change, closeness]);
+            Object.assign(starMap.sky, { available: true, faintStars: [star], faintBuffer: { count: 1, data } });
+            const target = starMap.findObject({ type: 'star', faintIndex: 0 });
+            starMap.viewCenter = starMap.locate(target);
+            starMap.objects = { stars: [], blackHoles: [], deepSky: [] };
+            const bodies = jest.spyOn(starMap, 'visibleBodies').mockReturnValue([]);
+            const pickCenter = () => starMap.findObjectAt(800, 600);
+            expect(pickCenter()).toBeNull();
+            starMap.zoom = 80;
+            expect(pickCenter()).toEqual(target);
+            const nearby = starMap.screenToSky(805, 600);
+            starMap.objects.stars.push({ ...nearby, mag: 3, name: 'Neighbor' });
+            expect(pickCenter()).toEqual(target);
+            expect(starMap.findObjectAt(805, 600).name).toBe('Neighbor');
+            bodies.mockReturnValue([{ ...starMap.viewCenter, name: 'Mars', type: 'planet', size: 3 }]);
+            expect(pickCenter().name).toBe('Mars');
+        });
+
         test('the sky follows the pointer while dragging', () => {
             const before = starMap.screenToSky(800, 600);
             pointer('pointerdown', 800, 600);

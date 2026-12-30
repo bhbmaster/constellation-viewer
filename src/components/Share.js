@@ -3,7 +3,7 @@ import { STATIONS } from '../space/Satellites.js';
 import { el } from '../utils/Dom.js';
 import { CONSTANTS } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
-import { LINK_OPTIONS, readView, writeView } from '../utils/ViewLink.js';
+import { LINK_OPTIONS, readStarKey, readView, writeView } from '../utils/ViewLink.js';
 
 const SIZES = [
     { id: 'screen', label: 'This window, sharp', size: () => scaleTo(window.innerWidth, window.innerHeight, 2560) },
@@ -39,13 +39,41 @@ export function describeView(starMap) {
     return view;
 }
 
+const pendingLinks = new WeakMap();
+
 /** Show the view of a link. Returns whether there was one. */
-export function openLink(starMap, hash, hasOrbits = false) {
+export function openLink(starMap, hash) {
+    pendingLinks.delete(starMap);
     const view = readView(hash);
     if (!view) return false;
-    if (!hasOrbits && (view.selected?.type === 'satellite' || STATIONS.some(({ name }) => name === view.space?.anchor))) {
-        starMap.satellites.start().then(() => openLink(starMap, hash, true));
-        return true;
+    const pending = [];
+    const anchor = view.space?.anchor;
+    if (view.selected?.type === 'satellite' || STATIONS.some(({ name }) => name === anchor)) {
+        pending.push(starMap.satellites.start());
+    }
+    const { sky } = starMap;
+    if (!sky.faintStars && sky.faintReady && (view.selected?.faintIndex != null || readStarKey(anchor)?.faintIndex != null)) {
+        pending.push(sky.faintReady);
+    }
+    if (!pending.length) applyView(starMap, view);
+    else {
+        // A newer link takes precedence when moving through browser history during a download.
+        pendingLinks.set(starMap, view);
+        Promise.allSettled(pending).then(() => {
+            if (pendingLinks.get(starMap) !== view) return;
+            pendingLinks.delete(starMap);
+            applyView(starMap, view);
+        });
+    }
+    return true;
+}
+
+function applyView(starMap, view) {
+    // A position relative to a missing star would put the camera next to the Sun.
+    const anchor = readStarKey(view.space?.anchor);
+    if (anchor && !starMap.findObject(anchor)) {
+        starMap.showNotice('The star in this link is unavailable. Try reloading the page.', 9000);
+        return;
     }
     starMap.stopPlayback();
     if (view.date) starMap.setDate(view.date);
@@ -72,7 +100,6 @@ export function openLink(starMap, hash, hasOrbits = false) {
     }
     starMap.selectObject(isKnown ? selected ?? null : null);
     starMap.updateDisplay();
-    return true;
 }
 
 /** A name for the picture, such as saturn-2026-12-26.png */

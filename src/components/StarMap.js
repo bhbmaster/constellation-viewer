@@ -4,14 +4,14 @@ import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
-import { foldOptions } from '../utils/Dom.js';
+import { foldOptions, isSmall } from '../utils/Dom.js';
 import { SkyRenderer } from '../graphics/SkyRenderer.js';
 import { objectRadius } from '../graphics/sizes.js';
 import { Help } from './Help.js';
 import { formatPlace, loadHomeBase } from './HomeBase.js';
 import { MapGlide } from './MapGlide.js';
-import { ObjectSearch } from './ObjectSearch.js';
-import { MILKY_WAY, SpaceView, placeOnBody } from '../space/SpaceView.js';
+import { KIND_NAMES, ObjectSearch } from './ObjectSearch.js';
+import { SpaceView, placeOnBody } from '../space/SpaceView.js';
 import { Satellites } from '../space/Satellites.js';
 import { Arsenal } from '../space/Arsenal.js';
 import { FIGURES, MOVING_STARS, findMovingStar, moveStars, starPosition } from '../data/StarMotion.js';
@@ -27,10 +27,6 @@ import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/Co
 
 const TIME_UNITS = ['Year', 'Month', 'Day', 'Hour', 'Minute', 'Second'];
 const MOVING_TYPES = ['sun', 'moon', 'planet'];
-const TYPE_NAMES = {
-    globular: 'globular cluster', open: 'open cluster', dark: 'dark nebula', blackhole: 'black hole',
-    pulsar: 'neutron star', binary: 'double star', spinner: 'spinning star'
-};
 const FONT = '"Avenir Next", "Segoe UI", Inter, system-ui, sans-serif';
 const ORBIT_REFRESH = 10 * 60 * 1000; // orbits change so slowly that one shape serves for this long (ms)
 const AMBIENT_INTERVAL = 1000 / 31; // ms between frames when only stars twinkle
@@ -53,8 +49,9 @@ function releaseFocus() {
     let isPointer = false;
     document.addEventListener('pointerdown', () => { isPointer = true; }, true);
     document.addEventListener('keydown', () => { isPointer = false; }, true);
-    const release = selector => () => {
-        if (isPointer && document.activeElement?.matches(selector)) document.activeElement.blur();
+    const release = selector => event => {
+        const control = document.activeElement;
+        if (isPointer && control?.matches(selector) && control.contains(event.target)) control.blur();
     };
     document.addEventListener('click', release('button, summary, a, [type=checkbox], [type=range]'));
     document.addEventListener('change', release('select'));
@@ -130,7 +127,10 @@ export class StarMap {
         this.arsenal = new Arsenal(this);
         this.space = new SpaceView(this);
         this.resizeCanvas();
-        window.addEventListener('resize', () => this.resizeCanvas());
+        window.addEventListener('resize', () => {
+            this.resizeCanvas();
+            this.updateObjectInfo();
+        });
         this.setupPointerEvents();
         this.setupKeyboardEvents();
         this.setupControlEvents();
@@ -335,6 +335,7 @@ export class StarMap {
             if (this.revealPanels() || this.onTap?.(click)) return;
             const { DOUBLE_CLICK_TIME, MAX_CLICK_DISTANCE } = CONSTANTS.INTERACTION;
             const object = this.findObjectAt(click.x, click.y);
+            if (object) foldOptions();
             if (lastClick && click.time - lastClick.time < DOUBLE_CLICK_TIME &&
                 CoordinateUtils.distance(lastClick, click) < MAX_CLICK_DISTANCE) {
                 lastClick = null;
@@ -393,7 +394,7 @@ export class StarMap {
     setupKeyboardEvents() {
         releaseFocus();
         document.addEventListener('keydown', (e) => {
-            if (document.getElementById('settings')?.open) return;
+            if (document.querySelector('dialog[open]')) return;
             if (e.key === 'Meta') this.stopKeys(); // a Mac does not report letting go of keys while Command is down
             const key = readKey(e);
             if (e.ctrlKey || e.metaKey || belongsToPage(e.target, key)) return;
@@ -412,6 +413,9 @@ export class StarMap {
 
             if (this.onKeys.some(listener => listener(key))) return;
             switch (key) {
+                case 'i':
+                    document.getElementById('detailsButton')?.click();
+                    break;
                 case ',':
                     document.getElementById('settingsButton')?.click();
                     break;
@@ -652,14 +656,17 @@ export class StarMap {
             const magnitude = object.magnitude ?? object.mag;
             details = [
                 object.name || 'Unnamed star',
-                object.type !== object.name.toLowerCase() && [TYPE_NAMES[object.type] ?? object.type, object.constellation && `in ${object.constellation}`]
+                object.type !== object.name?.toLowerCase() && [KIND_NAMES[object.type] ?? object.type, object.constellation && `in ${object.constellation}`]
                     .filter(Boolean).join(' '),
-                object.note ?? (object.type === 'star' && SPINNING_STARS[object.name]?.note),
+                // On phones the story lives in Details so the panel stays clear of the target.
+                !isSmall() && (object.note ?? (object.type === 'star' && SPINNING_STARS[object.name]?.note)),
                 magnitude !== undefined && !MOVING_TYPES.includes(object.type) && `Magnitude ${magnitude.toFixed(1)}`,
                 position && CoordinateUtils.format(position.ra, position.dec)
             ].filter(Boolean).join('\n');
         }
         setText('selectedObject', details);
+        const actions = document.querySelector('.object-actions');
+        if (actions) actions.hidden = !object;
         const zoomButton = document.getElementById('zoomToObject');
         if (zoomButton) {
             zoomButton.hidden = !object;
@@ -755,7 +762,29 @@ export class StarMap {
         const seen = [
             ...bodies, ...satellites, ...holes.filter(at => !isHidden(at, bodies)), ...far.filter(at => !isHidden(at, [...bodies, ...holes]))
         ];
-        return pick(seen, x, y)?.object ?? null;
+        const chosen = pick(seen, x, y);
+        const edge = chosen ? Math.hypot(chosen.x - x, chosen.y - y) - chosen.pixels : Infinity;
+        if (edge <= 0 || this.zoom < 4 || !this.sky.available || !this.sky.faintBuffer || this.arsenal.isDamaged) {
+            return chosen?.object ?? null;
+        }
+        // Only test faint stars on demand. Use the same motion as the shader and a
+        // small hit area so a drag or a tap on empty sky can still clear the selection.
+        let closest = Math.min(8, edge);
+        let result = chosen?.object ?? null;
+        const point = this.screenToSky(x, y);
+        if (!point.visible) return result;
+        const toward = direction(point.ra, point.dec);
+        const limit = Math.cos(2 * Math.atan(closest / this.mapScale()));
+        for (const { index, position } of this.sky.faintNear(toward, limit, this.years())) {
+            const sky = toSky(position);
+            const at = project(sky.ra, sky.dec);
+            if (!at || isHidden(at, bodies) || isHidden(at, holes)) continue;
+            const distance = Math.hypot(at.x - x, at.y - y);
+            if (distance >= closest) continue;
+            closest = distance;
+            result = this.findObject({ type: 'star', faintIndex: index });
+        }
+        return result;
     }
 
     /** Positions and phases are shared by picking, labels and the GPU, even while panning. */
@@ -909,10 +938,19 @@ export class StarMap {
         this.onHomeBase?.(place, false);
     }
 
-    /** The object that a link names, or null */
-    findObject({ type, name }) {
+    /** Resolve a search result or shared view. Catalog indices also identify unnamed stars. */
+    findObject({ type, name, id, faintIndex }) {
+        if (type === 'star' && faintIndex != null) {
+            const star = Number.isInteger(faintIndex) && this.sky.faintStars?.[faintIndex];
+            return star ? { ...star, type, name: 'Faint star', faintIndex } : null;
+        }
+        if (type === 'star' && id != null) {
+            const star = Number.isInteger(id) && STARS[id];
+            return star ? { ...star, type } : null;
+        }
+        if (!name) return null;
         this.search ??= new ObjectSearch();
-        const found = [MILKY_WAY, { name: 'Earth', type: 'planet' }].find(object => object.name === name) ?? this.search.findByName(name);
+        const found = this.search.findByName(name);
         return found?.type === type ? found : null;
     }
 
@@ -944,11 +982,19 @@ export class StarMap {
         button.textContent = place ? `Move home base to ${this.offeredPlace.name}` : '';
     }
 
-    /** Show a short message for a few seconds */
+    /** Show a short message. Its owner may dismiss it early without clearing a newer one. */
     showNotice(text, duration = 5000) {
         setText('notice', text);
         clearTimeout(this.noticeTimer);
-        this.noticeTimer = setTimeout(() => setText('notice', ''), duration);
+        const dismiss = () => {
+            if (this.noticeTimer !== timer) return;
+            clearTimeout(timer);
+            this.noticeTimer = null;
+            setText('notice', '');
+        };
+        const timer = setTimeout(dismiss, duration);
+        this.noticeTimer = timer;
+        return dismiss;
     }
 
     /** Match buttons and texts to the current mode */

@@ -13,6 +13,7 @@ import { CoordinateUtils } from '../utils/CoordinateUtils.js';
 import { CONSTANTS } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
+import { readStarKey, starKey } from '../utils/ViewLink.js';
 import { dragThreshold, pick, readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, KM, PARSEC, formatDistance, formatSpeed } from '../utils/Units.js';
 import {
@@ -20,6 +21,7 @@ import {
 } from '../utils/Vector.js';
 import { intoAxes } from '../graphics/BodyRenderer.js';
 import { GALAXY_RADIUS, outsideGalaxy } from '../graphics/SpaceRenderer.js';
+import { insideGalaxy } from '../graphics/GalaxyRenderer.js';
 import { companionAt } from '../graphics/WonderRenderer.js';
 import { axesOf } from '../graphics/DeepSkyRenderer.js';
 import { lookOf } from '../graphics/deepSkyShapes.js';
@@ -61,6 +63,8 @@ export const CLOUDS = PLACED_DEEP_SKY.map(object => ({
     radius: object.span * LIGHT_YEAR, jets: CLOUD_JETS[object.name]
 }));
 const LABELED_FROM = 60 * LIGHT_YEAR; // how far away neutron stars and doubles have a name
+const MIN_CLOUD_ROOM = 0.3; // as a fraction of the radius
+const DISK_PACE = 0.16; // free flight slows among the stars in a galaxy's disk
 
 const RAD = Math.PI / 180;
 
@@ -72,12 +76,12 @@ export function roomIn(cloud, position, way = subtract(position, cloud.position)
     const { radius, type, look: wonder } = cloud;
     const distance = length(way);
     if (wonder) return Math.max(distance - radius * wonder.near, radius * 0.02);
-    const room = Math.max(distance - radius * 0.5, radius * 0.3);
+    const room = Math.max(distance - radius * 0.5, radius * MIN_CLOUD_ROOM);
     if (type !== 'galaxy' || distance > radius * 2) return room;
     const look = lookOf(cloud);
     const height = Math.abs(dot(way, axesOf(cloud, look.angle, look.flat)[2]));
     const outside = Math.max(Math.sqrt(Math.max(distance * distance - height * height, 0)) - radius, 0);
-    return room * (0.16 + 0.84 * smoothstep(0.03, 0.45, Math.hypot(height, outside) / radius));
+    return room * (DISK_PACE + (1 - DISK_PACE) * smoothstep(0.03, 0.45, Math.hypot(height, outside) / radius));
 }
 
 /** How flat a star is, and its axes, which turn with it. time: of the animation in seconds */
@@ -112,6 +116,7 @@ export class SpaceView {
         this.camera = new SpaceCamera();
         this.active = false;
         this.target = null; // object we circle around, or null when flying freely
+        this.faintStar = null; // only a visited faint star needs a solid surface
         this.anchor = null; // name of the body that carries us along
         this.telescope = null; // set while looking up from the surface of Earth
         this.meteors = null; // Meteors of a shower that is watched
@@ -135,6 +140,7 @@ export class SpaceView {
 
     /** Leave the sky map and stand at the home base on Earth */
     enter() {
+        this.dismissHint?.();
         if (this.active || !this.map.sky.available) return;
         const { viewCenter } = this.map;
         this.active = true;
@@ -156,7 +162,7 @@ export class SpaceView {
         if (!this.hasExplained) {
             this.hasExplained = true;
             const isTouch = window.matchMedia?.('(pointer: coarse)')?.matches;
-            this.map.showNotice(isTouch
+            this.dismissHint = this.map.showNotice(isTouch
                 ? 'Drag to look around, pinch to move closer, and use the buttons to fly.'
                 : 'Drag or swipe to look around. Scroll or pinch to move closer. Fly with W A S D. Press ? for all controls.', 9000);
         }
@@ -177,8 +183,12 @@ export class SpaceView {
         this.stopDrifting();
         this.updateWorld();
         const center = anchor && this.body(anchor)?.position;
+        const key = readStarKey(anchor);
+        const star = key ? this.map.findObject(key) : findMovingStar({ name: anchor }) && { type: 'star', name: anchor };
+        const faint = star?.faintIndex != null ? star : target;
+        this.faintStar = faint?.faintIndex != null ? findMovingStar(faint) : null;
         const far = anchor && !center && ([...HOLES, ...CLOUDS].find(({ name }) => name === anchor)
-            ?? (findMovingStar({ name: anchor }) && this.locate({ name: anchor, type: 'star' })))?.position;
+            ?? (star && this.locate(star)))?.position;
         this.camera.flight = null;
         if (center || far) this.camera.standAt(center ?? far, position);
         else this.camera.position = position;
@@ -212,6 +222,7 @@ export class SpaceView {
     /** Go back to the sky as seen from Earth, looking the same way */
     leave() {
         if (!this.active) return;
+        this.dismissHint?.();
         this.active = false;
         cancelAnimationFrame(this.loop);
         document.body.classList.remove('in-space');
@@ -221,6 +232,7 @@ export class SpaceView {
         this.isHeld = false;
         this.stopDrifting();
         this.target = null;
+        this.faintStar = null;
         const { ra, dec } = toSky(this.camera.axes.forward);
         this.map.viewCenter = { ra, dec: CoordinateUtils.clampDec(dec) };
         this.map.followingObject = null;
@@ -237,7 +249,8 @@ export class SpaceView {
         const { rotation } = camera;
         // Next to something small and far away, the distance from the Sun would be much too coarse
         const { target } = this;
-        const star = target?.type === 'star' && target.name && { ...this.locate(target), name: target.name };
+        const nearby = target?.type === 'star' ? target : this.nearest?.star;
+        const star = nearby && { ...this.locate({ ...nearby, type: 'star' }), name: starKey(nearby) };
         const near = [...HOLES, ...CLOUDS, ...(star ? [star] : [])].map(thing => ({ thing, distance: length(camera.toward(thing.position)) }))
             .filter(({ thing, distance }) => distance < length(thing.position) * 1e-4).sort((a, b) => a.distance - b.distance);
         const from = anchor ?? near[0]?.thing;
@@ -322,7 +335,7 @@ export class SpaceView {
     }
 
     /** The nearest thing and the free space up to its surface (AU). Sets how fast we move. */
-    findNearest(position = this.camera.position) {
+    findNearest(position = this.camera.position, now = performance.now()) {
         let best = { name: '', distance: Infinity };
         // Next to something small and far away only the camera itself knows exactly where it is
         const wayFrom = position === this.camera.position ? center => scale(this.camera.toward(center), -1) : center => subtract(position, center);
@@ -337,7 +350,7 @@ export class SpaceView {
             const { name, position: at, radius, type } = hole;
             consider(name, at, radius * 1.5, type);
             if (!hole.star || length(wayFrom(at)) > hole.star.distance * 20) continue;
-            const { way, radius: size } = companionAt(hole, this.map.animated ? performance.now() / 1000 : 20);
+            const { way, radius: size } = companionAt(hole, this.map.animated ? now / 1000 : 20);
             consider(name, add(at, way), size, type);
         }
         for (const cloud of CLOUDS) {
@@ -346,6 +359,14 @@ export class SpaceView {
             if (distance < best.distance && !eaten.has(name)) best = { name, distance, type, center: at, radius, near: cloud.look?.near };
         }
         if (outsideGalaxy(position) < 1) {
+            // The GPU hides a point as it becomes a sphere. Keep just the one
+            // visited faint star here, even after we start flying freely.
+            if (this.faintStar) {
+                const center = this.map.arsenal.place(this.faintStar, this.starYears);
+                const distance = center && length(wayFrom(center));
+                const { star } = this.faintStar;
+                if (center && distance < best.distance) best = { name: star.name, distance, type: 'star', center, radius: 0, star };
+            }
             for (const { star, position: at } of this.stars) {
                 const dx = at[0] - position[0];
                 const dy = at[1] - position[1];
@@ -361,6 +382,14 @@ export class SpaceView {
             }
         }
         return best;
+    }
+
+    /** Beyond the catalog the Milky Way still contains a dense generated star field.
+     * Ease down to the same cruising speed as in the inner disk of other galaxies. */
+    get flightRoom() {
+        const { distance } = this.nearest;
+        const room = MIN_CLOUD_ROOM * DISK_PACE * GALAXY_RADIUS;
+        return distance <= room ? distance : distance - (distance - room) * insideGalaxy(this.camera.position);
     }
 
     /** Name of the body that carries us along: the target, or the one that looks largest from here */
@@ -431,6 +460,7 @@ export class SpaceView {
         if (!this.active) return;
         this.updateWorld();
         this.map.arsenal.tellIfGone(object);
+        if (object.faintIndex != null) this.faintStar = findMovingStar(object);
         const { camera } = this;
         const place = this.locate(object);
         const { radius } = place;
@@ -476,7 +506,9 @@ export class SpaceView {
             up = place.axes[2];
             // Look down on the gas that streams in
             if (isWhole || feast) side = normalize(add(subtract(fromHere, scale(up, dot(fromHere, up))), scale(up, 0.55)));
-            if (isWhole && whole === undefined && isKnown && !this.map.arsenal.isGone(object)) this.map.showNotice(`${object.name} and the star it feeds on. Double-click the black hole to fly right up to it.`, 8000);
+            if (isWhole && whole === undefined && isKnown && !this.map.arsenal.isGone(object)) {
+                this.dismissHint = this.map.showNotice(`${object.name} and its companion. Choose Fly there again to approach the black hole.`, 8000);
+            }
         } else if (object.name === MILKY_WAY.name) {
             const pole = direction(12.857, 27.13);
             side = normalize(add(scale(pole, 0.75), scale(fromHere, 0.8)));
@@ -582,7 +614,7 @@ export class SpaceView {
                 const after = pair();
                 this.dolly(Math.log(Math.max(after.distance, 1) / Math.max(before.distance, 1)) * 1.6);
                 this.camera.turn(0, 0, after.angle - before.angle);
-                const step = this.nearest.distance / this.focal();
+                const step = this.flightRoom / this.focal();
                 this.camera.move(-(after.x - before.x) * step, (after.y - before.y) * step, 0);
             }
         }));
@@ -685,7 +717,7 @@ export class SpaceView {
             return;
         }
         this.camera.flight = null;
-        const distance = this.target ? length(this.camera.toward(this.locate(this.target).position)) : this.nearest.distance;
+        const distance = this.target ? length(this.camera.toward(this.locate(this.target).position)) : this.flightRoom;
         const step = distance / this.focal();
         this.camera.move(-dx * step, dy * step, 0);
         this.map.requestRender();
@@ -718,9 +750,10 @@ export class SpaceView {
             const near = CLOUDS.find(({ name }) => name === this.target.name)?.look?.near;
             const surface = radius * (near ?? (HOLLOW.includes(this.target.type) ? 0 : { blackhole: 1.6, satellite: 0.35 }[this.target.type] ?? 1.004));
             const gap = Math.max(distance - surface, radius * 0.001) * Math.exp(-amount);
-            this.camera.standAt(position, scale(offset, (surface + gap) / distance));
+            const away = distance ? scale(offset, 1 / distance) : scale(this.camera.axes.forward, -1);
+            this.camera.standAt(position, scale(away, surface + gap));
         } else {
-            this.camera.move(0, 0, this.nearest.distance * MathUtils.clamp(amount, -0.6, 0.6));
+            this.camera.move(0, 0, this.flightRoom * MathUtils.clamp(amount, -0.6, 0.6));
         }
         this.map.requestRender();
     }
@@ -760,7 +793,7 @@ export class SpaceView {
             this.velocity = [0, 0, 0];
             return isTurned;
         }
-        const speed = this.nearest.distance * 1.1 * pace;
+        const speed = this.flightRoom * 1.1 * pace;
         this.camera.move(...scale(this.velocity, speed * seconds));
         return true;
     }
@@ -786,7 +819,7 @@ export class SpaceView {
         const moved = this.applyKeys(seconds) || rush > 0;
         const isShooting = [this.map.arsenal.step(now), this.meteors?.step(now)].some(Boolean);
         if (moved && !this.telescope) {
-            this.nearest = this.findNearest();
+            this.nearest = this.findNearest(this.camera.position, now);
             this.avoidCollision();
         }
         const travelled = length(add(this.camera.toward(position), rest));
@@ -816,8 +849,10 @@ export class SpaceView {
         const { telescope } = this;
         const earth = this.body('Earth');
         telescope?.point(camera, map.currentDate, earth, telescope.object ? this.locate(telescope.object).position : [0, 0, 0]);
-        this.nearest = this.findNearest();
+        this.nearest = this.findNearest(camera.position, now);
         const { nearest } = this;
+        // A companion can sweep across the camera even while the observer rests.
+        if (nearest.type === 'blackhole' && !telescope) this.avoidCollision();
         this.anchor = this.findAnchor();
 
         const { axes, position } = camera;

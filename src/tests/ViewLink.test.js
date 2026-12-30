@@ -1,4 +1,6 @@
-import { readView, writeView } from '../utils/ViewLink.js';
+import { readStarKey, readView, writeView } from '../utils/ViewLink.js';
+import { STARS } from '../data/ConstellationData.js';
+import { WONDERS } from '../data/Wonders.js';
 
 const options = { showConstellations: true, showPlanets: true, showMoon: false, showStarNames: true, showGrid: false, showDeepSky: true, showOrbits: true, showHorizon: true };
 const date = new Date('2024-04-08T18:42:00.000Z');
@@ -21,6 +23,25 @@ describe('links to a view', () => {
         const view = readView(writeView({ date, options, space, selected: null }));
         expect(view.space).toEqual(space);
         expect(view.map).toBeNull();
+    });
+
+    test('named stars keep the old readable URL but unnamed, ambiguous and faint stars keep their row', () => {
+        const link = star => writeView({ date, options, map: { ra: 1, dec: 2, zoom: 8 }, selected: { ...star, type: 'star' } });
+        expect(link(STARS[0])).toContain('object=star:Sirius');
+        expect(readView('#map=1,2,8&object=star:Sirius').selected).toEqual({ type: 'star', name: 'Sirius' });
+        for (const star of [STARS.find(s => !s.name), ...STARS.filter(s => s.name === 'Alnair')]) {
+            expect(readView(link(star)).selected).toEqual({ type: 'star', id: star.id });
+        }
+        expect(readView(link({ name: 'HIP 841', faintIndex: 0 })).selected).toEqual({ type: 'star', faintIndex: 0 });
+        for (const invalid of ['faint:-1', 'bright:', 'bright:1.25', 'faint:1e2']) expect(readStarKey(invalid)).toBeNull();
+    });
+
+    test('all pulsars, binaries and fast rotators keep their names, types and anchors', () => {
+        for (const { name, type } of WONDERS) {
+            const space = { position: [1, 2, 3], rotation: [0, 0, 0, 1], anchor: name };
+            const selected = { type, name };
+            expect(readView(writeView({ date, options, selected, space }))).toMatchObject({ selected, space });
+        }
     });
 
     test('a telescope keeps its place and what it follows', () => {

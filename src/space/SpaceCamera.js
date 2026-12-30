@@ -94,7 +94,9 @@ export class SpaceCamera {
         const t = Math.min(1, flight.time / flight.duration);
         const eased = smooth(t);
         const [place, offset] = [flight.getPlace(), flight.getOffset()];
-        const back = subtract(subtract(flight.start, place), offset); // from the goal to the start
+        // The two rounded positions can be identical near a distant pulsar.
+        // Include both offsets before interpolating across the midpoint.
+        const back = add(subtract(flight.start, place), subtract(flight.rest, offset));
         // Shares of the way, because the goal may move while we fly
         const share = (room, value) => scale(back, Math.min(1, room * Math.expm1(value) / (flight.distance || 1)));
         const x = eased * (flight.first + flight.second);
