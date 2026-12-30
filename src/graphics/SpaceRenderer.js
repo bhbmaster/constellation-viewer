@@ -5,7 +5,8 @@ import { AIR_FRAGMENT, DIM_FRAGMENT, ECLIPSE_FRAGMENT } from './airShaders.js';
 import { SPACE_BACKGROUND, SPACE_HOLE, WARP_FRAGMENT } from './bodyShaders.js';
 import { intoAxes } from './BodyRenderer.js';
 import { GALAXY_CENTER, GALAXY_POLE, GalaxyRenderer, inGalaxy, insideGalaxy } from './GalaxyRenderer.js';
-import { DeepSkyRenderer } from './DeepSkyRenderer.js';
+import { DeepSkyRenderer, axesOf } from './DeepSkyRenderer.js';
+import { WonderRenderer } from './WonderRenderer.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { dot, length, scale, smoothstep, subtract } from '../utils/Vector.js';
 
@@ -37,6 +38,7 @@ export class SpaceRenderer {
         };
         this.galaxy = new GalaxyRenderer(sky);
         this.deepSky = new DeepSkyRenderer(sky, this.galaxy.clouds);
+        this.wonders = new WonderRenderer(sky);
         this.holeTarget = null;
     }
 
@@ -77,8 +79,12 @@ export class SpaceRenderer {
 
         gl.enable(gl.BLEND);
         this.galaxy.draw(common, position, axes, away);
+        if (view.deepSky.length) this.galaxy.drawField(common, position, axes);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const deepSky = view.deepSky.map(object => ({ object, center: toCamera(object.position) })).sort((a, b) => b.center[2] - a.center[2]);
+        const things = view.deepSky.length ? this.galaxy.findThings(position) : []; // none when deep sky objects are switched off
+        const clouds = view.deepSky.filter(({ look }) => !look);
+        const deepSky = [...clouds.map(object => ({ object, position: object.position })), ...things]
+            .map(({ object, position: at }) => ({ object, center: toCamera(at) })).sort((a, b) => b.center[2] - a.center[2]);
         this.deepSky.draw(deepSky, common, axes, ratio);
 
         for (const stars of [sky.faintBuffer, sky.brightStars]) {
@@ -117,10 +123,29 @@ export class SpaceRenderer {
                 points: view.figures.flatMap(({ from, to, light }) => [[...toCamera(from), light], [...toCamera(to), light]])
             });
         }
+        // The nearest last. Stars around a black hole come first, because it bends their light.
+        const byDistance = list => list.map(object => ({ object, center: toCamera(object.position) })).sort((a, b) => length(b.center) - length(a.center));
+        const holes = byDistance(view.holes);
+        const wonders = byDistance(view.deepSky.filter(({ look }) => look));
+        const sources = [...holes, ...byDistance(clouds.filter(({ jets }) => jets))];
+        const drawPairs = shows => this.wonders.draw([
+            ...wonders.filter(shows).flatMap(item => this.wonders.describe(item, common, axes, ratio)),
+            ...holes.filter(shows).flatMap(({ object, center }) => (object.star ? this.wonders.companion(object, center, common, axes) : []))
+        ], common, ratio);
+        const drawJets = shows => this.wonders.draw(
+            sources.filter(shows).flatMap(({ object, center }) => this.describeJets(object, center, common, axes)), common, ratio);
+        // Far away they are behind the planets, and next to one of them the solar system is what is far away
+        const nearest = Math.min(...bodies.map(({ center }) => length(center)));
+        const isBehind = ({ center }) => length(center) > nearest;
+        const isInFront = item => !isBehind(item);
+        drawPairs(isBehind);
+        drawJets(isBehind);
         sky.bodies.draw(camera, bodies, lines, { time, ratio, swarm: view.swarm });
 
         gl.enable(gl.BLEND);
-        for (const hole of view.holes) this.drawHole(hole, toCamera, common, ratio);
+        drawPairs(isInFront);
+        for (const { object, center } of holes) this.drawHole(object, center, common, ratio);
+        drawJets(isInFront);
         if (ground) this.drawGround(view, common, axes, time);
 
         if (view.warp > 0.01) {
@@ -181,10 +206,19 @@ export class SpaceRenderer {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
 
-    drawHole({ position, radius, axes, seed }, toCamera, common, ratio) {
+    /** Jets of a black hole, or from the middle of a galaxy or nebula */
+    describeJets(object, center, common, axes) {
+        const { jets, radius, seed } = object;
+        if (!jets) return [];
+        if (object.type === 'blackhole') return this.wonders.jets(jets, { center, radius, seed, axis: intoAxes(object.axes[2], axes) }, common);
+        const { inclination, turned } = jets;
+        const [, , axis] = axesOf(object, turned * Math.PI / 180, Math.cos(inclination * Math.PI / 180));
+        return this.wonders.jets(jets, { center, radius, seed: object.ra, axis: intoAxes(axis, axes) }, common);
+    }
+
+    drawHole({ radius, axes, seed, feast }, center, common, ratio) {
         const { sky } = this;
         const { gl } = sky;
-        const center = toCamera(position);
         const distance = length(center);
         const pixels = radius / distance * common.u_focal;
         if (center[2] < -radius * 60) return;
@@ -211,7 +245,7 @@ export class SpaceRenderer {
         const [axisX, axisY, axisZ] = axes.map(axis => intoAxes(axis, camera));
         sky.drawFullscreen(this.holeTarget, this.programs.hole, {
             ...common, u_resolution: size, u_focal: common.u_focal * shrink, u_center: scale(center, 1 / radius),
-            u_seed: seed, u_axisX: axisX, u_axisY: axisY, u_axisZ: axisZ
+            u_seed: seed, u_feast: feast ? 1 : 0, u_axisX: axisX, u_axisY: axisY, u_axisZ: axisZ
         });
         gl.enable(gl.BLEND);
         sky.bindTarget(sky.scene);

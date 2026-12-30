@@ -48,11 +48,19 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 - Get close to a black hole. Its gravity bends the light of everything behind it, so you see the far side of its disk above and below it, as in the film *Interstellar*.
 - Circle a nebula and fly right through it. Nebulae are clouds with real depth, lit by the young stars inside them, so each side looks different.
 - See the galaxies next door from any side, from the thin edge of the Sombrero to the arms of Andromeda, and fly between the thousands of stars of a globular cluster.
+- Fly into another galaxy. From far away it is a glowing fog. Inside, the fog opens into single stars, and nebulae and clusters come up ahead and fall behind you.
+- Meet the wild ones: neutron stars that sweep beams of light around, stars so close that they share one skin, black holes that eat their neighbor or tear a star apart, and jets longer than a galaxy.
 - Dive through the Milky Way. Its disk has real depth, with dust lanes, glowing clouds and 45,000 single stars.
 
 ![The Orion Nebula from three sides](docs/images/nebula.jpg)
 
 ![The Andromeda Galaxy from three sides](docs/images/galaxy.jpg)
+
+![Flying into the Andromeda Galaxy: above its disk, past a red nebula, and between its stars](docs/images/inside-galaxy.jpg)
+
+![The Crab Pulsar, Cygnus X-1 next to its blue star, a black hole tearing a star apart, two stars that touch, the jets of SS 433, and two white dwarfs that send out ripples in space](docs/images/wild-space.jpg)
+
+Black holes with a companion star take two steps. The first double-click shows the pair, the second one dives down to the hole.
 
 ### Break the sky, then fix it
 
@@ -112,6 +120,7 @@ Sound is off until you turn it on. All of it is computed in the browser, there a
 | Grand tour of the planets | 9 |
 | Worlds of ice and fire | 9 moons |
 | The life of a star | 8, from a birthplace of stars to a black hole |
+| The wild side of space | 12, from a pulsar to the first quasar |
 | How far is far? | 8, from Earth to a black hole of 40 billion Suns |
 
 ### Visit the Space Station
@@ -192,7 +201,7 @@ Star positions, distances and motions come from the Hipparcos satellite. The Moo
 
 Satellites follow orbits that [CelesTrak](https://celestrak.org) publishes, calculated with the standard SGP4 model. Your browser asks for them when you open the Satellites panel, and keeps them for some hours. They are good for a few weeks. The stations are models, close to the real ones in size and layout.
 
-Some things are drawn for beauty. The map shows planets, galaxies and nebulae much larger than they look from Earth. The outside of the Milky Way, the smaller moons and places no probe has photographed come from formulas. Distances of many faint stars are only roughly known.
+Some things are drawn for beauty. The map shows planets, galaxies and nebulae much larger than they look from Earth. The outside of the Milky Way, the smaller moons and places no probe has photographed come from formulas. So do neutron stars, close pairs of stars and jets: their sizes, distances and shapes follow measurements and models, but nobody has seen most of them up close. Fast ones turn in slow motion, because a pulsar that spins 716 times a second would only be a blur. The nebulae and clusters inside other galaxies are made up. Distances of many faint stars are only roughly known.
 
 ## Run it yourself
 

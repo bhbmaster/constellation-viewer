@@ -129,7 +129,7 @@ describe('small black holes far away', () => {
     });
 
     test('a flight ends exactly in front of it', () => {
-        const hole = BLACK_HOLES.find(({ name }) => name === 'V404 Cygni');
+        const hole = BLACK_HOLES.find(({ name }) => name === 'Gaia BH1');
         starMap.visit(hole);
         space.camera.stepFlight(20);
         const way = space.camera.toward(space.locate(hole).position);

@@ -2,7 +2,7 @@
 // Lengths are in thousands of light years, in the axes of the galaxy: z points to its north pole.
 import { HEADER, NOISE, WOUNDS } from './shaders.js';
 
-const SHAPE = `
+export const SHAPE = `
 const float REACH = 181.0; // width of the map of the disk
 const float FACE_LIGHT = 2.5; // light that the map stores as 1
 `;
@@ -132,11 +132,13 @@ void main() {
             float height = p.z + (big.r - 0.48) * 0.7, r = length(p.xy);
             float thin = exp(-abs(height) / (0.42 + 0.25 * face.g)), thick = exp(-abs(p.z) / 0.95);
             float reach = 1.0 - smoothstep(60.0, 78.0, r);
+            // Close to the camera the fog gives way to single stars
+            float fog = mix(0.25, 1.0, smoothstep(0.0, 6.0, t));
             vec3 stars = face.rgb * face.rgb * FACE_LIGHT * thin * 0.50 * (0.12 + 7.0 * soft * soft * soft) + mix(vec3(0.62, 0.66, 0.80), vec3(1.0, 0.78, 0.54), exp(-r / 22.0)) * exp(-r / 15.0) * thick * 0.026;
             float dust = (face.a + 0.10 * exp(-r / 25.0)) * smoothstep(0.46, 0.66, torn) * exp(-sq(height / 0.26)) * 4.2;
             float pass = exp(-dust * width * reach);
             vec3 passing = pow(vec3(pass), vec3(0.8, 1.0, 1.25)); // dust reddens
-            light += clear * passing * stars * reach * width;
+            light += clear * passing * stars * reach * width * fog;
             clear *= pass;
         }
         light += bulge(o, d, from, to) * sqrt(clear) + bulge(o, d, to, 1e4) * clear;

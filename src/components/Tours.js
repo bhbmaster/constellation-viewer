@@ -44,12 +44,12 @@ export function planTour(starMap, { title, stops }) {
     const there = stops.map(stop => ({ ...stop, object: find(stop.at) })).filter(({ object }) => !arsenal.isGone(object));
     return {
         title,
-        stops: there.map(({ at, object, caption, close = 1, rate = 0, turn = TURN, calm = false }) => ({
+        stops: there.map(({ at, object, caption, close = 1, rate = 0, turn = TURN, calm = false, whole = false }) => ({
             caption, name: at.name, seconds: readingTime(caption),
             go() {
                 this.time = findDaylight(starMap.solarSystem, object, starMap.currentDate.getTime());
                 starMap.setDate(new Date(this.time));
-                space.visit(object, { close, calm, lift: 0.08 }); // clear of the captions
+                space.visit(object, { close, calm, whole, lift: 0.08 }); // clear of the captions
                 return space.camera.flight?.duration ?? 0;
             },
             act(share, seconds) {

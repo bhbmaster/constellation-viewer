@@ -1,5 +1,5 @@
 // Guided tours. Each stop is a place with a caption.
-// close: how near to fly, as a share of the usual distance. rate: how fast time runs there. turn: how fast to circle.
+// close: how near to fly, as a share of the usual distance. whole: show a black hole together with the star it feeds on. rate: how fast time runs there. turn: how fast to circle.
 const planet = (name, caption, more) => ({ at: { name, type: 'planet' }, caption, ...more });
 const moon = (name, caption, more) => ({ at: { name, type: 'moon' }, caption, ...more });
 const hole = (name, caption, more) => ({ at: { name, type: 'blackhole' }, caption, ...more });
@@ -65,6 +65,24 @@ export const TOURS = [
             thing('M1', 'A heavy star explodes. People saw this one in the year 1054, bright enough for daylight. The Crab Nebula is what is left.'),
             hole('Cygnus X-1', 'The heaviest leave a black hole. In Cygnus X-1, the mass of 21 Suns is locked up in a ball about 125 km across.'),
             hole('Cygnus X-1', 'What falls in never comes back out. But the gas that the explosions threw into space becomes new stars. So it begins again.', { close: 0.5, turn: 2, calm: true })
+        ]
+    },
+    {
+        id: 'wild', title: 'The wild side of space',
+        text: 'Neutron stars, stars that race around each other, black holes that eat, and jets.',
+        stops: [
+            thing('M1', 'The Crab Nebula, all that is left of a star that people saw explode in 1054. Something is still alive in there.'),
+            thing('Crab Pulsar', 'Its heart. A ball 24 km across that weighs more than the Sun and turns 30 times a second. Here it is slowed down, so that you can follow its beams.'),
+            thing('SGR 1806-20', 'A magnetar. From half as far away as the Moon, a magnet like this could wipe the magnetic strips of many cards on Earth. In 2004 its flare reached us from across the galaxy.'),
+            thing('W Ursae Majoris', 'A star like our Sun and one half as heavy, so close that they share one skin. They race around each other every 8 hours.'),
+            thing('VFTS 102', 'This star spins at over 2 million km/h. It has been pulled flat, and gas flies off its waist into a disk.'),
+            thing('HM Cancri', 'Two burned-out stars, each about as large as a planet. One orbit takes less than five and a half minutes. The blue spiral stands for the ripples in space that they send out.'),
+            hole('Cygnus X-1', 'A black hole at dinner. Its neighbor is a blue star, thirty to forty times as heavy as the Sun, and the hole swallows some of the gas that the star loses.', { whole: true }),
+            hole('Cygnus X-1', 'Right next to it. The blue in the sky is the same star, bent around the black hole by its gravity.', { turn: 3 }),
+            hole('SS 433', 'SS 433 shoots two jets into space at a quarter of the speed of light. They swing around like a garden sprinkler, once in 162 days.', { whole: true }),
+            hole('AT2019qiz', 'A star came too close to this one, a million times as heavy as the Sun. Gravity pulls harder on its near side than on its far side, and tears it apart.', { turn: 2 }),
+            thing('Homunculus', 'Eta Carinae. In the 1840s this star threw off two bubbles of gas, and for a while it was the second brightest star in our sky. It will explode, perhaps soon, perhaps in a million years.'),
+            hole('3C 273', 'The first quasar ever recognized. Its disk outshines its whole galaxy more than ten times, and its jet is longer than the Milky Way is wide.', { turn: 2 })
         ]
     },
     {

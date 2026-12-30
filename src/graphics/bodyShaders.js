@@ -254,6 +254,7 @@ void main() {
         light = light * (1.0 - 0.85 * spots) + vec3(1.0, 0.45, 0.10) * fire * 0.5;
         if (u_mapped > 0.0) light = mix(light, mapAt(u_map, normalize(p + 0.004 * (grain - 0.3))) * vec3(1.9, 1.7, 1.4) * (0.55 + 0.9 * grain) + vec3(1.0, 0.45, 0.10) * fire * 0.25, 0.75 * u_mapped);
         light = light * u_tint * (0.40 + 0.75 * facing) + u_tint * vec3(1.0, 0.35, 0.08) * pow(1.0 - facing, 4.0) * 0.8;
+        light *= 1.0 + u_flat * (4.0 * p.z * p.z - 1.6); // a star that spins fast is hotter at its poles
         color = vec4(light * mix(2.6, 0.62, smoothstep(6.0, 80.0, u_pixels)), 1.0) * edge;
         return;
     }
@@ -380,11 +381,10 @@ uniform float u_glare; // px: a tiny Sun still dazzles over at least this size
 void main() {
     vec3 ray = normalize(rayAt(gl_FragCoord.xy));
     vec3 center = u_center;
-    if (u_kind != 0) { // follow the flattened shape of the planet, as the sphere does
-        float stretch = 1.0 / (1.0 - u_flat) - 1.0;
-        ray = normalize(ray + u_axisZ * dot(ray, u_axisZ) * stretch);
-        center += u_axisZ * dot(center, u_axisZ) * stretch;
-    }
+    // Follow the flattened shape of the body, as the sphere does
+    float stretch = 1.0 / (1.0 - u_flat) - 1.0;
+    ray = normalize(ray + u_axisZ * dot(ray, u_axisZ) * stretch);
+    center += u_axisZ * dot(center, u_axisZ) * stretch;
     float along = dot(ray, center);
     if (along <= 0.0 && length(center) > u_extent) discard;
     along = max(along, 1e-4); // inside the air, looking up
@@ -565,7 +565,8 @@ out vec4 color;
 uniform sampler2D u_image; // the picture behind the hole
 uniform vec3 u_center, u_axisX, u_axisY, u_axisZ; // axisZ: axis of the disk
 uniform float u_time, u_seed;
-const float INNER = 2.6, OUTER = 10.5, REACH = 60.0;
+uniform float u_feast; // 1 when a star is being torn apart next to the hole
+const float INNER = 2.6, OUTER = 10.5, REACH = 60.0, STAR = 17.0;
 
 vec4 disk(vec3 p, vec3 ray) {
     float r = length(p.xy);
@@ -588,13 +589,49 @@ vec4 disk(vec3 p, vec3 ray) {
     return vec4(heat * glow, clamp(density * 1.35, 0.0, 0.97));
 }
 
+vec3 withStar(vec3 p) { float a = u_time * 0.10, c = cos(a), s = sin(a); return vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); }
+float erfOf(float x) { x = clamp(x, -4.0, 4.0); return tanh(x * (1.128 + 0.10 * x * x)); }
+/** Gas between two places on the way of the light: one arm falls in, the other one flies off. Turns with the star. */
+vec4 streams(vec3 from, vec3 to, float dither) {
+    float dz = to.z - from.z, steep = clamp(abs(dz) * 2.0, 0.0, 1.0);
+    vec3 p = mix(from, to, mix(dither, clamp(-from.z / (abs(dz) < 1e-4 ? 1e-4 : dz), 0.0, 1.0), steep));
+    float r = length(p.xy), a = atan(p.y, p.x), t = r / STAR;
+    bool isInner = t < 1.0;
+    float way = isInner ? 2.5 * pow(1.0 - t, 1.25) : -1.55 * pow(t - 1.0, 0.72), turn = isInner ? 0.0 : 6.2831853;
+    float off = abs(a - way), off2 = abs(a - way - turn), wide = isInner ? 0.45 + 0.5 * (1.0 - t) : 0.50 + 1.5 * (t - 1.0);
+    off = min(off, off2) * r * (isInner ? 0.62 : 0.80);
+    if (off > wide * 3.0) return vec4(0.0);
+    float high = wide * 0.6, body = abs(dz) < 0.02 ? exp(-sq(p.z / high)) : 0.886 * high * abs(erfOf(to.z / high) - erfOf(from.z / high)) / abs(dz);
+    float threads = 0.25 + 1.5 * pow(fbm(vec3(off / wide * 3.0 * sign(a - way), r * (isInner ? 0.9 : 0.5) + u_time * (isInner ? 1.1 : -0.7), u_seed), 5), 1.6) * 1.8;
+    body *= exp(-sq(off / wide) * 1.4) * threads * length(to - from) * (isInner ? smoothstep(6.0, 9.5, r) : 1.0 - smoothstep(1.5, 2.45, t));
+    vec3 tint = isInner ? mix(vec3(1.0, 0.88, 0.70), vec3(1.0, 0.62, 0.28), smoothstep(0.55, 1.0, t)) : mix(vec3(1.0, 0.56, 0.24), vec3(0.75, 0.16, 0.10), smoothstep(1.0, 2.1, t));
+    return vec4(tint * body * (isInner ? 0.62 : 0.34), min(body * 0.40, 0.95));
+}
+/** The star, pulled long by the hole and spinning fast. rgb: light, a: share of the way between the places, or -1 */
+vec4 torn(vec3 from, vec3 to) {
+    const vec3 SIZE = vec3(2.15, 1.45, 1.10);
+    vec3 o = (from - vec3(STAR, 0.0, 0.0)) / SIZE, d = (to - from) / SIZE;
+    float a = dot(d, d), b = dot(o, d), under = b * b - a * (dot(o, o) - 1.0);
+    if (under < 0.0) return vec4(-1.0);
+    float t = (-b - sqrt(under)) / a;
+    if (t < 0.0 || t > 1.0) return vec4(-1.0);
+    vec3 n = o + d * t, ray = normalize(to - from);
+    float c = cos(u_time * 2.1), s = sin(u_time * 2.1), facing = max(-dot(normalize(n / SIZE), ray), 0.0);
+    vec3 q = vec3(c * n.x + s * n.y, c * n.y - s * n.x, n.z * 2.4); // bands, because it spins so fast
+    float boil = fbm(q * 4.0 + u_seed, 6), fire = pow(max(1.0 - abs(2.0 * fbm(q * 2.6 + 7.0, 5) - 1.0), 0.0), 5.0);
+    vec3 tint = mix(vec3(1.0, 0.60, 0.24), vec3(1.0, 0.86, 0.62), smoothstep(-0.2, 1.0, -n.x)); // hottest where the gas leaves
+    return vec4(tint * mix(tint, vec3(1.0), boil) * ((0.08 + 1.5 * boil * boil) * (0.30 + 0.8 * facing) + fire * 0.55 + pow(1.0 - facing, 3.0) * 0.35), t);
+}
+
 void main() {
     vec3 ray = normalize(rayAt(gl_FragCoord.xy));
+    float limit = u_feast > 0.0 ? 43.0 : 16.0;
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     mat3 axes = mat3(u_axisX, u_axisY, u_axisZ);
     vec3 position = -u_center * axes, velocity = ray * axes;
     float along = -dot(position, velocity), nearest = length(position + velocity * max(along, 0.0));
     if (nearest > REACH || (along < 0.0 && length(position) > REACH)) discard;
-    if (length(position) > 16.0) position += velocity * max(0.0, along - sqrt(max(0.0, 256.0 - min(nearest * nearest, 256.0))));
+    if (length(position) > limit) position += velocity * max(0.0, along - sqrt(max(0.0, limit * limit - min(nearest * nearest, limit * limit))));
 
     vec3 momentum = cross(position, velocity);
     float h2 = dot(momentum, momentum), through = 1.0, closest = 100.0;
@@ -603,11 +640,24 @@ void main() {
     for (int i = 0; i < 220; i++) {
         float r = length(position);
         if (r < 1.01) { captured = true; break; }
-        if (r > 16.5 && dot(position, velocity) > 0.0) break;
+        if (r > limit + 0.5 && dot(position, velocity) > 0.0) break;
         closest = min(closest, r);
         float dt = clamp(r * 0.075, 0.03, 1.2);
         velocity += -1.5 * h2 * position / pow(r, 5.0) * dt;
         vec3 next = position + velocity * dt;
+        if (u_feast > 0.0) {
+            vec3 a = withStar(position), b = withStar(next);
+            vec4 star = torn(a, b);
+            vec3 end = star.a >= 0.0 ? mix(a, b, star.a) : b;
+            // Along the plane of the gas a single look at it would leave a pattern
+            int parts = min(abs(a.z), abs(end.z)) < 1.6 && abs(end.z - a.z) < 0.6 ? 3 : 1;
+            for (int k = 0; k < parts; k++) {
+                vec4 gas = streams(mix(a, end, float(k) / float(parts)), mix(a, end, float(k + 1) / float(parts)), dither);
+                light += through * gas.rgb;
+                through *= 1.0 - gas.a;
+            }
+            if (star.a >= 0.0) { light += through * star.rgb; through = 0.0; break; }
+        }
         if (position.z * next.z < 0.0) {
             vec3 hit = mix(position, next, position.z / (position.z - next.z));
             vec4 gas = disk(hit, normalize(velocity));

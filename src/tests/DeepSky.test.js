@@ -4,6 +4,7 @@ import { DEEP_SKY_OBJECTS } from '../data/ConstellationData.js';
 import { direction, dot, length } from '../utils/Vector.js';
 
 const named = name => DEEP_SKY_OBJECTS.find(object => object.name.startsWith(name));
+const isWonder = ({ type }) => ['pulsar', 'binary', 'spinner'].includes(type); // drawn by WonderRenderer
 const nebulae = DEEP_SKY_OBJECTS.filter(({ type }) => type === 'nebula' || type === 'dark');
 
 describe('nebulae, galaxies and clusters with depth', () => {
@@ -11,7 +12,7 @@ describe('nebulae, galaxies and clusters with depth', () => {
         expect(nebulae.length).toBeGreaterThan(15);
         for (const nebula of nebulae) {
             const look = lookOf(nebula);
-            expect(['gas', 'shell', 'remnant', 'dark']).toContain(look.form);
+            expect(['gas', 'shell', 'remnant', 'dark', 'lobes', 'pinwheel', 'rings', 'cradle']).toContain(look.form);
             expect(look.stretch).toHaveLength(3);
             expect(look.colors.flat().every(Number.isFinite)).toBe(true);
             expect(look.colors.flat()).toHaveLength(9);
@@ -82,7 +83,7 @@ describe('nebulae, galaxies and clusters with depth', () => {
     });
 
     test('galaxies and clusters have a look that is complete', () => {
-        const others = DEEP_SKY_OBJECTS.filter(object => !nebulae.includes(object));
+        const others = DEEP_SKY_OBJECTS.filter(object => !nebulae.includes(object) && !isWonder(object));
         expect(others.length).toBeGreaterThan(20);
         const renderer = Object.create(DeepSkyRenderer.prototype);
         const common = { u_focal: 800, u_resolution: [1000, 800] };
@@ -119,7 +120,7 @@ describe('nebulae, galaxies and clusters with depth', () => {
                 expect(Math.abs(stars[i])).toBeLessThan(1.3);
                 expect(stars[i + 3]).toBeGreaterThan(0);
                 expect(stars[i + 4]).toBeGreaterThanOrEqual(0);
-                expect(stars[i + 4]).toBeLessThanOrEqual(1);
+                expect(stars[i + 4] <= 1 || stars[i + 4] === 2).toBe(true); // 2: glowing gas
             }
         }
     });

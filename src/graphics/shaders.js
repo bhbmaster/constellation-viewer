@@ -397,6 +397,17 @@ void main() {
         light = vec3(0.35, 0.50, 1.0) * exp(-r * r * 2.6) * 0.16 * (0.5 + fbm(vec3(p * 3.0, u_seed), 4));
         light += mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.80, 0.55), step(0.82, hash(vec3(floor(p * 4.0), u_seed))))
             * (starLayer(p, 4.0, 0.95, 1.6) * 1.9 + starLayer(p, 9.0, 0.55, 2.2));
+    } else if (u_kind == 6) { // Neutron star with two beams that sweep around
+        float turn = u_angle + u_time * 0.9, c = cos(turn), s = sin(turn);
+        vec2 q = vec2(c * p.x + s * p.y, (c * p.y - s * p.x));
+        float beam = exp(-sq(q.y / (0.035 + 0.13 * abs(q.x)))) * exp(-abs(q.x) * 1.5);
+        light = vec3(0.35, 0.58, 1.0) * beam * 1.1 * detail + vec3(0.62, 0.78, 1.0) * (exp(-r * r * 160.0) * 2.4 + exp(-r * 6.5) * 0.35);
+    } else if (u_kind == 7) { // Two stars that circle each other
+        float turn = u_time * 0.8 + u_seed;
+        vec2 at = vec2(cos(turn), 0.45 * sin(turn)) * 0.36;
+        float a = length(p - at), b = length(p + at * 0.9), size = 0.17;
+        light = vec3(0.55, 0.74, 1.0) * ((1.0 - smoothstep(size * 0.7, size, a)) * 1.1 + exp(-a * 7.0) * 0.55);
+        light += vec3(1.0, 0.72, 0.42) * ((1.0 - smoothstep(size * 0.7, size, b)) * 1.1 + exp(-b * 7.0) * 0.55);
     } else { // Dark nebula hides what is behind it
         float dust = fbm(vec3(p * 1.8, u_seed) + fbm(vec3(p * 2.4, u_seed + 3.0), 4), 6);
         alpha = exp(-r * r * 1.7) * smoothstep(0.30, 0.62, dust + 0.15) * 0.92 * fade;

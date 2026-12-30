@@ -19,6 +19,7 @@ import { setupSettings } from './Settings.js';
 import { LINK_OPTIONS } from '../utils/ViewLink.js';
 import { altitudeOf, azimuthOf, nameOfWind, sightLine, standOn } from '../utils/Horizon.js';
 import { PLACED_DEEP_SKY } from '../data/Distances.js';
+import { SPINNING_STARS } from '../data/Wonders.js';
 import { dragThreshold, listenForGestures, pick, readKey, readModifiers, readWheel } from '../utils/Pointing.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { add, direction, dot, length, mix, scale, subtract, toSky } from '../utils/Vector.js';
@@ -27,11 +28,13 @@ import { BLACK_HOLES, CONSTELLATIONS, DEEP_SKY_OBJECTS, STARS } from '../data/Co
 const TIME_UNITS = ['Year', 'Month', 'Day', 'Hour', 'Minute', 'Second'];
 const MOVING_TYPES = ['sun', 'moon', 'planet'];
 const TYPE_NAMES = {
-    globular: 'globular cluster', open: 'open cluster', dark: 'dark nebula', blackhole: 'black hole'
+    globular: 'globular cluster', open: 'open cluster', dark: 'dark nebula', blackhole: 'black hole',
+    pulsar: 'neutron star', binary: 'double star', spinner: 'spinning star'
 };
 const FONT = '"Avenir Next", "Segoe UI", Inter, system-ui, sans-serif';
 const ORBIT_REFRESH = 10 * 60 * 1000; // orbits change so slowly that one shape serves for this long (ms)
 const AMBIENT_INTERVAL = 1000 / 31; // ms between frames when only stars twinkle
+const MAPPED_DEEP_SKY = DEEP_SKY_OBJECTS.filter(({ spaceOnly }) => !spaceOnly); // the rest stands in the same place as something else
 
 /** Whether a key press belongs to the focused part of the page rather than to the map */
 function belongsToPage(target, key) {
@@ -651,7 +654,7 @@ export class StarMap {
                 object.name || 'Unnamed star',
                 object.type !== object.name.toLowerCase() && [TYPE_NAMES[object.type] ?? object.type, object.constellation && `in ${object.constellation}`]
                     .filter(Boolean).join(' '),
-                object.note,
+                object.note ?? (object.type === 'star' && SPINNING_STARS[object.name]?.note),
                 magnitude !== undefined && !MOVING_TYPES.includes(object.type) && `Magnitude ${magnitude.toFixed(1)}`,
                 position && CoordinateUtils.format(position.ra, position.dec)
             ].filter(Boolean).join('\n');
@@ -802,7 +805,7 @@ export class StarMap {
 
     /** Whether the sky map itself draws an object */
     isOnMap(object) {
-        return 'ra' in object ? object.name !== 'Milky Way' : object.name in BODIES;
+        return 'ra' in object ? object.name !== 'Milky Way' && !object.spaceOnly : object.name in BODIES;
     }
 
     /** Fly to a place from the menu: through space where possible, otherwise on the map */
@@ -882,9 +885,7 @@ export class StarMap {
     /** Remember what is on the screen. Returns a function that brings it back. */
     keepView() {
         const { currentDate, isLive, viewCenter, zoom, selectedObject, followingObject, space, showHorizon } = this;
-        const { position, rotation } = space.camera;
-        const center = space.active && space.anchor ? space.body(space.anchor).position : [0, 0, 0];
-        const place = space.active && !space.telescope ? { position: subtract(position, center), rotation, anchor: space.anchor } : null;
+        const place = space.active && !space.telescope ? space.describePlace() : null;
         const { target } = space;
         return () => {
             this.stopPlayback();
@@ -1156,7 +1157,7 @@ export class StarMap {
     findObjects() {
         const { arsenal } = this;
         const stars = STARS;
-        if (!arsenal.isDamaged) return { stars, deepSky: DEEP_SKY_OBJECTS, blackHoles: BLACK_HOLES };
+        if (!arsenal.isDamaged) return { stars, deepSky: MAPPED_DEEP_SKY, blackHoles: BLACK_HOLES };
         const eye = arsenal.eye();
         const years = this.years();
         const far = ({ ra, dec, lightYears }) => scale(direction(ra, dec), lightYears * LIGHT_YEAR);
@@ -1167,7 +1168,7 @@ export class StarMap {
                 return [arsenal.twists.length ? { ...entry.star, ...toSky(position) } : entry.star];
             }),
             deepSky: [
-                ...PLACED_DEEP_SKY.filter(object => arsenal.shows(object, far(object), eye)),
+                ...PLACED_DEEP_SKY.filter(object => !object.spaceOnly && arsenal.shows(object, far(object), eye)),
                 // Not when Earth itself is in the middle of it
                 ...arsenal.clouds.filter(cloud => length(subtract(cloud.position, eye)) > cloud.radius && arsenal.shows(cloud, cloud.position, eye))
             ],

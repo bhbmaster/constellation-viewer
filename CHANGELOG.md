@@ -5,6 +5,26 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.0] - 2026-12-30
+
+### Added
+- **Fly into a galaxy.** The fog of its disk opens into single stars as you get close. Red, violet and dark nebulae and star clusters come up ahead, and close behind you. This works in every spiral galaxy, and in the Milky Way
+- **Neutron stars:** the Crab Pulsar inside its nebula, the Vela Pulsar, the first pulsar ever found, the fastest one, a magnetar, two pulsars around each other and the Black Widow, which burns its companion away
+- **Stars that race and spin:** pairs so close that they touch, two white dwarfs with an orbit of five minutes, and VFTS 102, one of the fastest spinning stars known. Achernar, Regulus, Altair and Vega are flattened by their spin
+- **Black holes at dinner:** Cygnus X-1, V404 Cygni, SS 433 and MAXI J1820+070 pull gas off a star next to them. AT2019qiz tears one apart. The first double-click shows the pair, the next one dives down to the hole
+- **Jets** from M87*, the quasar 3C 273, Centaurus A, SS 433 and a newborn star
+- Eta Carinae and its two bubbles, the spiral of WR 104, the rings of supernova 1987A, Cassiopeia A and the Cat's Eye Nebula
+- A tour with 12 stops, **The wild side of space**
+- Search for "neutron star", "pulsar" or "double star", or look under **Places to visit**
+
+### Changed
+- You fly slower inside a galaxy, so there is time to look around
+
+### Fixed
+- A link to a place right next to a small object far away brings you back to exactly that place
+
+The new objects follow measurements and models. Fast ones turn in slow motion, and nobody has seen most of them up close.
+
 ## [3.11.0] - 2026-12-26
 
 ### Added

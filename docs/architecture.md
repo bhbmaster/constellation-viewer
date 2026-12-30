@@ -51,7 +51,7 @@ flowchart TD
 1. [main.js](../src/main.js) creates one StarMap and connects the panels, audio, player and challenges. For debugging, the browser console exposes `window.starMap`, `window.player` and `window.challenges`.
 2. SearchBox asks ObjectSearch to rank names and designations. Selecting Saturn supplies an identity. [SolarSystem](../src/components/SolarSystem.js) calculates Saturn’s position for the simulated date.
 3. StarMap tracks selection, following and zoom. On the sky map, [CoordinateUtils](../src/utils/CoordinateUtils.js) projects right ascension and declination to pixels. In flight, [SpaceView](../src/space/SpaceView.js) uses [SpaceCamera](../src/space/SpaceCamera.js) and positions in astronomical units.
-4. [SkyRenderer](../src/graphics/SkyRenderer.js) and [SpaceRenderer](../src/graphics/SpaceRenderer.js) draw the scene. [BodyRenderer](../src/graphics/BodyRenderer.js) handles planets and moons. StarMap draws labels and selection marks over the scene. The HTML controls remain separate from both canvases.
+4. [SkyRenderer](../src/graphics/SkyRenderer.js) and [SpaceRenderer](../src/graphics/SpaceRenderer.js) draw the scene. [BodyRenderer](../src/graphics/BodyRenderer.js) handles planets and moons, [DeepSkyRenderer](../src/graphics/DeepSkyRenderer.js) nebulae and galaxies, and [WonderRenderer](../src/graphics/WonderRenderer.js) neutron stars, close pairs and jets. StarMap draws labels and selection marks over the scene. The HTML controls remain separate from both canvases.
 
 For a new weapon, follow the event from WeaponPanel through [Arsenal](../src/space/Arsenal.js) to the [weapon shaders](../src/graphics/weaponShaders.js). Keep hit tests and drawing consistent so an object hidden by an effect cannot still be selected in its old position.
 
@@ -59,7 +59,7 @@ For a new weapon, follow the event from WeaponPanel through [Arsenal](../src/spa
 
 | Data | Storage and update path |
 | --- | --- |
-| Bright stars and all 88 constellation figures | [SkyCatalog.js](../src/data/SkyCatalog.js) holds 1,627 bright stars. [ConstellationData.js](../src/data/ConstellationData.js) expands names and adds deep-sky objects and black holes. |
+| Bright stars and all 88 constellation figures | [SkyCatalog.js](../src/data/SkyCatalog.js) holds 1,627 bright stars. [ConstellationData.js](../src/data/ConstellationData.js) expands names and adds deep-sky objects and black holes. [Wonders.js](../src/data/Wonders.js) describes neutron stars, close pairs and jets. |
 | Faint stars | [faint-stars.bin](../src/data/faint-stars.bin) holds 39,784 records of 12 bytes each. SkyRenderer fetches it separately. [StarMotion](../src/data/StarMotion.js) converts proper motion into position changes. |
 | Planets, moons and deep sky | [EphemerisTerms](../src/data/EphemerisTerms.js), [MoonOrbits](../src/data/MoonOrbits.js) and [Distances](../src/data/Distances.js) supply orbital terms and approximate sizes and distances. Surface images live in [textures](../src/textures/). |
 | Satellite orbits | [Satellites](../src/space/Satellites.js) downloads orbital elements from CelesTrak and caches CSV data in browser Cache Storage. [Sgp4](../src/space/Sgp4.js) computes positions. Old orbital elements lose accuracy. |

@@ -1,16 +1,19 @@
 // Nebulae, other galaxies and star clusters with real depth: from every side they look different, and the camera can
 // fly through them. The block of clouds that shapes them is the one of GalaxyRenderer.
 import { STAR_FRAGMENT } from './shaders.js';
-import { CLUSTER_GLOW, CLUSTER_STARS, DISK_STARS, DISK_VOLUME } from './clusterShaders.js';
+import { CLUSTER_GLOW, CLUSTER_STARS, DISK_STARS, DISK_VOLUME, FIELD_STARS } from './clusterShaders.js';
 import { BOX_VERTEX, NEBULA_SMOOTH, NEBULA_STARS, NEBULA_VOLUME, REACH } from './nebulaShaders.js';
 import { intoAxes } from './BodyRenderer.js';
+import { drawBlocks } from './fieldBlocks.js';
 import { lookOf, seedOf } from './deepSkyShapes.js';
-import { cross, direction, length, normalize, scale } from '../utils/Vector.js';
+import { thingsNear } from './galaxyThings.js';
+import { add, cross, direction, dot, length, normalize, scale, smoothstep } from '../utils/Vector.js';
 
-const GAS_FORMS = { gas: 0, shell: 1, remnant: 2, dark: 3, veiled: 0 };
+const GAS_FORMS = { gas: 0, shell: 1, remnant: 2, dark: 3, veiled: 0, lobes: 4, pinwheel: 5, rings: 6, cradle: 7 }; // see NEBULA_VOLUME
 const SISTERS = 2400; // stars to choose from for open clusters
 const RESOLUTION = 0.5; // soft light needs fewer pixels than the rest
 const MOST_PIXELS = 900000; // in the picture of the gas, for large windows
+const FIELD = { sizes: [0.11, 0.055, 0.0275, 0.0138, 0.0069, 0.0034], cells: 14, each: 10, height: 0.16 }; // see fieldStars
 const STARS_FROM = 14; // px radius of an object above which its own stars show
 
 /**
@@ -91,7 +94,7 @@ export const scatterSisters = count => scatter(count, 5077, random => [
     0.14 + 4.5 * Math.pow(random(), 9), random() < 0.85 ? 0.2 * random() : 0.7 + 0.3 * random()
 ]);
 
-/** Stars in the disk of a galaxy: [distance from the middle, angle to the nearest arm, height, brightness, warmth] each */
+/** Stars in the disk of a galaxy: [distance from the middle, angle to the nearest arm, height, brightness, warmth or 2 for glowing gas] each */
 export function scatterDisk(count) {
     const random = createRandom(3141);
     const bell = () => (random() + random() + random() - 1.5) / 1.5;
@@ -100,7 +103,7 @@ export function scatterDisk(count) {
         const reach = Math.min(1.25, 0.05 - Math.log(1 - random() * 0.97) * 0.33);
         data.set([
             reach, bell() * Math.PI / 2, bell() * 0.035,
-            0.05 + 0.60 * Math.pow(random(), 9), Math.min(1, random() * 0.5 + Math.exp(-reach * 4))
+            (0.016 + 0.60 * Math.pow(random(), 7)) * (0.35 + 0.65 * Math.min(1, reach * 3)), random() < 0.03 ? 2 : Math.min(1, random() * 0.6 + Math.exp(-reach * 4))
         ], i * 5);
     }
     return data;
@@ -121,11 +124,12 @@ export class DeepSkyRenderer {
             glow: sky.createProgram(BOX_VERTEX, CLUSTER_GLOW),
             youngStars: sky.createProgram(NEBULA_STARS, STAR_FRAGMENT),
             diskStars: sky.createProgram(DISK_STARS, STAR_FRAGMENT),
-            clusterStars: sky.createProgram(CLUSTER_STARS, STAR_FRAGMENT)
+            clusterStars: sky.createProgram(CLUSTER_STARS, STAR_FRAGMENT),
+            fieldStars: sky.createProgram(FIELD_STARS, STAR_FRAGMENT)
         };
         this.stars = {
             young: this.createStars(scatterYoungStars(240)), old: this.createStars(scatterOldStars(9000)),
-            sisters: this.createStars(scatterSisters(SISTERS)), disk: this.createStars(scatterDisk(9000))
+            sisters: this.createStars(scatterSisters(SISTERS)), disk: this.createStars(scatterDisk(36000))
         };
         this.target = null;
     }
@@ -155,7 +159,11 @@ export class DeepSkyRenderer {
         const { sky, programs } = this;
         const { gl } = sky;
         const { width, height } = sky.scene;
-        const visible = items.map(item => this.describe(item, common, axes, ratio)).filter(Boolean);
+        const visible = items.flatMap((item) => {
+            const thing = this.describe(item, common, axes, ratio);
+            // What is inside a galaxy covers its fog
+            return thing ? [thing, ...this.enter(item, thing).map(part => this.describe(part, common, axes, ratio)).filter(Boolean)] : [];
+        });
         if (!visible.length) return;
 
         const shrink = Math.min(RESOLUTION, Math.sqrt(MOST_PIXELS / (width * height)));
@@ -183,12 +191,41 @@ export class DeepSkyRenderer {
             u_image: 1, u_resolution: [width, height], u_box: [edge(0, Math.min), edge(1, Math.min), edge(2, Math.max), edge(3, Math.max)]
         });
 
-        for (const { stars, values } of visible) {
+        for (const { stars, values, from } of visible) {
+            if (from) this.drawField(values, from);
             if (!stars) continue;
             sky.use(programs[stars.program], values);
             gl.bindVertexArray(this.stars[stars.from]);
             gl.drawArrays(gl.POINTS, stars.first ?? 0, stars.count);
         }
+    }
+
+    /** Single stars around a camera in the disk of a galaxy. from: the camera in its axes, in its radii */
+    drawField(values, from) {
+        const { sky } = this;
+        const { gl } = sky;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_3D, this.clouds);
+        gl.bindVertexArray(sky.emptyArray);
+        drawBlocks(sky, this.programs.fieldStars, values, from, FIELD);
+    }
+
+    /** Nebulae and clusters around a camera inside a galaxy, the farthest first. Remembers in `thing` where the camera is. */
+    enter({ object, center }, thing) {
+        const { values } = thing;
+        if (thing.program !== 'disk') return [];
+        const own = [values.u_axisX, values.u_axisY, values.u_axisZ];
+        const from = own.map(axis => -dot(axis, values.u_center));
+        if (length(from) > 1.7) return [];
+        thing.from = from;
+        const depth = Math.exp(-Math.abs(from[2]) / 0.12) * (1 - smoothstep(0.7, 1.4, length(from)));
+        values.u_exposure *= 1 - 0.45 * depth;
+        const look = lookOf(object);
+        const place = at => at.reduce((sum, value, i) => add(sum, scale(own[i], value * object.radius)), center);
+        return thingsNear(from, { wind: look.wind, turn: values.u_turn, arms: look.arms, young: look.young })
+            .map(({ at, radius, seed, fade, look: shape }) => ({
+                object: { seed, fade: fade * (object.fade ?? 1), radius: radius * object.radius, look: shape }, center: place(at)
+            })).reverse();
     }
 
     /** What the programs need to know about one object, or null when it is not in view */
@@ -218,7 +255,7 @@ export class DeepSkyRenderer {
 
         if (look.form === 'disk') {
             Object.assign(values, {
-                u_steps: steps(38), u_arms: look.arms, u_wind: look.wind, u_turn: seed, u_bulge: look.bulge, u_ring: look.ring,
+                u_steps: steps(58), u_arms: look.arms, u_wind: look.wind, u_turn: seed, u_bulge: look.bulge, u_ring: look.ring,
                 u_dust: look.dust, u_plume: look.plume, u_young: look.young, u_partner: look.partner
             });
             return { program: 'disk', values, stars: count && { program: 'diskStars', from: 'disk', count } };
@@ -228,7 +265,7 @@ export class DeepSkyRenderer {
             return { program: 'glow', values, stars: count && (look.form === 'open' ? sisters : { program: 'clusterStars', from: 'old', count }) };
         }
         Object.assign(values, {
-            u_form: GAS_FORMS[look.form], u_steps: steps(52), u_stretch: look.stretch, u_hollow: look.hollow, u_dust: look.dust,
+            u_form: GAS_FORMS[look.form], u_steps: steps(look.steps ?? 52), u_stretch: look.stretch, u_hollow: look.hollow, u_dust: look.dust,
             u_core: look.core, u_glow: look.glow, u_inner, u_outer, u_edge, u_split: look.split ?? 0, u_shine: look.shine ?? 1
         });
         return { program: 'volume', values, stars: count && (look.form === 'veiled' ? sisters : { program: 'youngStars', from: 'young', count }) };
