@@ -181,7 +181,29 @@ describe('Room for the panels', () => {
         }
     });
 
-    test('small screens show the date and the steps on request', () => {
+    test('calendar height changes reach the info panel after resize notifications finish', () => {
+        let resized;
+        const previous = window.ResizeObserver;
+        window.ResizeObserver = class {
+            constructor(callback) { resized = callback; }
+            observe() {}
+        };
+        const style = document.body.style;
+        try {
+            new Explore(starMap);
+            const controls = document.querySelector('.time-controls');
+            jest.spyOn(controls, 'offsetHeight', 'get').mockReturnValue(352);
+            resized();
+            expect(style.getPropertyValue('--time-height')).toBe('');
+            jest.advanceTimersByTime(20);
+            expect(style.getPropertyValue('--time-height')).toBe('352px');
+        } finally {
+            window.ResizeObserver = previous;
+            style.removeProperty('--time-height');
+        }
+    });
+
+    test('the date and step controls open and fold on request', () => {
         new Explore(starMap);
         const controls = document.querySelector('.time-controls');
         click('moreTime');
