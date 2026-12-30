@@ -36,6 +36,22 @@ describe('ObjectSearch', () => {
         expect(results.indexOf('Regulus')).toBeGreaterThan(1);
     });
 
+    test('matches catalog numbers ahead of brighter objects with the same prefix', () => {
+        expect(names('M1')[0]).toBe('M1 (Crab Nebula)');
+        expect(names('Messier 3')[0]).toBe('M3 (Canes Venatici)');
+        expect(names('M 31')[0]).toBe('M31 (Andromeda Galaxy)');
+        expect(names('NGC6543')[0]).toBe(names('Cat’s Eye')[0]);
+        expect(names('VFTS102')[0]).toBe('VFTS 102 (flattened star)');
+    });
+
+    test('finds the places and effects available in flight', () => {
+        expect(names('milky way')).toEqual(['Milky Way']);
+        expect(names('spinning star')).toContain('Vega');
+        expect(names('quasar')).toContain('3C 273');
+        expect(names('jets')).toEqual(expect.arrayContaining(['M87*', 'Centaurus A', 'HH 212 (newborn star)']));
+        expect(names('binary star')).toContain('W Ursae Majoris');
+    });
+
     test('lists brighter objects first among equal matches', () => {
         const stars = search.search('lyra').filter(item => item.type === 'star');
         const magnitudes = stars.map(star => star.magnitude);

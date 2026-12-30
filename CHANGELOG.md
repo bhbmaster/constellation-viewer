@@ -5,6 +5,23 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.13.0] - 2026-12-30
+
+### Added
+- Select an object and open **Details** or press **I**. Explore measurements, discovery notes, scientific references and links to photographs where available.
+- All 41,411 catalog stars have a Hipparcos ID. Profiles load on demand and label estimates separately. The planet lists include 595 records from the NASA Exoplanet Archive.
+- Search for a HIP or HD number, such as `HIP 32349` or `HD 62509`. On the WebGL 2 map, zoom to 4× or closer to pick faint stars directly.
+
+### Changed
+- **Find & fly** shows context for each result and supports keyboard navigation. Exact catalog names such as M1 come first.
+- The calendar and time steps fold behind **Date**. On small screens, the selected object's story moves into **Details** to leave more room for the sky.
+- Jets render within their projected area. Free flight slows among the stars in the Milky Way's disk.
+
+### Fixed
+- Shared views preserve faint stars, unnamed stars and stars with duplicate names, including close-up camera positions.
+- Fixed jumps near pulsars, collisions with orbiting companions, zooming at a galaxy's center and flight hints that lingered after a change of destination.
+- Kept selection controls within reach on short screens. Corrected binary separation labels and excluded companion measurements from primary-star profiles.
+
 ## [3.12.0] - 2026-12-30
 
 ### Added

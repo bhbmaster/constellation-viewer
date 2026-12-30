@@ -71,7 +71,7 @@ export class SkyRenderer {
             this.onChange();
         });
         this.start();
-        this.loadFaintStars();
+        this.faintReady = this.loadFaintStars();
     }
 
     start() {
@@ -208,7 +208,22 @@ export class SkyRenderer {
             gl.vertexAttribPointer(slot, size, gl.FLOAT, false, STAR_VALUES * 4, offset * 4);
         });
         gl.bindVertexArray(null);
-        return { array, count };
+        return { array, count, data };
+    }
+
+    /** Test the same moving positions used by the shader, projecting only nearby stars. */
+    *faintNear(toward, limit, years) {
+        const { data, count } = this.faintBuffer;
+        for (let index = 0; index < count; index++) {
+            const i = index * STAR_VALUES;
+            const x = data[i] + years * data[i + 5];
+            const y = data[i + 1] + years * data[i + 6];
+            const z = data[i + 2] + years * data[i + 7];
+            const dot = toward[0] * x + toward[1] * y + toward[2] * z;
+            if (dot > 0 && dot * dot >= limit * limit * (x * x + y * y + z * z)) {
+                yield { index, position: [x, y, z] };
+            }
+        }
     }
 
     /** Fetch the stars that are too faint to name. The map works without them. */

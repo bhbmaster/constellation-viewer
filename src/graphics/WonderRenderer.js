@@ -1,5 +1,4 @@
 // Draws neutron stars, close pairs of stars and jets: see Wonders.js for what they are and wonderShaders.js for how they look
-import { FULLSCREEN_VERTEX } from './shaders.js';
 import { BOX_VERTEX } from './nebulaShaders.js';
 import { JET, PAIR, PULSAR } from './wonderShaders.js';
 import { intoAxes } from './BodyRenderer.js';
@@ -55,10 +54,7 @@ export class WonderRenderer {
 
     /** Programs are only made when the first object of a kind comes close, because that takes a moment */
     program(name) {
-        this.programs[name] ??= {
-            pulsar: () => this.sky.createProgram(BOX_VERTEX, PULSAR), pair: () => this.sky.createProgram(BOX_VERTEX, PAIR),
-            jet: () => this.sky.createProgram(FULLSCREEN_VERTEX, JET)
-        }[name]();
+        this.programs[name] ??= this.sky.createProgram(BOX_VERTEX, { pulsar: PULSAR, pair: PAIR, jet: JET }[name]);
         return this.programs[name];
     }
 
@@ -69,6 +65,7 @@ export class WonderRenderer {
      * @param {number} ratio - Pixels for each CSS pixel
      */
     draw(items, common, ratio) {
+        if (!items.length) return;
         const { sky } = this;
         const { gl } = sky;
         const { width, height } = sky.scene;
@@ -81,8 +78,17 @@ export class WonderRenderer {
         const large = items.filter(({ program }) => program);
         if (!large.length) return;
 
-        // Photos may take longer
-        const shrink = Math.min(1, Math.sqrt(PIXELS * (sky.isExact ? 5 : 1) / (width * height)) * sky.quality);
+        // Count pixels inside the projected boxes. A small jet in a large window can
+        // go straight onto the scene without clearing and copying a second image.
+        const area = large.reduce((sum, { values: { u_box: [left, bottom, right, top] } }) =>
+            sum + (right - left) * (top - bottom) * 0.25, 0);
+        const budget = PIXELS * (sky.isExact ? 5 : 1) * sky.quality ** 2;
+        if (width * height * Math.min(1, area) <= budget) {
+            for (const { program, values } of large) sky.drawSprite(this.program(program), { ...common, ...values });
+            return;
+        }
+        // Keep the smaller framebuffer size stable while the camera moves.
+        const shrink = Math.sqrt(budget / (width * height));
         const size = [width, height].map(value => Math.max(2, Math.round(value * shrink)));
         if (this.target?.width !== size[0] || this.target?.height !== size[1]) {
             sky.deleteTarget(this.target);
@@ -93,8 +99,7 @@ export class WonderRenderer {
         gl.clear(gl.COLOR_BUFFER_BIT);
         for (const { program, values } of large) {
             const uniforms = { ...common, ...values, u_resolution: size, u_focal: common.u_focal * shrink };
-            if (program === 'jet') sky.drawFullscreen(this.target, this.program(program), uniforms);
-            else sky.drawSprite(this.program(program), uniforms);
+            sky.drawSprite(this.program(program), uniforms);
         }
         sky.bindTarget(sky.scene);
         sky.bindTexture(1, this.target);
@@ -178,11 +183,17 @@ export class WonderRenderer {
      * @param {Object} source - {center: in camera axes (AU), axis: in camera axes, radius: of what they come from (AU), seed}
      */
     jets(jets, { center, axis, radius, seed, fade = 1 }, common) {
-        const distance = length(center);
+        // Clouds can be flown through, including the exact center of their jets.
+        const base = (jets.root ?? 2.2) * radius;
+        const distance = Math.max(length(center), base);
         const reach = jets.length * LIGHT_YEAR / distance;
         if (reach * common.u_focal < 6 || fade <= 0) return [];
-        // Behind us, and too short to reach into the view
-        if (center[2] < 0 && reach < 1) return [];
+        const root = Math.max(base / distance, Math.min(1e-5, reach * 1e-3));
+        // Enclose both cones, including the swing and the bow shocks (see JET).
+        const end = reach * 1.12;
+        const wide = end * (jets.spread * 2.2 + (jets.swing ?? 0) * 1.15) + root * 2.2;
+        const box = this.findBox(center, Math.hypot(end, wide) * distance, common);
+        if (!box) return [];
         const side = Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
         const x = scale(add(side, scale(axis, -dot(side, axis))), 1 / Math.sqrt(1 - dot(side, axis) ** 2));
         const y = [axis[1] * x[2] - axis[2] * x[1], axis[2] * x[0] - axis[0] * x[2], axis[0] * x[1] - axis[1] * x[0]];
@@ -190,7 +201,7 @@ export class WonderRenderer {
             program: 'jet',
             values: {
                 u_fade: fade, u_seed: seed, u_center: scale(center, 1 / distance), u_axisX: x, u_axisY: y, u_axisZ: axis,
-                u_jetTint: jets.tint, u_jetEnd: jets.end, u_length: reach, u_root: Math.max((jets.root ?? 2.2) * radius / distance, Math.min(1e-5, reach * 1e-3)),
+                u_box: box, u_jetTint: jets.tint, u_jetEnd: jets.end, u_length: reach, u_root: root,
                 u_spread: jets.spread, u_pace: jets.pace, u_scale: Math.log(distance / LIGHT_YEAR), u_shadow: (jets.shadow ?? 2.6) * radius / distance,
                 u_head: jets.head ?? 0, u_swing: jets.swing ? [jets.swing, jets.turns * 2 * Math.PI] : [0, 0], u_power: jets.power
             }

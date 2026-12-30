@@ -3,9 +3,12 @@ import { addGraphics, closePage, openPage, pointer } from './page.js';
 import { BLACK_HOLES } from '../data/ConstellationData.js';
 import { findMovingStar } from '../data/StarMotion.js';
 import { SpaceCamera } from '../space/SpaceCamera.js';
-import { HOLES } from '../space/SpaceView.js';
+import { CLOUDS, HOLES } from '../space/SpaceView.js';
+import { GALAXY_CENTER, GALAXY_POLE } from '../graphics/GalaxyRenderer.js';
+import { companionAt } from '../graphics/WonderRenderer.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
-import { angleBetween, dot, length, normalize, scale, subtract } from '../utils/Vector.js';
+import { LIGHT_YEAR } from '../utils/Units.js';
+import { add, angleBetween, dot, length, normalize, scale, subtract } from '../utils/Vector.js';
 
 const HOUR = 3600000;
 const YEAR = 365.25 * 24 * HOUR;
@@ -42,7 +45,37 @@ const passTime = (ms) => {
 const distanceTo = object => length(space.camera.toward(space.locate(object).position));
 const find = name => starMap.findObject({ type: 'star', name });
 
+test('a flight hint belongs only to its destination and cannot erase a later notice', () => {
+    const notice = document.getElementById('notice');
+    jump(find('Sirius'));
+    jump(starMap.findObject({ name: 'SS 433', type: 'blackhole' }));
+    expect(notice.textContent).toContain('SS 433');
+    jump(starMap.findObject({ name: 'Crab Pulsar', type: 'pulsar' }));
+    expect(notice.textContent).toBe('');
+    jump(starMap.findObject({ name: 'SS 433', type: 'blackhole' }));
+    starMap.showNotice('New message');
+    space.leave();
+    expect(notice.textContent).toBe('New message');
+});
+
 describe('stars', () => {
+    test('a faint star stays visible and selectable up close, even after releasing the camera', () => {
+        const faint = { type: 'star', name: 'Faint star', faintIndex: 0, ra: 0.1, dec: 46, bv: 0.41,
+            mag: 5.02, parallax: 2.66, motionRa: 5, motionDec: 0 };
+        jump(faint);
+        const distance = distanceTo(faint);
+        passTime(300 * YEAR);
+        expect(distanceTo(faint) / distance).toBeCloseTo(1, 5);
+        space.release();
+        starMap.selectObject(null);
+        space.render();
+        const [view] = starMap.sky.drawSpace.mock.calls.at(-1);
+        expect(view.bodies.some(body => body.star?.faintIndex === 0)).toBe(true);
+        expect(space.findObjectAt(800, 600)).toMatchObject({ type: 'star', faintIndex: 0 });
+        expect(space.nearest.star).toMatchObject({ faintIndex: 0 });
+        expect(space.describePlace().anchor).toBe('faint:0');
+    });
+
     test('blowing up the star we circle leaves the view where it is', () => {
         const star = find('Betelgeuse');
         jump(star);
@@ -110,6 +143,31 @@ describe('stars', () => {
 });
 
 describe('small black holes far away', () => {
+    test('a short flight between two positions that round to the same coordinate keeps its precision', () => {
+        const camera = new SpaceCamera();
+        const place = [2 ** 31, 0, 0];
+        const unit = 1e-7;
+        camera.standAt(place, [unit, 0, 0]);
+        const duration = camera.flyTo({
+            getPlace: () => place, getOffset: () => [2 * unit, 0, 0], getWay: () => camera.toward(place),
+            up: [0, 1, 0], room: unit, goalRoom: unit
+        });
+        camera.stepFlight(duration / 2);
+        expect(length(camera.toward(place)) / unit).toBeCloseTo(1.5, 9);
+        camera.stepFlight(duration / 2);
+        expect(length(camera.toward(place)) / unit).toBeCloseTo(2, 9);
+    });
+
+    test('a companion that sweeps over a stationary observer keeps the camera outside its surface', () => {
+        const pair = HOLES.find(({ name }) => name === 'Cygnus X-1');
+        const time = 15;
+        const { way, radius } = companionAt(pair, time);
+        space.enter();
+        space.camera.standAt(pair.position, add(way, [radius * 0.1, 0, 0]));
+        space.render(time * 1000);
+        expect(length(space.camera.toward(add(pair.position, way)))).toBeGreaterThan(radius);
+    });
+
     test.each(['V404 Cygni', 'Cygnus X-1', 'Gaia BH1'])('the camera circles %s smoothly', (name) => {
         const hole = HOLES.find(item => item.name === name);
         const camera = new SpaceCamera();
@@ -135,6 +193,33 @@ describe('small black holes far away', () => {
         const way = space.camera.toward(space.locate(hole).position);
         expect(length(way) / space.locate(hole).radius).toBeCloseTo(24, 6);
         expect(dot(normalize(way), space.camera.axes.forward)).toBeCloseTo(1, 9);
+    });
+});
+
+describe('galaxy interiors', () => {
+    test('free flight slows among the stars on the far side of the Milky Way', () => {
+        space.enter();
+        const disk = scale(GALAXY_CENTER, 2);
+        const above = add(disk, scale(GALAXY_POLE, 8000 * LIGHT_YEAR));
+        const step = position => {
+            space.camera.position = position;
+            space.nearest = space.findNearest();
+            space.dolly(0.1);
+            return length(space.camera.toward(position));
+        };
+        const inDisk = step(disk);
+        expect(inDisk).toBeGreaterThan(0);
+        expect(inDisk).toBeLessThan(step(above) / 2);
+    });
+
+    test('zooming away from the exact center of a galaxy leaves the camera usable', () => {
+        const m31 = CLOUDS.find(cloud => cloud.name.startsWith('M31 '));
+        jump(m31);
+        space.camera.position = m31.position;
+        space.dolly(-0.8);
+        const offset = space.camera.toward(m31.position);
+        expect(length(offset)).toBeGreaterThan(0);
+        expect(dot(normalize(offset), space.camera.axes.forward)).toBeCloseTo(1, 8);
     });
 });
 

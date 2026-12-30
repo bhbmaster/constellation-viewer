@@ -32,14 +32,15 @@ export class Explore {
         this.placeRow();
         window.matchMedia?.(UPRIGHT).addEventListener?.('change', () => this.placeRow());
         this.measureControls();
-        // Small screens show the steps, date and time only when asked
+        // Keep the calendar and step buttons out of the way during playback.
         const more = document.getElementById('moreTime');
         more?.addEventListener('click', () => {
             const isOpen = document.querySelector('.time-controls').classList.toggle('expanded');
             more.setAttribute('aria-expanded', String(isOpen));
         });
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !document.getElementById('settings')?.open && this.current && !this.map.help.isOpen) {
+            if (event.key === 'Escape' && !document.querySelector('dialog[open]') && this.current && !this.map.help.isOpen &&
+                !event.target.matches?.('[role="combobox"][aria-expanded="true"]')) {
                 this.close();
                 event.stopPropagation();
             }
@@ -71,11 +72,13 @@ export class Explore {
     add(feature) {
         const button = el('button', {
             title: feature.hint, 'aria-label': feature.label, 'aria-expanded': feature.act ? null : 'false',
-            click: () => {
-                button.blur(); // so that Space plays time instead of pressing this again
+            click: event => {
                 if (feature.act) feature.act();
                 else if (this.current === feature) this.close();
-                else this.open(feature);
+                else {
+                    this.open(feature);
+                    if (event.detail === 0) this.sheet.querySelector('.close').focus({ preventScroll: true });
+                }
             }
         }, icon(feature.id), el('span', { text: feature.label }));
         this.buttons.set(feature, button);
@@ -91,6 +94,7 @@ export class Explore {
         this.sheet.hidden = false;
         document.body.classList.add('has-sheet');
         this.refresh();
+        this.body.scrollTop = 0;
     }
 
     /** Open a feature by its name */
@@ -121,9 +125,12 @@ export class Explore {
         if (!this.current) return;
         const feature = this.current;
         this.current = null;
-        this.buttons.get(feature)?.setAttribute('aria-expanded', 'false');
+        const button = this.buttons.get(feature);
+        const restoreFocus = this.sheet.contains(document.activeElement);
+        button?.setAttribute('aria-expanded', 'false');
         this.sheet.hidden = true;
         document.body.classList.remove('has-sheet');
+        if (restoreFocus) button?.focus({ preventScroll: true });
         feature.onClose?.();
     }
 

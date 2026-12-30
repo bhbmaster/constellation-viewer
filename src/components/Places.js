@@ -45,6 +45,7 @@ export function setupPlaces(starMap) {
         menu.append(group);
     }
     menu.addEventListener('change', () => {
+        if (!menu.value) return;
         const place = all[Number(menu.value)];
         menu.value = '';
         menu.blur();

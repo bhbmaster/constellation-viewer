@@ -17,6 +17,15 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+## Object profiles
+
+The two profile tables use Hipparcos IDs ordered by d3-celestial as credited above. The data snapshot was retrieved on 2026-12-26.
+
+- Stellar measurements and classifications from Anderson & Francis (2012), [XHIP, An Extended Hipparcos Compilation](https://arxiv.org/abs/1108.4971), via [VizieR V/137D](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/137D), CDS, Strasbourg, France.
+- Planet discoveries and host parameters from the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html), Planetary Systems Composite Parameters table. The archive is operated by Caltech under contract with NASA through the Exoplanet Exploration Program.
+- Color temperatures use the relation in [Ballesteros (2012)](https://arxiv.org/abs/1201.1809). Derived radii use the Stefan–Boltzmann law with a solar effective temperature of 5,772 K.
+- Sirius A parameters from [Bond et al. (2017), section 9](https://arxiv.org/abs/1703.10625). Moon discovery credits from [JPL](https://ssd.jpl.nasa.gov/sats/discovery.html).
+
 ## Hipparcos
 
 Motions and parallaxes of the stars in `src/data/SkyCatalog.js` and `src/data/faint-stars.bin` come from the Hipparcos mission of the European Space Agency, in the new reduction by F. van Leeuwen (2007, A&A 474, 653), read from the ESA Gaia archive.

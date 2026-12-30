@@ -21,11 +21,27 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 
 - See all 88 constellations and 41,411 stars. Faint stars and more names appear as you zoom in.
 - Find the Sun, the Moon and the planets for any moment from the year 1000 to 200,000. Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions, and eclipses start and end within seconds of the published times. In other centuries the planets are within about half a degree, until the year 3000. After that they are only a guess.
-- Look up galaxies, nebulae, star clusters and black holes by name.
-- Run time forward or backward, from real time to 10,000 years per second. Each star moves the way it really does, so the constellations slowly fall apart.
+- Look up an object by name or search for a group such as **pulsar**, **double star** or **black hole**.
+- Run time forward or backward, from real time to 10,000 years per second. Stars move according to their cataloged proper motions, so the constellations slowly change shape.
 - Set a home base anywhere on Earth and see which part of the sky is above its horizon.
 
 Select an object on the map to see where to look from home. The dial points relative to true north. The angle below the dial's bearing tells you how far above or below the horizon the object is at the time shown.
+
+### Object details
+
+Select an object, then tap **Details** or press **I**. In **Find & fly**, try one of these searches.
+
+| Search | What to look for |
+| --- | --- |
+| `Sirius` or `HIP 32349` | Follow the Hubble photograph link and spot the tiny white dwarf beside Sirius A. |
+| `Pollux` or `HD 62509` | Find the planet’s discovery year and the method used to detect it. |
+| `M45` | Read how the Pleiades got the nickname Seven Sisters. |
+
+HIP and HD are numbers from the Hipparcos and Henry Draper catalogs. On the WebGL 2 sky map, zoom to 4× or closer to tap faint stars directly.
+
+The viewer loads star profiles on demand from the same site. Catalog measurements stay fixed when you move through time. Look for labels marking temperature estimates from color and radii calculated from luminosity and temperature. Dust and unresolved companions can affect both.
+
+Planet lists come from a snapshot of the NASA Exoplanet Archive. Only records with a matching HIP number appear. In a multiple-star system, a planet may orbit a companion.
 
 ### Settings
 
@@ -39,7 +55,7 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 ![Tonight's sky for Denver, with the best hour and height curves](docs/images/tonight.jpg)
 
-**Tonight** tells you what you can see from your home base. Every planet, bright star, cluster and galaxy has a curve that shows how high it stands from sunset to sunrise, with the times it rises, sets and looks best. It also finds the best hour of the night, when the sky is dark, the Moon is out of the way and the most is up.
+**Tonight** helps you choose what to look for from your home base. Each suggested target has a curve showing how high it stands from sunset to sunrise, with rise, set and peak viewing times. The best hour balances darkness, moonlight and how many targets are up.
 
 ### Fly through space
 
@@ -60,7 +76,7 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 ![The Crab Pulsar, Cygnus X-1 next to its blue star, a black hole tearing a star apart, two stars that touch, the jets of SS 433, and two white dwarfs that send out ripples in space](docs/images/wild-space.jpg)
 
-Black holes with a companion star take two steps. The first double-click shows the pair, the second one dives down to the hole.
+Try **Cygnus X-1** to see a black hole with a companion. The first double-click shows the pair. Double-click again to dive toward the black hole.
 
 ### Break the sky, then fix it
 
@@ -143,13 +159,15 @@ Open the page on a phone, press **Point** and hold it up. The map turns with the
 
 ### Keep and share it
 
-**Share** copies a link to exactly what you see: the place, the direction and the moment. It also takes pictures up to 7680 × 4320, with or without names and lines, for a wallpaper or a poster.
+**Share** copies a link to the view and moment. Check your location before sharing. A map link with the horizon enabled includes your home base, and a telescope link from Earth includes the observing location. You can also export pictures up to 7680 × 4320 on supported devices, with or without names and lines.
+
+The public GitHub Pages site uses [Cloudflare Web Analytics](docs/architecture.md#visitor-counts) for visits, page views and performance. Preferences and challenge scores stay in your browser.
 
 ## Getting around
 
-A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower. On a phone, drag with one finger and pinch with two, and hold it upright or sideways as you like. **Date** next to the play button opens the date, the time and the steps.
+A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower. On a phone, drag with one finger and pinch with two. Tap **Date** next to the play button to set the date and time. For individual steps from seconds to years, use the sky map with your phone upright.
 
-<img src="docs/images/phone.jpg" alt="Three phones: the sky map, the view from space, and Tonight's sky" width="720">
+<img src="docs/images/phone.jpg" alt="The sky map, Saturn in flight and the star profile for Pollux on a phone" width="720">
 
 | | On the map | In space |
 | --- | --- | --- |
@@ -170,6 +188,7 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Z | Fly up close to the selected object |
 | Space | Play or pause time |
 | X, and 1 to 5 | Fire and choose a weapon |
+| I | Open Details for the selection |
 | , | Open Settings |
 | L | Toggle night mode |
 | M | Sound on or off |
@@ -197,7 +216,7 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 
 ## How real is it?
 
-Star positions, distances and motions come from the Hipparcos satellite. The Moon, the planets and their moons are fitted to the Horizons system of NASA's Jet Propulsion Laboratory. Sizes and distances in space are true to scale.
+The star map uses Hipparcos positions, parallaxes and proper motions. It extrapolates motion in a straight line, so the distant future is approximate. Profiles use published distance estimates where available. A star’s position in flight can differ from the profile distance, especially when the parallax is uncertain or missing. The Moon, planets and their moons use orbits fitted to the Horizons system of NASA's Jet Propulsion Laboratory.
 
 Satellites follow orbits that [CelesTrak](https://celestrak.org) publishes, calculated with the standard SGP4 model. Your browser asks for them when you open the Satellites panel, and keeps them for some hours. They are good for a few weeks. The stations are models, close to the real ones in size and layout.
 
@@ -210,7 +229,7 @@ You need [Node.js](https://nodejs.org/) 20 or newer.
 ```bash
 git clone https://github.com/bhbmaster/constellation-viewer.git
 cd constellation-viewer
-npm install
+npm ci
 npm run dev
 ```
 
@@ -239,15 +258,15 @@ It is plain JavaScript with WebGL 2, without a framework or a bundler. The [API 
 
 Merging into `main` publishes the site.
 
-1. Change `version` in `package.json` and add an entry to [CHANGELOG.md](CHANGELOG.md).
+1. Update `package.json` and `package-lock.json` together with `npm version --no-git-tag-version` followed by the new version number. Add an entry to [CHANGELOG.md](CHANGELOG.md).
 2. Open a pull request. GitHub runs the tests and publishes nothing yet.
 3. Merge it. The [deploy workflow](.github/workflows/deploy.yml) tests, builds and publishes the site. The [Actions tab](https://github.com/bhbmaster/constellation-viewer/actions) shows its progress.
 4. Open the site and check the version at the bottom of the legend or in Help, for example `v3.0.0 (abc1234)`. The second part is the commit.
-5. Tag that commit and publish the notes:
+5. Tag the verified commit and publish the notes. Replace the example version and commit below.
 
    ```bash
    git fetch origin
-   git tag -a v3.0.0 origin/main -m "Constellation Viewer 3.0.0"
+   git tag -a v3.0.0 abc1234 -m "Constellation Viewer 3.0.0"
    git push origin v3.0.0
    gh release create v3.0.0 --verify-tag --title "3.0.0" --generate-notes
    ```
@@ -257,6 +276,7 @@ To undo a release, revert its pull request and merge the revert.
 ## Credits
 
 - Stars and constellations: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, and the Hipparcos mission of ESA in the new reduction by Floor van Leeuwen
+- Stellar profiles and planet discoveries from [XHIP](https://arxiv.org/abs/1108.4971) and the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html)
 - Orbits: NASA JPL
 - Maps of the Sun and planets: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0
 - Maps of the moons: NASA, JPL, Space Science Institute, Lunar and Planetary Institute, and the US Geological Survey

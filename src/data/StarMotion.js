@@ -31,7 +31,11 @@ export const starPosition = ({ start, change, closeness }, years) =>
 export const MOVING_STARS = stars;
 
 /** The moving star that an object of the map or the search stands for. Its own ra and dec may be from another year. */
-export const findMovingStar = ({ id, name }) => stars[id] ?? (name ? stars.find(({ star }) => star.name === name) : undefined);
+export const findMovingStar = object => {
+    const { id, name, faintIndex } = object;
+    if (faintIndex != null) return { star: object, ...motionVectors(object) };
+    return stars[id] ?? (name ? stars.find(({ star }) => star.name === name) : undefined);
+};
 
 // Figure lines are drawn between stars, so tie each corner to the star it stands on
 const figures = CONSTELLATIONS.map(constellation => ({

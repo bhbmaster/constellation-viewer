@@ -10,6 +10,7 @@ import { setupPointing } from './components/PointPhone.js';
 import { setupHelp } from './components/Help.js';
 import { setupPlaces } from './components/Places.js';
 import { setupSatellites } from './components/SatellitePanel.js';
+import { setupProfile } from './components/Profile.js';
 import { setupSearch } from './components/SearchBox.js';
 import { setupShare } from './components/Share.js';
 import { setupSound } from './audio/Sound.js';
@@ -31,6 +32,7 @@ if (/fresh/.test(location.search)) history.replaceState(null, '', location.pathn
 try {
     keepPanelsApart(); // first, because panels cover most of a small screen
     const starMap = new StarMap();
+    setupProfile(starMap);
     setupSearch(starMap);
     setupPlaces(starMap);
     setupHomeBase(starMap);

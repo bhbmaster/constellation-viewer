@@ -32,10 +32,16 @@
                 <span>Settings</span>
             </button>
         </summary>
-        <label class="field">Search
-            <input type="text" id="searchInput" placeholder="Saturn, black hole, M31..." autocomplete="off">
+        <label class="field search-field">
+            <span class="sr-only">Search</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>
+            </svg>
+            <input type="text" id="searchInput" placeholder="Name, M31, HIP or HD…" autocomplete="off" spellcheck="false"
+                role="combobox" aria-autocomplete="list" aria-controls="searchResults" aria-expanded="false">
         </label>
-        <div id="searchResults" hidden></div>
+        <div id="searchResults" role="listbox" aria-label="Search results" hidden></div>
+        <span class="sr-only" id="searchStatus" role="status"></span>
 
         <label class="field">Places to visit
             <select id="placesSelect">
@@ -45,9 +51,14 @@
         <label class="field">Home base on Earth
             <select id="homeSelect"></select>
         </label>
-        <button id="spaceButton" class="main-button">Fly into space</button>
-
-        <button id="helpButton">? Help</button>
+        <div class="flight-actions">
+            <button id="spaceButton" class="main-button">Fly into space</button>
+            <button id="helpButton" title="Help and shortcuts (?)" aria-label="Help" aria-haspopup="dialog">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.5 2c-1 1-1.9 1-1.9 2.6M12 17v-.3"/>
+                </svg>
+            </button>
+        </div>
     </details>
 
     <dialog id="settings" aria-labelledby="settingsTitle">
@@ -154,8 +165,20 @@
             <div id="notice" role="status"></div>
         </div>
         <button id="setHomeBase" hidden></button>
-        <button id="zoomToObject" hidden>Zoom in</button>
+        <div class="object-actions" hidden>
+            <button id="detailsButton" title="Object details (I)" aria-haspopup="dialog" aria-controls="profile">Details</button>
+            <button id="zoomToObject">Zoom in</button>
+        </div>
     </div>
+
+    <dialog id="profile" aria-labelledby="profileTitle">
+        <header>
+            <div class="profile-symbol" aria-hidden="true"></div>
+            <div class="profile-heading"><div id="profileType"></div><h2 id="profileTitle"></h2></div>
+            <button class="close" aria-label="Close details" autofocus>×</button>
+        </header>
+        <div class="profile-body" tabindex="0" aria-live="polite"></div>
+    </dialog>
 
     <details class="panel legend" open>
         <summary>Legend</summary>
@@ -185,7 +208,7 @@
     </script>
 
     <div class="panel time-controls">
-        <div class="control-row steps">
+        <div class="control-row steps" id="timeSteps">
             <span class="step">
                 <button id="prevYear" aria-label="Back one year">◀</button>Year<button id="nextYear" aria-label="Forward one year">▶</button>
             </span>
@@ -227,7 +250,7 @@
                 <option value="31556952000">1,000 years/sec</option>
                 <option value="315569520000">10,000 years/sec</option>
             </select>
-            <button id="moreTime" aria-expanded="false" aria-label="Set date and time">Date</button>
+            <button id="moreTime" aria-expanded="false" aria-controls="timeSteps dateInput timeInput" aria-label="Set date and time">Date</button>
             <div id="timeAcceleration">Speed: 1x</div>
         </div>
     </div>
@@ -271,6 +294,7 @@
                         <div><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Choose a weapon in Sky weapons</dd></div>
                         <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
                         <div><dt><kbd>,</kbd></dt><dd>Open Settings, including Show FPS</dd></div>
+                        <div><dt><kbd>I</kbd></dt><dd>Open Details for the selected object</dd></div>
                         <div><dt><kbd>L</kbd></dt><dd>Toggle red night mode</dd></div>
                         <div><dt><kbd>H</kbd></dt><dd>Hide all panels, or bring them back</dd></div>
                         <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or stop following</dd></div>
@@ -406,6 +430,8 @@
             <section id="helpGuide" class="help-page" role="tabpanel" aria-labelledby="helpTabGuide" tabindex="0" hidden>
                 <details open>
                     <summary>Things to try</summary>
+                    <p>Select an object and open <strong>Details</strong> or press <kbd>I</kbd> for measurements, history and references. Try searching for <strong>HIP 32349</strong> or <strong>HD 62509</strong>. With WebGL 2, zoom to 4× or closer to select faint stars on the map.</p>
+                    <p>Planet lists use Hipparcos matches from a snapshot of the NASA Exoplanet Archive. An empty list doesn’t rule out planets.</p>
                     <ul>
                         <li><strong>See what is up tonight:</strong> choose your home base, press Now and open Tonight.</li>
                         <li><strong>See Saturn's rings or the phase of the Moon:</strong> search for it and press <kbd>Z</kbd>.</li>
@@ -476,6 +502,7 @@
                 </details>
                 <details>
                     <summary>Time</summary>
+                    <p>Choose <strong>Date</strong> beside the playback controls to set an exact time or step through the calendar.</p>
                     <ul>
                         <li><strong>Live:</strong> the map follows the real clock until you change the time. Press Now to go back.</li>
                         <li><strong>Year, Month, Day and so on:</strong> step by one of them</li>
@@ -487,7 +514,8 @@
 
             <section id="helpAbout" class="help-page" role="tabpanel" aria-labelledby="helpTabAbout" tabindex="0" hidden>
                 <h3>Who made this</h3>
-                <p>Constellation Viewer is made by <strong>Kostia</strong> (<a href="https://github.com/bhbmaster" target="_blank" rel="noopener">bhbmaster</a>) together with <strong>Claude</strong>, the AI assistant from <a href="https://claude.com" target="_blank" rel="noopener">Anthropic</a>. It is free, without ads or trackers, and the code is open source under the MIT License.</p>
+                <p>Constellation Viewer is made by <strong>Kostia</strong> (<a href="https://github.com/bhbmaster" target="_blank" rel="noopener">bhbmaster</a>) together with <strong>Claude</strong>, the AI assistant from <a href="https://claude.com" target="_blank" rel="noopener">Anthropic</a>. It is free, ad-free and open source under the MIT License.</p>
+                <p>The GitHub Pages site uses <a href="https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/" target="_blank" rel="noopener">Cloudflare Web Analytics</a> for visit counts and page performance.</p>
                 <p class="muted">Version: <span class="app-version"></span></p>
                 <div class="buttons">
                     <a class="button" href="https://github.com/bhbmaster/constellation-viewer" target="_blank" rel="noopener">See it on GitHub</a>
@@ -497,10 +525,11 @@
 
                 <h3>What is real</h3>
                 <p>The sky map shows the half of the sky around the point you look at, with north up and east to the left, as you see it when you look up. Stars and positions are real. Planets, galaxies and nebulae are artistic drawings, and they are much larger than in the real sky, where most would be tiny dots. The phases of the Moon and planets follow the real direction of the Sun. Black holes cannot be seen like this from Earth: the map shows how light would bend around one up close.</p>
-                <p>In space, sizes and distances are real, except for the glow of small and distant things. The surfaces of the Sun, the planets and most large moons are maps made from photos of space probes and telescopes. Parts that no probe has seen, smaller moons and the outside of our galaxy are drawn by formulas. Distances of many faint stars are only roughly known.</p>
+                <p>In space, the viewer uses catalog distances where available. Galaxy interiors, jets and glowing gas are illustrations. Very fast systems move in slow motion. Surface maps of the Sun, planets and most large moons come from spacecraft and telescope images. The viewer fills gaps with computer models.</p>
                 <p>Between 1800 and 2100, our Moon and the planets are where NASA's tables put them, to within a tiny part of a degree. In other centuries planets can be off by half a degree, and after the year 3000 they are only a guess. The moons of other planets are best between 1950 and 2050.</p>
 
                 <h3>Where the data comes from</h3>
+                <p>Star profiles combine XHIP and NASA Exoplanet Archive records. The viewer labels estimates based on star color. See each object’s Details window for its sources.</p>
                 <p>Stars: ESA's Hipparcos mission and <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a>. Orbits: NASA's Jet Propulsion Laboratory, and <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> for satellites. Maps of the Sun and planets: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), with corrected colors. Maps of the moons: NASA, JPL, Space Science Institute, Lunar and Planetary Institute, and the US Geological Survey. The <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">notices</a> list every source.</p>
             </section>
 
