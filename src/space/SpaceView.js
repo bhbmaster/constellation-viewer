@@ -2,6 +2,7 @@
 // SpaceRenderer. StarMap owns the date, the display options and the selected object.
 import { BODIES } from '../components/SolarSystem.js';
 import { FlightHud } from '../components/FlightHud.js';
+import { CruiseControl } from './CruiseControl.js';
 import { magnitudeOf } from './Passes.js';
 import { GROUPS } from './Satellites.js';
 import { SpaceCamera } from './SpaceCamera.js';
@@ -136,6 +137,7 @@ export class SpaceView {
         this.spin = null; // the last step of a drag, which runs on for a moment
         this.speed = 0;
         this.hud = new FlightHud();
+        this.cruise = new CruiseControl(this);
         this.warp = 0;
         this.marks = [];
         this.setupInput();
@@ -364,8 +366,7 @@ export class SpaceView {
             if (distance < best.distance && !eaten.has(name)) best = { name, distance, type, center: at, radius, near: cloud.look?.near };
         }
         if (outsideGalaxy(position) < 1) {
-            // The GPU hides a point as it becomes a sphere. Keep just the one
-            // visited faint star here, even after we start flying freely.
+            // Keep the visited faint star's surface even after we start flying freely.
             if (this.faintStar) {
                 const center = this.map.arsenal.place(this.faintStar, this.starYears);
                 const distance = center && length(wayFrom(center));
@@ -413,7 +414,10 @@ export class SpaceView {
         if (!nearest.center || !SOLID.includes(nearest.type)) return;
         const offset = scale(camera.toward(nearest.center), -1);
         const closest = nearest.radius * (nearest.near ?? { moon: 1.004, planet: 1.004, satellite: 0.32 }[nearest.type] ?? 1.15);
-        if (length(offset) < closest) camera.standAt(nearest.center, scale(normalize(offset), closest));
+        if (length(offset) < closest) {
+            camera.standAt(nearest.center, scale(normalize(offset), closest));
+            this.cruise.stop();
+        }
     }
 
     /** Unbounded acceleration in empty space would eventually overflow the GPU. */
@@ -421,6 +425,7 @@ export class SpaceView {
         const distance = length(this.camera.position);
         if (distance > FLIGHT_LIMIT) {
             this.camera.position = scale(this.camera.position, FLIGHT_LIMIT / distance);
+            this.cruise.stop();
             if (!this.atLimit) this.map.showNotice('Edge of the flight area. Turn around or choose a destination.', 4000);
             this.atLimit = true;
         } else if (distance < FLIGHT_LIMIT * 0.99) this.atLimit = false;
@@ -568,6 +573,7 @@ export class SpaceView {
     }
 
     stopDrifting() {
+        this.cruise.stop();
         this.journey?.stop();
         this.gestureStart = null;
         this.atLimit = false;
@@ -673,14 +679,20 @@ export class SpaceView {
             else if (kind === 'swipe' && command) this.dolly(-y * 0.006);
             else if (kind === 'swipe') this.act(-x, -y, e);
             else if (shift) this.slide((x ? -Math.sign(x) : -notches) * 60, 0);
-            else this.push -= notches * (option ? 0.05 : 0.2);
+            else if (notches) {
+                this.cruise.stop();
+                this.push -= notches * (option ? 0.05 : 0.2);
+            }
         }), { passive: false });
 
         for (const button of document.querySelectorAll('[data-move]')) {
             const { move } = button.dataset;
             if (move === 'boost') {
                 // A switch, because one thumb cannot hold it and steer
-                button.addEventListener('click', () => this.setFast(!this.isFast));
+                button.addEventListener('click', () => {
+                    if (this.cruise.active) this.cruise.set(this.cruise.direction, this.isFast ? 1 : 4);
+                    else this.setFast(!this.isFast);
+                });
                 continue;
             }
             button.addEventListener('pointerdown', (e) => {
@@ -700,10 +712,33 @@ export class SpaceView {
         document.querySelector('[data-move="boost"]')?.setAttribute('aria-pressed', String(isFast));
     }
 
+    /** Cruise takes over the throttle while leaving steering to the pilot. */
+    get pace() {
+        if (this.cruise.active) return this.cruise.pace;
+        if (this.isFast || this.pressed.has('boost')) return 4;
+        return this.pressed.has('careful') ? 0.2 : 1;
+    }
+
     /** Handle a key. Returns whether it belongs to the flight. */
-    keyDown(key, { shift, option } = {}) {
+    keyDown(key, { shift, option } = {}, repeat = false) {
+        if (key === 'c' && !option) {
+            if (!repeat) this.cruise.toggle(shift);
+            return true;
+        }
+        if (key === 'escape' && this.cruise.active) {
+            this.cruise.stop();
+            this.map.revealPanels();
+            return true;
+        }
         const action = KEYS[key];
         if (!action || this.isLocked) return false;
+        // Shift is part of the '+' key on many keyboards. It must not
+        // override the chosen pace or leave a dolly running after a stop.
+        if (this.cruise.active && (action === 'closer' || action === 'farther')) {
+            this.cruise.adjust(action === 'closer' ? 1 : -1);
+            return true;
+        }
+        if (repeat && (action === 'forward' || action === 'back')) return true;
         // These may have gone down or up while another window had the keyboard
         for (const [isDown, name] of [[shift, 'boost'], [option, 'careful']]) {
             if (isDown) this.pressed.add(name);
@@ -718,6 +753,10 @@ export class SpaceView {
     }
 
     press(action) {
+        if (this.cruise.active && (action === 'forward' || action === 'back')) {
+            this.cruise.set(action === 'forward' ? 1 : -1, this.cruise.pace);
+            return;
+        }
         this.pressed.add(action);
         if (MOVES.includes(action)) this.release();
     }
@@ -766,6 +805,7 @@ export class SpaceView {
 
     /** Move toward what is in front, or away from it, by a share of the distance to it */
     dolly(amount) {
+        if (amount) this.cruise.stop();
         if (this.camera.flight) this.camera.flight = null;
         if (this.telescope) {
             this.telescope.zoom(amount);
@@ -808,12 +848,12 @@ export class SpaceView {
     /** Move and turn according to the pressed keys. Returns whether anything moved. */
     applyKeys(seconds) {
         const has = name => (this.pressed.has(name) ? 1 : 0);
-        const pace = has('boost') || this.isFast ? 4 : has('careful') ? 0.2 : 1;
+        const { pace } = this;
         const roll = has('rollRight') - has('rollLeft');
         if (roll && !this.telescope) this.camera.turn(0, 0, roll * seconds * 1.1);
         const look = [has('lookLeft') - has('lookRight'), has('lookUp') - has('lookDown')];
         const isLooking = Boolean(look[0] || look[1]);
-        const turning = 480 * seconds * Math.min(pace, 2);
+        const turning = 480 * seconds * (this.cruise.active ? 1 : Math.min(pace, 2));
         if (isLooking) this.drag(look[0] * turning, look[1] * turning, !this.target);
         if (this.spin && !this.isHeld) this.spinOn(seconds);
         this.push += (has('closer') - has('farther')) * seconds * 1.6 * pace;
@@ -824,7 +864,8 @@ export class SpaceView {
             this.push -= part;
         } else this.push = 0;
         const isTurned = roll !== 0 || isLooking || Boolean(this.spin) || isPushed;
-        const wanted = [has('right') - has('left'), has('up') - has('down'), has('forward') - has('back')];
+        const forward = this.cruise.direction || (has('forward') - has('back'));
+        const wanted = [has('right') - has('left'), has('up') - has('down'), forward];
         const follow = 1 - Math.exp(-seconds * 5);
         this.velocity = this.velocity.map((value, i) => value + (wanted[i] - value) * follow);
         const amount = length(this.velocity);
@@ -832,6 +873,8 @@ export class SpaceView {
             this.velocity = [0, 0, 0];
             return isTurned;
         }
+        // A slide or pinch may have used up part of the clearance between frames.
+        if (this.gestureStart) this.nearest = this.findNearest();
         const speed = this.flightRoom * 1.1 * pace;
         this.camera.move(...scale(this.velocity, speed * seconds));
         this.limitFlight();
@@ -871,9 +914,9 @@ export class SpaceView {
         // Ignore the last few bits of drift when pressing against the outer limit.
         this.speed = seconds > 0 && !(this.atLimit && travelled < 16) ? travelled / seconds : 0;
         if (this.speed > 0) this.warpDirection = scale(motion, -1 / travelled);
-        const boost = !rush && (this.isFast || this.pressed.has('boost'));
+        const boost = !rush && this.pace === 4;
         if (this.map.speedDisplay === 'hud' && !this.telescope && !this.isLocked) {
-            this.hud.update(now, this.speed, this.map.speedUnits, boost);
+            this.hud.update(now, this.speed, this.map.speedUnits, boost, this.cruise.direction);
         } else this.hud.hide();
         // Light trails show once we outrun light by a wide margin, on the way between stars
         const fast = this.map.animated && this.nearest && this.speed > this.nearest.distance * 0.3 && this.nearest.distance > 200;
@@ -900,6 +943,8 @@ export class SpaceView {
         const { map, camera } = this;
         const { sky, size } = map;
         const { telescope } = this;
+        const controls = this.cruise.panel;
+        if (controls && controls.hidden !== Boolean(telescope)) controls.hidden = Boolean(telescope);
         const earth = this.body('Earth');
         telescope?.point(camera, map.currentDate, earth, telescope.object ? this.locate(telescope.object).position : [0, 0, 0]);
         this.nearest = this.findNearest(camera.position, now);
@@ -926,10 +971,12 @@ export class SpaceView {
             .filter(body => (body.type === 'sun' || sunDistance < 5000) && isShown(body))
             .map(body => ({ ...body, magnitude: body.type === 'sun' ? magnitude(sunDistance) : undefined }));
         if (nearest.star) {
-            // A star close by turns from a point into a sphere
-            const { absolute, radius, kelvin } = describeStar(nearest.star, length(nearest.center));
-            const distance = length(subtract(position, nearest.center));
-            if (distance < 0.021 * PARSEC) {
+            // Use the camera's precise offset before the disc reaches half
+            // a pixel or float rounding could move the point by ~0.1 pixel.
+            const fromSun = length(nearest.center);
+            const { absolute, radius, kelvin } = describeStar(nearest.star, fromSun);
+            const distance = length(camera.toward(nearest.center));
+            if (distance < focal * Math.max(2 * radius, fromSun * 1e-6)) {
                 const { flat, axes: turned } = spinOf(nearest.star, map.animated ? now / 1000 : 20);
                 bodies.push({
                     name: nearest.name, star: nearest.star, type: 'sun', parent: null, position: nearest.center, radius, kelvin, flat,
@@ -967,7 +1014,7 @@ export class SpaceView {
         const things = map.showDeepSky || this.journey ? { clouds: [...CLOUDS, ...arsenal.clouds].filter(isShown), holes: HOLES.filter(isShown) } : { clouds: [], holes: [] };
         this.things = things;
         sky.drawSpace({
-            size, ratio: map.ratio, focal, position, rest: camera.rest, axes, years: this.years,
+            size, ratio: map.ratio, focal, position, rest: camera.rest, axes, years: this.starYears,
             bodies: [...bodies, ...guests.bodies], orbits, figures, deepSky: things.clouds, holes: things.holes,
             damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,
@@ -1132,7 +1179,7 @@ export class SpaceView {
         const large = bodies.filter(({ position, radius, isUnderfoot }) => !isUnderfoot &&
             radius / length(subtract(position, this.camera.position)) * focal > 6)
             .map(body => (body.type === 'satellite' ? { ...body, radius: body.radius * 1.2 } : body)); // corners of the wings
-        const place = (object, point, radius, label) => {
+        const place = (object, point, radius, label, magnitude) => {
             const at = project(point);
             if (!at || at.x < -40 || at.y < -40 || at.x > size.width + 40 || at.y > size.height + 40) return;
             if (this.isHidden(point, large) || this.telescope?.isBelowGround(subtract(point, this.camera.position))) return;
@@ -1141,25 +1188,36 @@ export class SpaceView {
             this.marks.push({ object, x: at.x, y: at.y, pixels, depth: at.z, isSolid: SOLID.includes(object.type) });
             // Something that fills the window needs no name on it
             if (!label || pixels > size.height * (this.telescope ? 0.05 : 0.45)) return;
-            map.addLabel(object.name, at.x, at.y - Math.max(pixels, 3) - 8, {
-                align: 'center', fallbackY: at.y + Math.max(pixels, 3) + 18, ...label
+            // Clear the glare of a bright star even before its disc is visible.
+            const clearance = Math.max(pixels, magnitude == null ? 3 : MathUtils.clamp(7 - 1.1 * magnitude, 3, 24));
+            map.addLabel(object.name, at.x, at.y - clearance - 8, {
+                align: 'center', fallbackY: at.y + clearance + 18, ...label
             });
         };
 
+        const placeStar = (star, position, seen, radius = 0) => {
+            place({ ...star, type: 'star' }, position, radius, map.showStarNames && star.name && seen < 2 && {
+                font: `500 12px ${FONT}`, color: CONSTANTS.COLORS.UI.STAR_NAME, priority: 2 + seen / 10
+            }, seen);
+        };
         for (const body of bodies) {
             if (body.isUnderfoot) continue;
             const { name, star, type, parent, color, position, radius } = body;
+            if (star) {
+                placeStar(star, position, body.magnitude, radius);
+                continue;
+            }
             const isMoon = type === 'moon' || type === 'satellite';
             if (isMoon) {
                 const reach = length(subtract(position, this.body(parent).position)) /
                     length(subtract(position, this.camera.position)) * focal;
                 if (reach < 26) continue;
             }
-            const isNamed = star ? star.name : type !== 'satellite' || !this.telescope || body.shine > 0;
-            place(star ? { ...star, type: 'star' } : { name, type, note: body.note }, position, radius, isNamed && {
+            const isNamed = type !== 'satellite' || !this.telescope || body.shine > 0;
+            place({ name, type, note: body.note }, position, radius, isNamed && {
                 font: `600 ${isMoon ? 12 : 14}px ${FONT}`, color: isMoon ? '#C9D6F2' : color,
                 priority: isMoon ? 1 - radius : 0
-            });
+            }, body.magnitude);
         }
         const outside = outsideGalaxy(this.camera.position);
         if (map.showDeepSky) {
@@ -1189,21 +1247,19 @@ export class SpaceView {
             const galaxy = this.locate(MILKY_WAY);
             place(MILKY_WAY, galaxy.position, GALAXY_RADIUS * 0.4, { font: `600 14px ${FONT}`, color: '#CFE0FF', priority: 0.5 });
         }
-        if (outside < 1) this.labelStars(place);
+        if (outside < 1) this.labelStars(placeStar, bodies.find(body => body.star)?.star.id);
     }
 
-    labelStars(place) {
+    labelStars(place, surfaceId) {
         const [x, y, z] = this.camera.position;
         for (let i = 0; i < this.stars.length; i++) {
             const { star, position } = this.stars[i];
             const distance = Math.hypot(position[0] - x, position[1] - y, position[2] - z);
             const fromSun = Math.hypot(...position);
             const seen = star.mag + 5 * Math.log10(distance / fromSun);
-            if (seen > 4.5 || distance < 0.021 * PARSEC) continue;
+            if (seen > 4.5 || star.id === surfaceId) continue;
             if (this.map.arsenal.hides(position, this.camera.position)) continue;
-            place({ ...star, type: 'star' }, position, 0, this.map.showStarNames && star.name && seen < 2 && {
-                font: `500 12px ${FONT}`, color: CONSTANTS.COLORS.UI.STAR_NAME, priority: 2 + seen / 10
-            });
+            place(star, position, seen);
         }
     }
 
@@ -1217,7 +1273,8 @@ export class SpaceView {
         const pixels = radius / at.z * focal;
         if (pixels > 30) return;
         const { ctx } = this.map;
-        ctx.strokeStyle = 'rgba(140, 225, 255, 0.75)';
+        const opacity = 0.75 * (1 - smoothstep(18, 30, pixels));
+        ctx.strokeStyle = `rgba(140, 225, 255, ${opacity})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(at.x, at.y, Math.max(12, pixels * 1.3 + 6), 0, Math.PI * 2);

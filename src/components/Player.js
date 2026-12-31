@@ -73,6 +73,7 @@ export class Player {
 
     open(show) {
         this.pause();
+        this.map.stopKeys();
         // One show can follow another without going back in between
         const restore = this.current ? this.restore : this.map.keepView();
         this.current?.onClose?.();

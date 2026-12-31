@@ -7,6 +7,7 @@ import { intoAxes } from './BodyRenderer.js';
 import { GALAXY_CENTER, GALAXY_POLE, GalaxyRenderer, inGalaxy, insideGalaxy } from './GalaxyRenderer.js';
 import { DeepSkyRenderer, axesOf } from './DeepSkyRenderer.js';
 import { WonderRenderer } from './WonderRenderer.js';
+import { pointDetail } from './sizes.js';
 import { LIGHT_YEAR, PARSEC } from '../utils/Units.js';
 import { dot, length, scale, smoothstep, subtract } from '../utils/Vector.js';
 
@@ -88,14 +89,12 @@ export class SpaceRenderer {
             .map(({ object, position: at }) => ({ object, center: toCamera(at) })).sort((a, b) => b.center[2] - a.center[2]);
         this.deepSky.draw(deepSky, common, axes, ratio);
 
-        for (const stars of [sky.faintBuffer, sky.brightStars]) {
-            if (!stars || fromSun > 60000) continue;
-            sky.use(programs.stars, {
-                ...common, u_years: view.years, u_camera: scale(position, 1 / PARSEC), u_zoom: 3, u_twinkle: 0
-            });
-            gl.bindVertexArray(stars.array);
-            gl.drawArrays(gl.POINTS, 0, stars.count);
-        }
+        const sun = toCamera([0, 0, 0]);
+        const bodies = view.bodies.map(body => ({
+            ...body, center: toCamera(body.position), axes: body.axes.map(axis => intoAxes(axis, axes)),
+            sun: body.type === 'sun' ? null : sun, dark: view.isDark && body.type !== 'sun'
+        }));
+        this.drawStars(view, bodies, common, fromSun);
 
         const { ground } = view; // set when looking up from the surface of Earth
         if (ground) {
@@ -104,11 +103,6 @@ export class SpaceRenderer {
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         }
 
-        const sun = toCamera([0, 0, 0]);
-        const bodies = view.bodies.map(body => ({
-            ...body, center: toCamera(body.position), axes: body.axes.map(axis => intoAxes(axis, axes)),
-            sun: body.type === 'sun' ? null : sun, dark: view.isDark && body.type !== 'sun'
-        }));
         const lines = view.orbits.map(({ points, origin, color, strength, width }) => {
             const offset = subtract(origin, position);
             return {
@@ -160,6 +154,37 @@ export class SpaceRenderer {
         }
         sky.drawEffects(view.effects, common, ratio);
         sky.finish(common);
+    }
+
+    /** One point profile from interstellar space down to the visible surface, including the Sun. */
+    drawStars(view, bodies, common, fromSun) {
+        const { sky } = this;
+        const { gl } = sky;
+        const uniforms = {
+            ...common, u_years: view.years, u_camera: scale(view.position, 1 / PARSEC), u_zoom: 3, u_twinkle: 0
+        };
+        const draw = (buffer, index, body) => {
+            const local = { u_nearIndex: index ?? -1 };
+            if (index != null) {
+                const { resolved, point } = pointDetail(body.radius / length(body.center) * view.focal, 0.5, 6, 20);
+                body.resolved = resolved;
+                local.u_nearWay = subtract(subtract(body.position, view.position), view.rest);
+                local.u_nearLight = [body.magnitude, body.star?.bv ?? 0.65, point];
+                if (!buffer && !point) return;
+            }
+            sky.use(this.programs.stars, { ...uniforms, ...local });
+            gl.bindVertexArray(buffer?.array ?? sky.emptyArray);
+            gl.drawArrays(gl.POINTS, 0, buffer?.count ?? 1);
+        };
+        // A close neighbour in a binary can be just as near. Replace only the
+        // precise catalogue entry whose surface the foreground pass will draw.
+        const near = bodies.find(body => body.star);
+        if (fromSun <= 60000) {
+            if (sky.faintBuffer) draw(sky.faintBuffer, near?.star.faintIndex, near);
+            draw(sky.brightStars, near?.star.id, near);
+        }
+        const sun = bodies.find(body => body.name === 'Sun');
+        if (sun && !sun.bare) draw(null, 0, sun);
     }
 
     /** Keep a small repeating field of light in world axes, so turning and strafing agree with the sky. */
@@ -228,19 +253,24 @@ export class SpaceRenderer {
         return this.wonders.jets(jets, { center, radius, seed: object.ra, axis: intoAxes(axis, axes) }, common);
     }
 
-    drawHole({ radius, axes, seed, feast }, center, common, ratio) {
+    drawHole(object, center, common, ratio) {
         const { sky } = this;
         const { gl } = sky;
-        const distance = length(center);
-        const pixels = radius / distance * common.u_focal;
-        if (center[2] < -radius * 60) return;
+        if (center[2] < -object.radius * 60) return;
+        const pixels = object.radius / length(center) * common.u_focal;
+        const resolved = smoothstep(HOLE_FROM, 0.65, pixels / ratio);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        if (pixels < HOLE_FROM * ratio) {
-            sky.bodies.drawDot({ center, sizeInPixels: 2.4 }, common, ratio, [0.9, 0.5, 0.2]);
+        // The lens must sample only the sky behind it, never its own distant marker.
+        if (resolved) this.traceHole(object, center, common, resolved);
+        if (resolved < 1) {
+            sky.bodies.drawDot({ center, sizeInPixels: 2.4 }, common, ratio, scale([0.9, 0.5, 0.2], 1 - resolved));
             gl.disable(gl.DEPTH_TEST);
-            return;
         }
+    }
 
+    traceHole({ radius, axes, seed, feast }, center, common, resolved) {
+        const { sky } = this;
+        const { gl } = sky;
         // Trace the light in a smaller picture, which reads the scene behind the hole
         const shrink = Math.min(1, HOLE_PIXELS * sky.quality / sky.scene.height);
         const size = [sky.scene.width, sky.scene.height].map(value => Math.max(2, Math.round(value * shrink)));
@@ -257,7 +287,7 @@ export class SpaceRenderer {
         const [axisX, axisY, axisZ] = axes.map(axis => intoAxes(axis, camera));
         sky.drawFullscreen(this.holeTarget, this.programs.hole, {
             ...common, u_resolution: size, u_focal: common.u_focal * shrink, u_center: scale(center, 1 / radius),
-            u_seed: seed, u_feast: feast ? 1 : 0, u_axisX: axisX, u_axisY: axisY, u_axisZ: axisZ
+            u_seed: seed, u_feast: feast ? 1 : 0, u_resolved: resolved, u_axisX: axisX, u_axisY: axisY, u_axisZ: axisZ
         });
         gl.enable(gl.BLEND);
         sky.bindTarget(sky.scene);

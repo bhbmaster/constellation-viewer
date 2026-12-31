@@ -609,6 +609,73 @@ html.night-mode,
 body:is(.no-panels, .has-player, .has-sheet, .has-game, .travel-active, .cinema-playing) #flightHud,
 body:not(.in-space) #flightHud { display: none; }
 
+/* The brake and pace buttons stay available even with the speed readout off. */
+#cruiseControls {
+    position: fixed;
+    z-index: 100;
+    bottom: calc(var(--bottom) + var(--time-height, 60px) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: 46px 1fr 46px;
+    gap: 5px;
+    width: 190px;
+    height: 46px;
+    pointer-events: none;
+}
+body:not(.in-space) #cruiseControls,
+body:is(.no-panels, .has-player, .has-sheet, .has-game, .travel-active, .cinema-playing) #cruiseControls,
+#cruiseToggle[aria-pressed="false"] .cruise-stop,
+#cruiseToggle[aria-pressed="true"] .cruise-start {display: none;}
+
+#cruiseControls button {
+    pointer-events: auto;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    min-height: 0;
+    padding: 0;
+    background: var(--glass);
+    border-radius: 14px;
+    font-size: 22px;
+    font-weight: 650;
+    line-height: 1.1;
+    color: var(--accent);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+}
+#cruiseControls #cruiseToggle {font-size: 14px;}
+#cruiseToggle[aria-pressed="false"] {
+    grid-column: 1 / -1;
+    justify-self: center;
+}
+#cruiseControls #cruiseToggle[aria-pressed="true"] {
+    color: #081c32;
+    background: linear-gradient(140deg, #c4f5ff, #74c5ff);
+    border-color: #daf6ff;
+    box-shadow: 0 0 16px #62cbff38;
+}
+.cruise-start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding-inline: 15px;
+}
+.cruise-start .icon {width: 21px; height: 21px;}
+.cruise-start kbd {font-size: 11px;}
+#cruiseRate {display: block; font-size: 12px; font-variant-numeric: tabular-nums;}
+#cruiseControls button:active {filter: brightness(1.25);}
+@media (hover: hover) {
+    #cruiseControls button:enabled:hover {border-color: var(--accent); filter: brightness(1.15);}
+}
+@media (pointer: coarse) {
+    .cruise-start kbd {display: none;}
+}
+@media (min-width: 769px) and (min-height: 501px) {
+    #flightHud {bottom: max(13dvh, calc(var(--bottom) + var(--time-height, 60px) + 64px));}
+}
+
 .in-space #starCanvas {
     cursor: grab;
 }
@@ -1947,7 +2014,7 @@ kbd {
     }
 
     .controls:not([open]) { width: 158px; }
-    .controls[open] ~ #flightHud, .weapons[open] ~ #flightHud {display: none;}
+    :is(.controls, .weapons)[open] ~ :is(#flightHud, #cruiseControls) {display: none;}
     #flightHud {font-size: 26px;}
     .speed-caption {font-size: 10px;}
     #lightMultiple {font-size: 13px;}
@@ -2125,6 +2192,22 @@ kbd {
         bottom: calc(var(--bottom) + var(--time-height, 120px) + 178px);
     }
 
+    /* Leave the right thumb on the pad, adjust pace with the left. */
+    #cruiseControls {
+        left: var(--left);
+        transform: none;
+        grid-template-columns: 44px 1fr 44px;
+        gap: 3px;
+        width: min(190px, 100vw - var(--left) - var(--right) - 170px);
+    }
+    #cruiseControls #cruiseToggle {font-size: 13px;}
+    #cruiseRate {font-size: 11px;}
+    .in-space:has(.cinema-rec) .panel.travel-pin {display: none;}
+    .in-space .panel.travel-pin,
+    .in-space .cinema-rec {
+        bottom: calc(var(--bottom) + var(--time-height, 120px) + 62px);
+    }
+
     .explore,
     .has-sheet .explore {
         position: static;
@@ -2242,13 +2325,14 @@ kbd {
     #flightHud {
         left: var(--left);
         width: calc(100vw - var(--left) - var(--right) - 170px);
-        bottom: calc(var(--bottom) + var(--time-height, 120px) + 83px);
-        transform: translateY(50%);
+        bottom: calc(var(--bottom) + var(--time-height, 120px) + 62px);
+        transform: none;
         font-size: clamp(17px, 5.5vw, 24px);
     }
     #lightMultiple {font-size: 12px;}
     .speed-caption {gap: 5px; letter-spacing: .12em;}
     .speed-caption::before, .speed-caption::after {width: 8%;}
+    .in-space:has(.cinema-rec) #flightHud {bottom: calc(var(--bottom) + var(--time-height, 120px) + 122px);}
     body:has(#flightHud:not([hidden])) .panel.travel-pin {display: none;}
 }
 
@@ -2422,6 +2506,25 @@ kbd {
             left: calc(var(--left) + 170px);
         }
     }
+
+    /* A fourth row on the pad keeps the middle clear for steering. */
+    .in-space {
+        --flight-row: clamp(30px, (100dvh - var(--top) - var(--bottom) - 168px) / 4, 42px);
+    }
+    body.in-space #flightPad {
+        grid-auto-rows: var(--flight-row);
+        gap: 4px 6px;
+        bottom: calc(var(--bottom) + var(--flight-row) + 4px) !important;
+    }
+    #cruiseControls {
+        left: var(--left);
+        bottom: var(--bottom);
+        transform: none;
+        height: var(--flight-row);
+        width: 162px;
+    }
+    #cruiseControls #cruiseToggle {font-size: 13px;}
+    #cruiseRate {font-size: 11px;}
 
     #flightPad button {
         height: auto;

@@ -4,6 +4,7 @@ import { FULLSCREEN_VERTEX, SPRITE_VERTEX } from './shaders.js';
 import * as shaders from './bodyShaders.js';
 import { paintEarth } from './earthMap.js';
 import { SurfaceMaps } from './SurfaceMaps.js';
+import { pointDetail } from './sizes.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { dot, length, mix, normalize, scale, subtract } from '../utils/Vector.js';
 
@@ -100,18 +101,15 @@ export class BodyRenderer {
         // Behind the camera, also with its glow
         if (center[2] < -radius * Math.max(Math.min(around, 40), 2.4)) return;
 
-        if (pixels < SMALLEST_DISC * ratio && !isSun) {
+        // A distant marker covers more pixels than the first resolvable disc.
+        // Keep its light until the surface, rings and air fill that footprint.
+        const { resolved, point } = isSun ? { resolved: body.resolved ?? 1 } : pointDetail(pixels / ratio, SMALLEST_DISC, 2.5, 4);
+        if (point) {
+            const light = body.shine ? 0.8 + body.shine : 1.4 * Math.min(1, 0.35 + pixels / ratio);
             this.drawDot({ ...body, sizeInPixels: body.shine ? 1.6 + body.shine : undefined }, camera, ratio,
-                scale(tint, body.shine ? 0.8 + body.shine : 1.4 * Math.min(1, 0.35 + pixels / ratio)));
-            return;
+                scale(tint, light * point));
         }
-
-        if (isSun && pixels < ratio && body.magnitude > -10) {
-            const flux = Math.pow(10, -0.4 * (body.magnitude - 3.9));
-            this.drawDot({ center, sizeInPixels: 1.4 + 0.9 * Math.pow(Math.min(flux, 60), 0.42) }, camera, ratio,
-                scale(tint, Math.min(flux, 2.5)));
-            return;
-        }
+        if (!resolved) return;
 
         const toBody = vector => scale(vector, 1 / radius);
         // Without the Sun, the light comes from behind, so that we see the night side
@@ -119,7 +117,7 @@ export class BodyRenderer {
         const uniforms = {
             ...camera, u_kind: isSun ? 0 : KINDS[body.look ?? name] ?? PLAIN_MOON, u_center: toBody(center), u_radius: radius,
             u_axisX: axes[0], u_axisY: axes[1], u_axisZ: axes[2], u_flat: flat, u_light: light, u_tint: tint,
-            u_time: time, u_pixels: pixels, u_boost: body.boost ?? 1,
+            u_time: time, u_pixels: pixels, u_ratio: ratio, u_boost: body.boost ?? 1, u_resolved: resolved,
             // Giant stars boil in a few huge bubbles, and hot ones have no spots
             u_surface: [radius > SUN_RADIUS * 60 ? 2.8 : 9, MathUtils.clamp((8500 - (body.kelvin ?? 5772)) / 1500, 0, 1)],
             u_sunSize: body.sun ? SUN_RADIUS / length(subtract(body.sun, center)) : 0

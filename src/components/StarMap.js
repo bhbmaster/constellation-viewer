@@ -405,7 +405,7 @@ export class StarMap {
                 return;
             }
 
-            if (this.space.active ? this.space.keyDown(key, readModifiers(e)) : this.glide.press(key, readModifiers(e))) {
+            if (this.space.active ? this.space.keyDown(key, readModifiers(e), e.repeat) : this.glide.press(key, readModifiers(e))) {
                 e.preventDefault();
                 return;
             }
@@ -460,12 +460,16 @@ export class StarMap {
             this.space.keyUp(key);
         });
         window.addEventListener('blur', () => this.stopKeys());
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.stopKeys();
+        });
     }
 
     /** Forget which keys are held */
     stopKeys() {
         this.glide.pressed.clear();
         this.space.pressed.clear();
+        this.space.cruise.stop();
     }
 
     /**

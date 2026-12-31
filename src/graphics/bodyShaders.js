@@ -56,7 +56,8 @@ out vec4 color;
 uniform int u_kind;
 uniform vec3 u_center, u_axisX, u_axisY, u_axisZ, u_light, u_tint;
 uniform vec2 u_surface; // of a star: how small its bubbles are, and how many dark spots it has
-uniform float u_radius, u_flat, u_time, u_sunSize, u_boost, u_pixels;
+uniform float u_radius, u_flat, u_time, u_sunSize, u_boost, u_pixels, u_ratio;
+uniform float u_resolved;
 uniform sampler2D u_earth; // red: land, green: dry land, blue: city lights
 uniform sampler2D u_map, u_night, u_clouds; // photos of the ground, of city lights and of clouds
 uniform float u_mapped, u_nightMapped, u_cloudMapped; // how far each has faded in, 0 to 1
@@ -318,7 +319,7 @@ void main() {
         if (u_mapped > 0.0) light = mix(light, mapAt(u_map, normalize(p + 0.004 * (grain - 0.3))) * vec3(1.9, 1.7, 1.4) * (0.55 + 0.9 * grain) + vec3(1.0, 0.45, 0.10) * fire * 0.25, 0.75 * u_mapped);
         light = light * u_tint * (0.40 + 0.75 * facing) + u_tint * vec3(1.0, 0.35, 0.08) * pow(1.0 - facing, 4.0) * 0.8;
         light *= 1.0 + u_flat * (4.0 * p.z * p.z - 1.6); // a star that spins fast is hotter at its poles
-        color = vec4(light * mix(2.6, 0.62, smoothstep(6.0, 80.0, u_pixels)), 1.0) * edge;
+        color = vec4(light * mix(2.6, 0.62, smoothstep(6.0, 80.0, u_pixels / u_ratio)), 1.0) * (edge * u_resolved);
         return;
     }
 
@@ -416,7 +417,7 @@ void main() {
         light += vec3(0.75, 0.42, 0.28) * limb * smoothstep(-0.1, 0.6, sun) * 0.22;
     }
     light = light * (u_kind == 9 ? 1.15 : 0.72) * u_boost + surface * 0.004;
-    color = vec4(light, 1.0) * edge;
+    color = vec4(light, 1.0) * (edge * u_resolved);
 }`;
 
 /** Glowing air around a planet, or the corona of the Sun (u_kind 0). Adds light only. */
@@ -424,7 +425,8 @@ export const HALO_FRAGMENT = `${HEADER}${NOISE}${CAMERA}${DEPTH}
 out vec4 color;
 uniform int u_kind;
 uniform vec3 u_center, u_axisZ, u_light, u_tint;
-uniform float u_flat, u_radius, u_time, u_extent, u_thickness, u_pixels;
+uniform float u_flat, u_radius, u_time, u_extent, u_thickness, u_pixels, u_ratio;
+uniform float u_resolved;
 uniform float u_glare; // px: a tiny Sun still dazzles over at least this size
 void main() {
     vec3 ray = normalize(rayAt(gl_FragCoord.xy));
@@ -444,15 +446,15 @@ void main() {
     if (u_kind == 0) {
         height = max(height, 0.0) * min(1.0, u_pixels / u_glare);
         vec3 side = miss / max(r, 1e-4);
-        float close = smoothstep(4.0, 30.0, u_pixels);
+        float close = smoothstep(4.0, 30.0, u_pixels / u_ratio);
         float streams = mix(1.0, 0.30 + 1.5 * fbm(side * 3.2 + vec3(0, 0, r * 0.35 - u_time * 0.03), 6), close);
         float rays = mix(1.0, 0.55 + 0.9 * noise(side * 16.0 + u_time * 0.02), close * 0.6);
         float glow = exp(-height * 2.6) * 0.95 * streams + 0.16 / (1.0 + height * height * 3.0) * streams * rays;
         // Four soft spikes, as from a camera, when the Sun is far away
-        vec2 q = abs(gl_FragCoord.xy - u_resolution * 0.5 - u_offset - u_center.xy / u_center.z * u_focal) / max(u_pixels, 3.0);
+        vec2 q = abs(gl_FragCoord.xy - u_resolution * 0.5 - u_offset - u_center.xy / u_center.z * u_focal) / max(u_pixels, 3.0 * u_ratio);
         glow += (exp(-q.y * 2.2 - q.x * 0.28) + exp(-q.x * 2.2 - q.y * 0.28)) * 0.7 * (1.0 - close);
         vec3 tint = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.30, 0.07), clamp(height * 0.7, 0.0, 1.0));
-        color = vec4(tint * u_tint * glow * fade * (r < 1.0 ? 0.10 : 1.0) * mix(1.5, 0.24, close), 0.0);
+        color = vec4(tint * u_tint * glow * fade * (r < 1.0 ? 0.10 : 1.0) * mix(1.5, 0.24, close) * u_resolved, 0.0);
         return;
     }
     if (height < 0.0) discard;
@@ -461,7 +463,7 @@ void main() {
     float back = pow(max(dot(ray, u_light), 0.0), 8.0) * exp(-sq(dot(miss / r, u_light)) * 1.5); // lit from behind
     float air = exp(-height / u_thickness) + 0.12 * exp(-height / (u_thickness * 4.0));
     vec3 tint = mix(u_tint, vec3(1.0, 0.5, 0.25), 0.55 * exp(-sq((lit - 0.35) * 3.5)));
-    color = vec4(tint * air * (lit + back * 1.8) * fade * 0.85, 0.0);
+    color = vec4(tint * air * (lit + back * 1.8) * fade * 0.85 * u_resolved, 0.0);
 }`;
 
 /** Saturn's rings: a flat disc around the planet */
@@ -480,6 +482,7 @@ in vec3 v_position;
 out vec4 color;
 uniform vec3 u_axisX, u_axisY, u_axisZ, u_light;
 uniform float u_radius, u_boost, u_sunSize;
+uniform float u_resolved;
 void main() {
     float d = length(v_plane);
     if (d < 1.2 || d > 2.29 || v_position.z <= 0.0) discard;
@@ -505,7 +508,7 @@ void main() {
     float light = sunny ? 0.55 + 0.75 * density : 0.55 * density * (1.15 - density);
     float forward = pow(max(dot(-look, u_light), 0.0), 6.0) * (1.0 - density) * 1.2;
     vec3 tint = mix(vec3(0.70, 0.54, 0.38), vec3(0.96, 0.82, 0.62), smoothstep(1.3, 1.75, d) - 0.25 * smoothstep(2.0, 2.05, d));
-    float alpha = density * 0.95;
+    float alpha = density * 0.95 * u_resolved;
     color = vec4(tint * (light + forward) * (0.02 + 0.98 * shadow) * u_boost * alpha, alpha);
 }`;
 
@@ -614,6 +617,7 @@ uniform sampler2D u_image; // the picture behind the hole
 uniform vec3 u_center, u_axisX, u_axisY, u_axisZ; // axisZ: axis of the disk
 uniform float u_time, u_seed;
 uniform float u_feast; // 1 when a star is being torn apart next to the hole
+uniform float u_resolved;
 const float INNER = 2.6, OUTER = 10.5, REACH = 60.0, STAR = 17.0;
 
 vec4 disk(vec3 p, vec3 ray) {
@@ -727,7 +731,7 @@ void main() {
         light += through * textureLod(u_image, at, 0.0).rgb;
         light += through * vec3(1.0, 0.80, 0.55) * 0.75 * smoothstep(1.50, 1.66, closest) * exp(-sq(max(closest - 1.62, 0.0) * 6.0));
     }
-    float cover = 1.0 - smoothstep(REACH * 0.5, REACH, nearest);
+    float cover = (1.0 - smoothstep(REACH * 0.5, REACH, nearest)) * u_resolved;
     color = vec4(light * cover, cover);
 }`;
 

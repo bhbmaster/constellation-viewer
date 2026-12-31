@@ -2,6 +2,7 @@
 import * as shaders from './stationShaders.js';
 import { SPRITE_VERTEX } from './shaders.js';
 import { MODELS, VALUES } from './StationModels.js';
+import { pointDetail } from './sizes.js';
 import { KM } from '../utils/Units.js';
 import { cross, dot, length, normalize, scale } from '../utils/Vector.js';
 
@@ -105,10 +106,13 @@ export class StationRenderer {
         const { center, radius, axes, lit, day } = body;
         const distance = length(center);
         const pixels = radius / distance * camera.u_focal;
-        if (pixels < SMALLEST * ratio) {
+        // A narrow wing or truss can miss every sample in a tiny model.
+        const { resolved, point } = pointDetail(pixels / ratio, SMALLEST, 3, 6);
+        if (point) {
             const light = body.shine === undefined ? 0.35 + 0.85 * lit : (0.5 + body.shine) * lit;
-            if (light > 0.02) sky.bodies.drawDot({ center, sizeInPixels: body.shine === undefined ? 2.3 : 1.6 + body.shine * 1.1 }, camera, ratio, scale([0.9, 0.96, 1], light * 1.2));
-            return;
+            const sizeInPixels = body.shine === undefined ? 2.3 : 1.6 + body.shine * 1.1;
+            if (light > 0.02) sky.bodies.drawDot({ center, sizeInPixels }, camera, ratio, scale([0.9, 0.96, 1], light * 1.2 * point));
+            if (!resolved) return;
         }
         const meters = 1000 / KM;
         const far = scale(center, meters);
@@ -156,7 +160,9 @@ export class StationRenderer {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         sky.bindTexture(1, smooth.result);
-        sky.drawSprite(programs.stamp, { u_resolution: [2, 2], u_position: [0, 0], u_radius: 1, u_extent: 1, u_image: 1, u_distance: distance });
+        sky.drawSprite(programs.stamp, {
+            u_resolution: [2, 2], u_position: [0, 0], u_radius: 1, u_extent: 1, u_image: 1, u_distance: distance, u_resolved: resolved
+        });
     }
 
     /**

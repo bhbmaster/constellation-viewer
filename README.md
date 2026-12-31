@@ -69,11 +69,19 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 ### Fly through space
 
-Choose **Milky Way** under **Places to visit**. Once you arrive, hold **Shift + S** to pull away at 4× speed. On a phone, tap **4×**, then hold the down arrow in the middle of the flight pad. Watch the light trails turn as you steer.
+Choose **Milky Way** under **Places to visit**. Once you arrive, hold **Shift + S**, press **C**, then let go. On a phone, tap **Cruise**, the down arrow on the flight pad and **4×**. Watch the galaxy recede as you fly backward.
 
-![The Milky Way during boosted flight, with speed in light-years per second and the full multiplier below](docs/images/flight-speed.jpg)
+<img src="docs/images/flight-speed.jpg" alt="Cruising past the Milky Way with the speed in light-years per second" width="75%"> <img src="docs/images/flight-phone.jpg" alt="Cruise controls beside the flight pad on a phone" width="22%">
 
-- Take off from your home base and move freely in every direction. Speed adapts to what's nearby, from a few kilometers per second above a moon to thousands of light-years per second between galaxies.
+Tap **Cruise** or press **C** to keep flying without holding a button. You start forward from rest. If you're already flying forward or backward, cruise keeps that direction and any 4× boost.
+
+- Drag to steer. Tap **W** or **S** to fly forward or backward, or use the up and down arrows on the flight pad.
+- Use **−** and **+** to adjust cruise from **0.2×** to **4×**. Speed still adapts to your surroundings, slowing near a moon and picking up between stars. The **4×** button switches between full boost and normal speed.
+- Tap **Stop** or press **C** or **Esc** to brake. Starting another flight or switching tabs also ends cruise.
+
+#### Places to explore
+
+- Take off from your home base and move freely in every direction. Fly at a few kilometers per second above a moon or thousands of light-years per second between galaxies.
 - Visit eight planets and 20 moons, wrapped in maps made from photos of space probes. Moons cast shadows on their planets, clouds cast shadows on Earth, and cities light up at night.
 - Get close to a black hole. Its gravity bends the light of everything behind it, so you see the far side of its disk above and below it, as in the film *Interstellar*.
 - Circle a nebula and fly right through it. Nebulae are clouds with real depth, lit by the young stars inside them, so each side looks different.
@@ -200,7 +208,8 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Right-click or touch and hold | Open shortcuts for the object or sky | Open shortcuts for the object or sky |
 | W A S D | Move the sky | Fly |
 | Arrow keys | Move the sky | Turn |
-| + and − | Zoom | Closer or farther |
+| C | | Start or stop cruise |
+| + and − | Zoom | Move closer or farther. During cruise, adjust speed. |
 | R F and Q E | | Rise and sink, roll |
 
 | Key | Action |

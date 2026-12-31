@@ -242,7 +242,10 @@ layout(location = 2) in vec4 a_motion; // change of direction per year, and 1 / 
 uniform float u_years;
 uniform vec3 u_camera; // parsecs from the Sun
 uniform float u_time, u_ratio, u_zoom, u_twinkle;
-${inSpace ? '' : 'uniform float u_limit;'}
+${inSpace ? `
+uniform int u_nearIndex;
+uniform vec3 u_nearWay, u_nearLight; // camera-relative position, then magnitude, B−V and point weight
+` : 'uniform float u_limit;'}
 out vec3 v_color;
 out float v_radius, v_core, v_spikes;
 vec3 temperature(float bv) {
@@ -263,15 +266,28 @@ bool isEaten() {
 }
 void main() {
     vec3 d = a_direction + a_motion.xyz * u_years;
-    float mag0 = a_light.x;
+    float mag0 = a_light.x, bv = a_light.y;
     float past = 1.0, rim;
-${inSpace ? '' : 'if (mag0 > u_limit) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }'}
-    if (u_twistCount > 0) d = twisted(d / a_motion.w) * a_motion.w;
-    if (u_voidCount > 0) {
-        vec3 seen = d / a_motion.w - u_eye;
-        past = isEaten() ? 0.0 : lightPast(normalize(seen), length(seen), rim);
+${inSpace ? `
+    if (gl_VertexID == u_nearIndex) {
+        // Subtracting two parsec coordinates in float precision loses the
+        // last AU of a flight. Use the same relative vector as the sphere.
+        d = u_nearWay;
+        mag0 = u_nearLight.x;
+        bv = u_nearLight.y;
+        past = u_nearLight.z;
+    } else` : 'if (mag0 > u_limit) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }'}
+    {
+        if (u_twistCount > 0) d = twisted(d / a_motion.w) * a_motion.w;
+        if (u_voidCount > 0) {
+            vec3 seen = d / a_motion.w - u_eye;
+            past = isEaten() ? 0.0 : lightPast(normalize(seen), length(seen), rim);
+        }
+${inSpace ? `
+        vec3 position = d / a_motion.w;
+        d = position - u_camera;
+        mag0 += 5.0 * log2(max(length(d) / length(position), 1e-9)) / log2(10.0);` : ''}
     }
-${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; mag0 += 5.0 * log2(max(length(d) * a_motion.w, 1e-4)) / log2(10.0);' : ''}
     vec3 p = project(normalize(d));
     // A small map, as on a phone, would be crowded with faint stars
     float mag = ${inSpace ? 'mag0 + 0.8 * max(0.0, log2(800.0 * u_ratio / u_focal))' : 'mag0 + 0.8 * max(0.0, log2(400.0 * u_ratio * u_zoom / u_scale))'};
@@ -279,6 +295,10 @@ ${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; m
     // Zooming in collects more light, like a larger telescope
     float reach = 1.35 * log2(max(u_zoom, 0.5));
     float flux = pow(10.0, -0.4 * (mag - 2.6 - min(reach, 5.0) * 0.62));
+${inSpace ? `
+    // Above the brilliance of Sirius from Earth, compress the highlights
+    // before bloom. Otherwise a point saturates out to the edge of its quad.
+    if (flux > 150.0) flux = 150.0 * (1.0 + log(flux / 150.0));` : ''}
     float edge = past * ${inSpace ? '1.0' : 'smoothstep(0.0, 0.10, p.z)'};
     float strength = ${inSpace ? '0.0' : '1.0'} * 0.05 + ${inSpace ? '0.0' : '0.22'} * (1.0 - smoothstep(0.0, 0.8, p.z)); // more air near the edge
     float wave = sin(u_time * (2.0 + 5.0 * seed) + seed * 50.0) * sin(u_time * (1.3 + 3.0 * seed) + seed * 90.0);
@@ -289,7 +309,7 @@ ${inSpace ? 'd = d / a_motion.w - u_camera; if (length(d) < 0.02) mag0 = 99.0; m
     v_radius = v_core * (3.0 + 5.0 * smoothstep(0.8, 6.0, bright));
     v_spikes = smoothstep(2.0, 9.0, bright);
     v_radius *= 1.0 + 1.3 * v_spikes;
-    v_color = temperature(a_light.y) * min(flux, 1.0 + 0.55 * pow(max(flux - 1.0, 0.0), 0.6) + step(flux, 1.0) * flux) * edge * 1.6;
+    v_color = temperature(bv) * min(flux, 1.0 + 0.55 * pow(max(flux - 1.0, 0.0), 0.6) + step(flux, 1.0) * flux) * edge * 1.6;
     gl_PointSize = v_radius * 2.0 + 2.0;
     gl_Position = p.z > 0.0 && past > 0.01 ? vec4(p.xy * 2.0 / u_resolution, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;

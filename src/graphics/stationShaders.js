@@ -128,8 +128,9 @@ in vec2 v_local;
 out vec4 color;
 uniform sampler2D u_image;
 uniform float u_distance; // AU
+uniform float u_resolved;
 void main() {
-    color = textureLod(u_image, v_local * 0.5 + 0.5, 0.0);
+    color = textureLod(u_image, v_local * 0.5 + 0.5, 0.0) * u_resolved;
     if (color.a < 0.004) discard;
     gl_FragDepth = clamp((log2(max(u_distance, 1e-12)) + 40.0) / 96.0, 0.0, 1.0); // as in bodyShaders.js
 }`;

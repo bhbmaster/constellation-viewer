@@ -63,9 +63,17 @@ flowchart TD
 
 ### Flight speed and motion
 
+[CruiseControl](../src/space/CruiseControl.js) keeps the camera moving forward or backward as the player steers. Each frame, SpaceView applies the [selected multiplier](../README.md#fly-through-space) (0.2× to 4×) to the same distance-dependent speed used for manual flight. Switching tabs or starting another flight disengages cruise. Saved views and browser preferences never restart it.
+
 [SpaceView](../src/space/SpaceView.js) measures the camera's displacement over each simulation step, including pinch and drag input between frames. It excludes the movement of the planet carrying the camera. [FlightHud](../src/components/FlightHud.js) samples the speed about ten times a second using the same [unit formatter](../src/utils/Units.js) as the info panel. The speed overlay stays out of exported pictures and shared links. The Journey planner shows the planned cruise speed even during an accelerated preview.
 
 At high speeds, SpaceRenderer projects a short exposure of a simulated field of lights along the actual direction of travel. These trails give depth cues during fast, sideways and reverse flight. Turning off animated effects disables them. Free flight has an outer limit beyond the catalog so long boosts keep coordinates within the range supported by saved views and recordings.
+
+On approach, a catalog star changes from a point of light to a sphere. [SpaceRenderer](../src/graphics/SpaceRenderer.js) keeps the glow until the surface fills it. Close to the star, the CPU computes its position relative to the camera before sending it to the GPU. This keeps the glow and surface centered together.
+
+These frames follow Sirius from 40,000 AU to 0.2 AU. The pixel measurements show how wide the glow appears at a fixed brightness threshold in a 1280 × 800 window. In [the earlier build](images/sirius-before.png) that width fell from 90.6 to 17.6 pixels between the second and third frames.
+
+![Sirius now holds a steady glow at 4,140 and 4,120 AU, then grows as its surface comes into view](images/sirius-approach.png)
 
 For a new weapon, follow the event from WeaponPanel through [Arsenal](../src/space/Arsenal.js) to the [weapon shaders](../src/graphics/weaponShaders.js). Keep hit tests and drawing consistent so an object hidden by an effect cannot still be selected in its old position.
 

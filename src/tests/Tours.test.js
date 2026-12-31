@@ -16,6 +16,7 @@ function createMap() {
     const map = {
         solarSystem, currentDate: new Date('2026-12-26T07:00:00Z'), onKeys: [],
         arsenal: { eaten: new Set(), isGone: ({ name }) => map.arsenal.eaten.has(name) },
+        stopKeys: jest.fn(),
         keepView: () => map.goBack, goBack: jest.fn(), stopPlayback: jest.fn(), requestRender: jest.fn(),
         setDate: jest.fn((date) => { map.currentDate = date; }),
         findObject: ({ name, type }) => (name === 'Earth' ? { name, type } : [search.findByName(name)].find(found => found?.type === type) ?? null),
@@ -63,6 +64,7 @@ describe('tours', () => {
         const player = new Player(map);
         const tour = planTour(map, TOURS[0]);
         player.playTour(tour);
+        expect(map.stopKeys).toHaveBeenCalledTimes(1);
         const panel = document.querySelector('.player');
         expect(panel.textContent).toContain('1 of 10');
         player.advance(5 + readingTime(tour.stops[0].caption) - 1);
