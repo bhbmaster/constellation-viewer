@@ -1,19 +1,46 @@
 import { el } from '../utils/Dom.js';
 import { KM, formatDistance } from '../utils/Units.js';
-import { addPlanet, advance, newSystem, CAPACITY, DURATION } from './GravitySystem.js';
+import { addPlanet, advance, centerOf, newSystem, CAPACITY, DURATION } from './GravitySystem.js';
 import { LEVELS, simulate, STEP } from './GravitySlingshot.js';
 import { drawLaunch, drawSystem, scaleOf } from './GravityView.js';
 
-const experiments = {
-    hole: ['Replace the Sun with a black hole',
-        'Keep the same mass and turn off the sunlight. The planets follow the same paths in this model. Relativity and heat are omitted.'],
-    moons: ['Give Earth a second moon',
-        'Add a second Moon at 215,000 km. Watch the moons pull each other away from their starting circles. This system leaves out the Sun.'],
-    saturn: ['Move Saturn into Earth’s orbit',
-        'Put Saturn on the same track, just behind Earth. Compare with the inner system alone and watch Earth drift away from its old path.'],
-    jupiter: ['Make Jupiter 10 times as massive',
-        'Multiply Jupiter’s mass by ten without changing its velocity. Speed up time to see the difference in its position.']
-};
+const experiments = [
+    ['hole', 'Sun and stars', 'Replace the Sun with a black hole',
+        'Turn off the sunlight and keep the same mass. In this model the planets follow exactly the same paths. Try the overlay.', 'solar gravity'],
+    ['binary', 'Sun and stars', 'Give Earth two suns',
+        'Split the Sun into two equal stars 0.36 AU apart. They orbit their shared center as Earth circles the pair.', 'binary stars double sunset'],
+    ['giant', 'Sun and stars', 'Grow a red giant',
+        'Expand the Sun to a radius of 0.88 AU in one year. Which planet disappears first? This imaginary growth ignores heat and mass loss.', 'swallow Venus'],
+    ['dim', 'Sun and stars', 'Take away two thirds of the Sun',
+        'Reduce the Sun’s mass in an instant. The planets keep their original speeds. Which one reaches the outer ring first?', 'light sun mass loss escape'],
+
+    ['fall', 'Earth in motion', 'Stop Earth in its tracks',
+        'Take away all of Earth’s orbital speed. Count the days until the Sun pulls Earth into its surface.', 'fall collision impact drop'],
+    ['escape', 'Earth in motion', 'Make Earth 50% faster',
+        'Boost Earth sideways from a circular orbit. Does its path curve enough to bring it back around the Sun?', 'escape velocity boost'],
+    ['reverse', 'Earth in motion', 'Send Earth backward',
+        'Reverse Earth’s orbital direction. Compare the two paths and watch for the moments when both Earths meet.', 'retrograde clockwise reverse'],
+    ['saturn', 'Earth in motion', 'Move Saturn into Earth’s orbit',
+        'Place Saturn on the same track just behind Earth. Watch Earth drift away from its old path.', 'co-orbit'],
+
+    ['moons', 'Earth and Moon', 'Give Earth a second moon',
+        'Add a second Moon at 215,000 km. Watch the two moons pull each other away from their starting circles.', 'lunar twin moons'],
+    ['close', 'Earth and Moon', 'Bring the Moon twice as close',
+        'Start the Moon in a circular orbit at half its usual distance. Compare how many laps it completes in 27 days.', 'lunar month period'],
+    ['twins', 'Earth and Moon', 'Turn the Moon into another Earth',
+        'Replace the Moon with an equal partner in a circular orbit. The cross marks their shared center of mass. Watch Earth itself circle it.', 'double planet twin barycenter'],
+    ['deflect', 'Earth and Moon', 'Deflect an asteroid',
+        'A fictional asteroid heads straight for Earth at 6 km/s. Give it 3 km/s of sideways speed. Compare with the original impact path.', 'flyby near miss collision'],
+
+    ['jupiter', 'Other worlds', 'Make Jupiter 10 times as massive',
+        'Multiply Jupiter’s mass by ten without changing its velocity. Speed up time to see the difference in its position.', 'gas giant'],
+    ['resonance', 'Other worlds', 'Give Mars a two-year orbit',
+        'Move Mars outward to 1.59 AU for a near 2-to-1 resonance. Every two Earth years, look for both planets near their starting line.', 'resonance alignment'],
+    ['comet', 'Other worlds', 'Send a comet toward the Sun',
+        'Cut a comet’s circular speed to 36% at 1.8 AU. Watch it race past the Sun and slow down again on the long climb back.', 'ellipse comet perihelion'],
+    ['visitor', 'Other worlds', 'Let a star fly past Earth',
+        'A star with 15% of the Sun’s mass sweeps in from the left. Watch Earth’s path long after the visitor leaves.', 'rogue star stellar flyby']
+].map(([scenario, group, title, description, keywords]) => ({ group, title, description, keywords, context: { scenario } }));
 
 const row = (...children) => el('div.gravity-row', {}, ...children);
 const note = text => el('p.gravity-note', { text });
@@ -68,19 +95,32 @@ function systemLab(api, body, mode) {
     const building = mode === 'builder';
     const chart = stage(body, 'Orbits viewed from above. The outer ring marks the simulation boundary.');
     const { canvas, controls, stats, request } = chart;
-    const scene = select('Experiment', Object.entries(experiments).map(([key, [label]]) => [key, label]));
+    const scene = select('Experiment', []);
+    const group = el('span');
+    const counter = el('span');
+    const title = el('strong', { 'aria-hidden': true });
     const compare = el('input', { type: 'checkbox', change: request });
     const speed = select('Simulation speed', [[1, '1×'], [5, '5×'], [20, '20×']]);
     const message = el('p.gravity-result', { role: 'status' });
     const description = note('');
-    const play = button('Pause', () => {
-        playing = !playing;
-        play.textContent = playing ? 'Pause' : 'Play';
-        if (playing) canvas.scrollIntoView?.({ block: 'nearest' });
-        request();
-    });
-    let system, baseline, marker, won;
+    let system, baseline, marker, won, stepDays;
     let playing = api.map.animated !== false;
+    function setPlaying(value) {
+        playing = value;
+        play.textContent = playing ? 'Pause' : 'Play';
+        request();
+    }
+    const play = button('Pause', () => {
+        if (step.disabled) {
+            reset();
+            setPlaying(true);
+        } else setPlaying(!playing);
+        if (playing) canvas.scrollIntoView?.({ block: 'nearest' });
+    });
+    const step = button('Step', () => {
+        setPlaying(false);
+        evolve(stepDays);
+    });
     play.textContent = playing ? 'Pause' : 'Play';
 
     const radius = slider('Orbit radius', 25, 250, 155, n => (n / 100).toFixed(2) + ' AU', () => {
@@ -116,8 +156,15 @@ function systemLab(api, body, mode) {
             retrograde.checked = false;
         } else {
             baseline = newSystem(mode, true);
-            compare.checked = false;
-            description.textContent = experiments[mode][1];
+            step.disabled = false;
+            play.textContent = playing ? 'Pause' : 'Play';
+            const item = experiments[scene.selectedIndex];
+            group.textContent = item.group;
+            counter.textContent = `${scene.selectedIndex + 1} / ${experiments.length}`;
+            title.textContent = item.title;
+            description.textContent = item.description;
+            stepDays = mode === 'deflect' ? 5 / 1440 : Math.round(system.rate / 4);
+            step.title = 'Pause and advance ' + elapsed(stepDays);
         }
         message.textContent = '';
         request();
@@ -137,27 +184,53 @@ function systemLab(api, body, mode) {
             note('Tap the map to move the +, then add a planet. The timer restarts when you add or lose a planet.'),
             radius.field, velocity.field, row(mass, el('label', {}, retrograde, ' Reverse')), add);
     } else {
-        scene.value = mode;
+        let section;
+        for (const item of experiments) {
+            if (section?.label !== item.group) {
+                section = el('optgroup', { label: item.group });
+                scene.append(section);
+            }
+            section.append(el('option', { value: item.context.scenario, text: item.title }));
+        }
+        scene.selectedIndex = Math.max(0, experiments.findIndex(item => item.context.scenario === mode));
         scene.addEventListener('change', reset);
-        controls.append(scene, description, el('label', {}, compare, ' Show original system at the same time'));
+        const cycle = dir => {
+            scene.selectedIndex = (scene.selectedIndex + dir + experiments.length) % experiments.length;
+            reset();
+        };
+        const arrow = dir => el('button', {
+            text: dir < 0 ? '‹' : '›', 'aria-label': dir < 0 ? 'Previous experiment' : 'Next experiment', click: () => cycle(dir)
+        });
+        controls.append(el('div.gravity-experiment', {},
+            el('div.gravity-chapter', {}, group, counter, arrow(-1), arrow(1)),
+            el('div.gravity-picker', {}, title, scene), description),
+            el('label.gravity-compare', {}, compare, ' Overlay original paths as dotted lines'));
+        play.classList.add('main-button');
     }
-    controls.append(row(play, speed, button('Reset', reset)), message);
+    controls.append(row(play, speed, building ? null : step, button('Reset', reset)), message);
     if (!building) {
         controls.append(row(button('Collide galaxies', () => api.open('collision')), button('Supernova', () => api.open('supernova'))));
     }
     const details = el('details', {}, el('summary', { text: 'About this model' }),
-        note('Illustrative 2D model. Every body pulls on every other. Positions start on circles at chosen angles. The planet symbols are enlarged. Bodies merge on contact or leave at the outer ring.'),
-        el('a', { href: 'https://ssd.jpl.nasa.gov/astro_par.html', target: '_blank', rel: 'noopener noreferrer', text: 'JPL gravity data ↗' }));
+        note('Only the bodies shown pull on one another, all in one plane. Starting positions are illustrative. Most symbols are enlarged. Bodies merge on contact or leave the model at the outer ring. Heat, tides and relativity are omitted.'),
+        building ? null : note('Shift measures the gap between a body and its original position at the same instant. Step pauses the clock and moves both systems forward.'),
+        el('a', { href: 'https://ssd.jpl.nasa.gov/astro_par.html', target: '_blank', rel: 'noopener noreferrer', text: 'JPL gravity data ↗' }),
+        el('a', { href: 'https://science.nasa.gov/solar-system/orbits-and-keplers-laws/', target: '_blank', rel: 'noopener noreferrer', text: 'NASA guide to orbits ↗' }));
     controls.append(details);
 
+    function elapsed(days) {
+        if (mode === 'deflect') return Math.round(days * 1440).toLocaleString('en-US') + ' min';
+        const value = days < 100 ? Math.round(days * 10) / 10 : Math.floor(days);
+        return value.toLocaleString('en-US') + (value === 1 ? ' day' : ' days');
+    }
+    function evolve(days) {
+        const advanced = advance(system, days);
+        if (baseline) advance(baseline, advanced);
+    }
     chart.render = seconds => {
-        if (playing && seconds > 0) {
-            const days = seconds * +speed.value * (mode === 'moons' ? 3 : 45);
-            const advanced = advance(system, days);
-            if (baseline) advance(baseline, advanced);
-        }
-        drawSystem(canvas, compare.checked ? baseline : system, marker);
-        const days = Math.floor(system.day).toLocaleString('en-US') + (Math.floor(system.day) === 1 ? ' day' : ' days');
+        if (playing && !step.disabled && seconds > 0) evolve(seconds * +speed.value * system.rate);
+        drawSystem(canvas, system, marker, compare.checked ? baseline : null);
+        const days = elapsed(system.day);
         if (building) {
             const count = system.bodies.length - 1;
             setStats(days + '  ·  ' + count + (count === 1 ? ' planet' : ' planets') +
@@ -172,22 +245,27 @@ function systemLab(api, body, mode) {
                 api.achieve('builder', 'Planet architect');
             }
         } else {
-            const target = mode === 'moons' ? 'Moon' : mode === 'jupiter' ? 'Jupiter' : 'Earth';
-            const offset = ({ bodies }) => {
-                const p = bodies.find(p => p.name === target);
-                return p && [p.x - bodies[0].x, p.y - bodies[0].y];
+            const target = system.target;
+            const offset = model => {
+                const p = model.bodies.find(p => p.name === target);
+                const origin = centerOf(model);
+                return p && [p.x - origin.x, p.y - origin.y];
             };
             const a = offset(system), b = offset(baseline);
             const distance = a && b && Math.hypot(a[0] - b[0], a[1] - b[1]);
             const drift = distance == null ? '' : distance === 0 ? '0 km' : distance < KM ? '< 1 km' : formatDistance(distance);
-            setStats((compare.checked ? 'Original' : 'Experiment') + '  ·  ' + days +
+            setStats((compare.checked ? 'Original overlay' : 'Experiment') + '  ·  ' + days +
                 (drift ? '  ·  ' + target + ' shift ' + drift : ''));
+            if (system.bodies.length === 1) {
+                step.disabled = true;
+                play.textContent = 'Replay';
+            }
         }
         if (system.event) {
             message.textContent = system.event;
             system.event = '';
         }
-        return playing;
+        return playing && !step.disabled;
     };
     reset();
     return chart.close;
@@ -308,7 +386,8 @@ export function setupGravity(api) {
     });
     api.register({
         id: 'what-if', group: 'Explore', title: 'What if?',
-        description: 'Trade the Sun for a black hole, add a moon or rearrange the planets.',
-        open: body => systemLab(api, body, 'hole')
+        description: `Try ${experiments.length} experiments with twin suns, a runaway Earth and a close asteroid flyby.`,
+        entries: experiments,
+        open: (body, { scenario } = {}) => systemLab(api, body, experiments.some(item => item.context.scenario === scenario) ? scenario : 'hole')
     });
 }

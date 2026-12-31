@@ -1,13 +1,14 @@
 // The panel that tells what to look for tonight
 import { el, svg } from '../utils/Dom.js';
+import { NIGHT_WORKER_URL } from '../graphics/assets.js';
 import { nameOfWind } from '../utils/Horizon.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { nameOfPhase, planNight } from './NightPlan.js';
 
 const WIDTH = 100;
 const HEIGHT = 24;
-const MAX_SPEED = 40000; // seconds per second up to which the list follows from night to night
-const PATIENCE = 300000; // ms after which 'up now' and the marks for the time are too old
+const PLAN_AGE = 5 * 60000; // simulated time between updates to "Up now"
+const REFRESH_INTERVAL = 200; // real milliseconds between plans in fast playback
 
 /** Write clock times for a place. Falls back to the clock of the map where the time zone is unknown. */
 export function clockOf(starMap) {
@@ -31,7 +32,7 @@ export function clockFor(wanted) {
 }
 
 /** The night as a strip: dusk, darkness and dawn, with the best hour and the current time */
-function drawNight(plan, now) {
+function drawNight(plan) {
     const at = time => (time - plan.from) / (plan.to - plan.from) * WIDTH;
     const stops = plan.sunCurve.map((altitude, i) => {
         const day = Math.min(1, Math.max(0, (altitude + 18) / 18));
@@ -45,18 +46,18 @@ function drawNight(plan, now) {
     if (plan.best) {
         parts.push(['rect', { x: at(plan.best.from), y: 0.4, width: at(plan.best.to) - at(plan.best.from), height: 13.2, rx: 1, class: 'best' }]);
     }
-    if (now > plan.from && now < plan.to) parts.push(['line', { x1: at(now), x2: at(now), y1: 0, y2: 14, class: 'now' }]);
+    parts.push(['line', { y1: 0, y2: 14, class: 'now' }]);
     return svg('svg', { viewBox: `0 0 ${WIDTH} 14`, preserveAspectRatio: 'none', class: 'night', 'aria-hidden': 'true' }, ...parts);
 }
 
 /** How high something stands through the night */
-function drawCurve({ curve, best }, plan, now) {
+function drawCurve({ curve, best }, plan) {
     const y = altitude => HEIGHT - 1 - Math.max(0, altitude) / 90 * (HEIGHT - 3);
     const x = i => i / (curve.length - 1) * WIDTH;
     const line = curve.map((altitude, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(altitude).toFixed(2)}`).join('');
     const at = time => (time - plan.from) / (plan.to - plan.from) * WIDTH;
     const parts = [['path', { d: `${line}L${WIDTH} ${HEIGHT}L0 ${HEIGHT}Z`, class: 'area' }], ['path', { d: line, class: 'line' }]];
-    if (now > plan.from && now < plan.to) parts.push(['line', { x1: at(now), x2: at(now), y1: 0, y2: HEIGHT, class: 'now' }]);
+    parts.push(['line', { y1: 0, y2: HEIGHT, class: 'now' }]);
     if (best) parts.push(['line', { x1: at(best.time), x2: at(best.time), y1: y(best.altitude), y2: HEIGHT, class: 'peak' }]);
     return svg('svg', { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', class: 'curve', 'aria-hidden': 'true' }, ...parts);
 }
@@ -80,20 +81,41 @@ function describe({ isUp, altitude, azimuth, rise, set, best }, plan, clock, now
  */
 export function setupTonight(starMap, explore) {
     let plan = null;
-    let shown = '';
+    let shown;
     let shownAt = 0;
+    let marks = [];
+    let worker, timer, prepared;
+    let canUseWorker = typeof Worker !== 'undefined';
+    let computing = false;
+    let nextUpdate = 0;
+
+    // All charts span the same sunset-to-sunrise interval. Only the cursor
+    // moves every tick. There is no cursor during the daytime.
+    const moveMarks = now => {
+        const x = WIDTH * (now - plan.from) / (plan.to - plan.from);
+        const visible = x >= 0 && x < WIDTH;
+        for (const mark of marks) {
+            mark.style.display = visible ? '' : 'none';
+            if (visible) mark.setAttribute('transform', `translate(${x} 0)`);
+        }
+    };
+
+    const cancel = () => {
+        clearTimeout(timer);
+        timer = null;
+        worker?.terminate();
+        worker = null;
+        computing = false;
+        marks = [];
+    };
 
     const show = (object, time) => {
         starMap.lookFromHome(object, time);
         explore.makeRoom();
     };
 
-    const render = (body) => {
+    const fill = (body, now) => {
         const { homeBase } = starMap;
-        const now = starMap.currentDate.getTime();
-        plan = planNight(starMap.solarSystem, homeBase, starMap.currentDate);
-        shown = `${homeBase.name} ${plan.from}`;
-        shownAt = now;
         const clock = clockOf(starMap);
 
         body.append(el('p.lead', {}, el('strong', { text: homeBase.name }), `, ${plan.isNow ? 'night of ' : ''}${clock.day(plan.from)}`));
@@ -101,7 +123,7 @@ export function setupTonight(starMap, explore) {
             body.append(el('p', { text: 'The Sun stays up all day here, so there are no stars to see. Try another home base or date.' }));
             return;
         }
-        body.append(drawNight(plan, now), el('div.ends', {},
+        body.append(drawNight(plan), el('div.ends', {},
             el('span', { text: plan.sun === 'sets' ? `Sunset ${clock.time(plan.from)}` : 'The Sun does not rise' }),
             el('span', { text: plan.sun === 'sets' ? `Sunrise ${clock.time(plan.to)}` : '' })));
 
@@ -133,7 +155,7 @@ export function setupTonight(starMap, explore) {
                 return el('div.target', {},
                     el('button.name', { click: () => show(object, isUp ? null : peak.time), title: isUp ? 'Show where it is now' : 'Show it at its best' },
                         el('strong', { text: object.name.replace(/^(\S+\d) \((.*)\)$/, '$2 ($1)') }), el('span.need', { text: need })),
-                    drawCurve(target, plan, now),
+                    drawCurve(target, plan),
                     el('p', { text: describe(target, plan, clock, now) }), note ? el('p.muted', { text: note }) : null,
                     isUp && peak && peak.time - now > 1200000
                         ? el('button.small', { text: `Show at ${clock.time(peak.time)}`, click: () => show(object, peak.time) }) : null);
@@ -141,21 +163,68 @@ export function setupTonight(starMap, explore) {
         }
     };
 
+    const render = body => {
+        if (!prepared) cancel();
+        shown = starMap.homeBase;
+        shownAt = prepared?.time ?? starMap.currentDate.getTime();
+        plan = prepared?.plan ?? planNight(starMap.solarSystem, shown, starMap.currentDate);
+        prepared = null;
+        fill(body, shownAt);
+        marks = body.querySelectorAll('line.now');
+        moveMarks(starMap.currentDate.getTime());
+    };
+
     const feature = {
-        id: 'tonight', label: 'Tonight', title: 'Tonight\'s sky', hint: 'What you can see from your home base tonight', render
+        id: 'tonight', label: 'Tonight', title: 'Tonight\'s sky', hint: 'What you can see from your home base tonight', render, onClose: cancel
     };
     explore.add(feature);
 
-    // The list follows the home base, the night and the time, but not every second
+    // Sample the latest clock, never queue a backlog of nights. A pause or
+    // change of place takes precedence over a calculation still in flight.
+    const update = () => {
+        timer = null;
+        if (explore.current !== feature) return;
+        nextUpdate = performance.now() + REFRESH_INTERVAL;
+        if (!starMap.isPlaying || !canUseWorker) return explore.refresh();
+        try {
+            if (!worker) {
+                const job = new Worker(NIGHT_WORKER_URL, { type: 'module' });
+                worker = job;
+                job.onmessage = ({ data }) => {
+                    if (worker !== job) return;
+                    computing = false;
+                    if (starMap.isPlaying) prepared = data;
+                    explore.refresh();
+                };
+                job.onerror = () => {
+                    if (worker !== job) return;
+                    canUseWorker = false;
+                    explore.refresh();
+                };
+            }
+            computing = true;
+            worker.postMessage({ place: starMap.homeBase, time: starMap.currentDate.getTime() });
+        } catch {
+            canUseWorker = false;
+            explore.refresh();
+        }
+    };
+
     starMap.onChange(() => {
         if (explore.current !== feature) return;
         const now = starMap.currentDate.getTime();
-        const isHere = shown.startsWith(starMap.homeBase.name);
-        const isSameNight = isHere && now > (plan.sun === 'sets' ? plan.from : 0) - 43200000 && now < plan.to;
-        if (isSameNight && Math.abs(now - shownAt) < PATIENCE) return;
-        // The work takes longer than a picture may, so while time runs fast it has to wait
-        const isFast = starMap.playbackSpeed > (isSameNight ? 60 : MAX_SPEED);
-        if (isHere && starMap.isPlaying && isFast) explore.refreshLater();
-        else explore.refresh();
+        if (shown !== starMap.homeBase) return explore.refresh();
+        moveMarks(now);
+        const crossedSunset = plan.sun === 'sets' && (shownAt < plan.from) !== (now < plan.from);
+        const newNight = now >= plan.to || now < plan.previousSunrise;
+        if (!newNight && !crossedSunset && Math.abs(now - shownAt) < PLAN_AGE) return;
+        if (!starMap.isPlaying || starMap.playbackSpeed <= 60) return explore.refresh();
+        if (computing) return;
+        // Prioritize sunrise in either direction. At speeds above a day per
+        // second even whole nights can pass between two frames, so sample.
+        if (newNight && starMap.playbackSpeed <= 86400) {
+            clearTimeout(timer);
+            update();
+        } else if (timer == null) timer = setTimeout(update, Math.max(0, nextUpdate - performance.now()));
     });
 }

@@ -22,6 +22,9 @@ import { setupStars } from './features/Stars.js';
 import { setupScale } from './features/Scale.js';
 import { setupWorlds } from './features/Worlds.js';
 import { setupComets } from './features/Comets.js';
+import { setupFlyby } from './features/Flyby.js';
+import { setupEclipseLab } from './features/EclipseLab.js';
+import { setupOrrery } from './features/Orrery.js';
 import { setupMissions } from './features/Missions.js';
 import { setupLaunchLive } from './features/LaunchLive.js';
 import { setupWeather } from './features/EarthWeather.js';
@@ -64,7 +67,7 @@ try {
     starMap.sound = setupSound(starMap, explore, player, challenges);
     setupHelp(starMap, explore, player, challenges);
     setupDiscover(starMap, explore, player, challenges, [
-        setupObservatory, setupStars, setupWorlds, setupComets, setupScale, setupOptics,
+        setupOrrery, setupEclipseLab, setupFlyby, setupObservatory, setupStars, setupWorlds, setupComets, setupScale, setupOptics,
         setupTravel, setupLaunchLive, setupMissions, setupWeather, setupGames, setupGravity, setupOffline, setupCinema
     ]);
     Object.assign(window, { starMap, player, challenges }); // handy in the browser console

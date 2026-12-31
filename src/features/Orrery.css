@@ -1,0 +1,130 @@
+.orrery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 32%);
+    align-items: center;
+    gap: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+    min-height: 100%;
+}
+.orrery-view {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: hidden;
+    background: #030610;
+}
+.orrery-scales,
+.orrery-planets {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+.orrery-scales { margin: 10px 12px 0; }
+.orrery button { min-height: 42px; font-weight: 600; }
+.orrery :is(.orrery-planets,.orrery-scales) button {
+    background: transparent;
+    color: var(--muted);
+    border-color: transparent;
+}
+.orrery :is(.orrery-planets,.orrery-scales) button:is(:hover,[aria-pressed="true"]) {
+    background: var(--card);
+    border-color: var(--line);
+    color: var(--accent);
+}
+.orrery-view canvas {
+    display: block;
+    width: 100%;
+    height: clamp(280px, min(58dvh, 55vw), 610px);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.orrery-controls {
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--midnight);
+}
+.orrery-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+}
+.orrery-row + .orrery-row { margin-top: 8px; }
+.orrery-row button,
+.orrery-row label {
+    min-width: 85px;
+    color: var(--accent);
+}
+.orrery-row label { display: flex; align-items: center; justify-content: center; min-height: 42px; cursor: pointer; }
+.orrery-row output { font-size: 13px; }
+.orrery-panel { min-width: 0; }
+.orrery-planets button { display: flex; gap: 9px; align-items: center; }
+.orrery-planets button::before, .orrery h3::before {
+    content: "";
+    background: radial-gradient(circle at 32% 32%, white, var(--planet) 28%, #0008);
+    border-radius: 50%;
+    box-shadow: 0 0 10px -3px var(--planet);
+    flex: none;
+    width: 12px;
+    aspect-ratio: 1;
+}
+.orrery h3 {
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0 12px;
+}
+.orrery h3::before { width: 28px; }
+.orrery-readings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 15px;
+    background: #8db6ff0b;
+    border: 1px solid var(--line);
+    gap: 14px;
+    padding: 14px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.orrery-readings strong {
+    color: var(--text);
+    display: block;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+.orrery-actions { display: grid; gap: 7px; }
+.orrery-actions button { width: 100%; }
+.orrery-note { margin-bottom: 0; color: var(--muted); font-size: 12px; }
+@media (max-width: 740px) {
+    .feature-body[data-view="orrery"] { padding: 10px; }
+    .orrery { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .orrery-view canvas { height: min(96vw, 54dvh); min-height: 245px; }
+    .orrery-planets { grid-template-columns: repeat(4, 1fr); gap: 2px; }
+    .orrery-planets button { justify-content: center; padding-inline: 2px; gap: 4px; font-size: 13px; }
+    .orrery-planets button::before { width: 9px; }
+    .orrery-controls { padding: 8px; }
+    .orrery-row { justify-content: space-between; gap: 4px; }
+    .orrery-row button { min-width: 62px; padding-inline: 7px; font-size: 13px; }
+    .orrery-row + .orrery-row { margin-top: 4px; }
+    .orrery .orrery-row input[type="date"] { padding-inline: 4px; font-size: 14px; }
+    .orrery h3 { margin: 8px 0; }
+}
+@media (max-width: 364px) {
+    .orrery-planets button::before { display: none; }
+    .orrery-row output { font-size: 11px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+    .feature-body[data-view="orrery"] { padding: 8px; }
+    .orrery { grid-template-columns: minmax(0, 1fr) 240px; gap: 12px; align-items: start; }
+    .orrery-view canvas { height: 66dvh; min-height: 215px; }
+    .orrery-planets { grid-template-columns: repeat(2, 1fr); }
+    .orrery-controls { padding: 6px; }
+    .orrery-row { gap: 5px; }
+    .orrery-row button { min-width: 60px; padding-inline: 6px; }
+    .orrery-readings { padding: 8px; gap: 6px; }
+    .orrery-readings strong { font-size: 14px; }
+}

@@ -17,11 +17,15 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 
 ### Discover
 
-Open **Discover** or press **⌘K** on Mac or **Ctrl+K** on Windows and Linux. Try **Birthday stars** to find light that left a star around a special date, rotate Orion in **3D constellations**, or build a planetary system and see how long its orbits last.
+Open **Discover** or press **⌘K** on Mac or **Ctrl+K** on Windows and Linux. Try **Surprise me**, swipe through the featured cards on a phone, or type a destination straight into search.
+
+- Search **two suns** to give Earth a pair of stars in **What if?**. Compare 16 gravity experiments with their original paths.
+- Search **2020 VT4** to replay a low asteroid flyby. **Comets & asteroids** has 31 encounters, including three visits from Halley. Try the five-round **Flyby challenge** under **Play**.
+- In **Eclipse lab**, slide the Moon farther away until a ring of sunlight appears. Open **Solar system clock** to run the eight planets forward or backward.
 
 The [field guide](docs/field-guide.md) walks through the observing tools, flights, games and physics experiments. It also explains which views use measured data, how to record a tour and what to save before going offline.
 
-![Discover shows a search box, activity categories, and shortcuts to Exoplanets, 3D constellations and the daily challenge](docs/images/discover.jpg)
+![Discover search, categories and featured cards for What if?, Comets and asteroids, and Eclipse lab](docs/images/discover.jpg)
 
 ### Read the sky
 
@@ -78,7 +82,7 @@ Visit **Earth** or the **Sun** and fly backward to watch it recede. Hold **S** u
 For long trips between stars, choose **Settings → Flight → Cruise mode → Adaptive**. You'll speed up as you reach open space and slow down near objects. Only your choice of mode carries over to the next session.
 
 - Drag to steer. Tap **W** or **S** to fly forward or backward, or use the up and down arrows on the flight pad.
-- Adjust the slider from **0.2×** to **100×** as you fly. In fixed mode, going from **1×** to **2×** doubles your speed. The steps are finer at low speeds.
+- Adjust the slider from **0.2×** to **100×** as you fly. With **Hold speed**, going from **1×** to **2×** doubles your speed. The steps are finer at low speeds.
 - Use **−** and **+** to move one step at a time. With the slider focused, arrow keys step through speeds and **Home** and **End** jump to the minimum and maximum.
 - Tap **4×** on the flight pad to jump to **4×** from any other speed. Tap it again to return to **1×**.
 - Tap **Stop** or press **C** or **Esc** to brake. Cruise stops automatically near a surface or at the edge of the flight area. Starting another flight or switching tabs also ends cruise.

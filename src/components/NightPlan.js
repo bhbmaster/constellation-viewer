@@ -55,7 +55,28 @@ function findNight(sunAt, now) {
         ? events.findLast(({ time, rising }) => !rising && time <= now)?.time ?? now
         : events.find(({ time, rising }) => !rising && time > now)?.time;
     if (from === undefined) return { from: now, to: now + DAY, sun: 'stays up' };
-    return { from, to: events.find(({ time, rising }) => rising && time > from)?.time ?? from + DAY, sun: 'sets' };
+    return {
+        from, to: events.find(({ time, rising }) => rising && time > from)?.time ?? from + DAY, sun: 'sets',
+        previousSunrise: events.findLast(({ time, rising }) => rising && time < from)?.time
+    };
+}
+
+// Every planet uses the same Earth and Moon positions at each sample time.
+// Share those calculations within one plan, then release all the samples.
+function positionsForNight(system) {
+    const memo = calculate => {
+        const samples = new Map();
+        return days => {
+            if (!samples.has(days)) samples.set(days, calculate(days));
+            return samples.get(days);
+        };
+    };
+    const getMoonVector = memo(days => system.getMoonVector(days));
+    return {
+        getMoonVector,
+        getEarth: memo(days => system.getEarth(days, getMoonVector(days))),
+        getSeenPlanet: system.getSeenPlanet.bind(system)
+    };
 }
 
 /**
@@ -68,6 +89,7 @@ function findNight(sunAt, now) {
  *   targets: [{object, group, need, note, isUp, altitude, azimuth, rise, set, best, curve}]} */
 export function planNight(solarSystem, place, date) {
     const now = date.getTime();
+    const positions = positionsForNight(solarSystem);
     const stands = new Map(); // many objects are looked up at the same moments
     const stand = (time) => {
         if (!stands.has(time)) stands.set(time, standOn(place, new Date(time)));
@@ -75,7 +97,7 @@ export function planNight(solarSystem, place, date) {
     };
     const sight = (object, time) => ('ra' in object
         ? direction(object.ra, object.dec)
-        : sightLine(solarSystem, object.name, new Date(time), stand(time)));
+        : sightLine(positions, object.name, new Date(time), stand(time)));
     const heightOf = object => time => altitudeOf(sight(object, time), stand(time));
     const sunAt = heightOf({ name: 'Sun' });
 

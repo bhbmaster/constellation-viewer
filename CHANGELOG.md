@@ -5,6 +5,21 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.17.0] - 2026-12-31
+
+### Added
+- **What if?** adds 12 experiments for a total of 16. Give Earth two suns, deflect an asteroid or watch a passing star disturb the planets. Step through time and compare the original paths.
+- **Comets & asteroids** adds 20 encounters for a total of 17 comet visits and 14 asteroid flybys. Filter by type, search by name, ID or year and replay tracks from JPL Horizons.
+- **Eclipse lab** lets you move the Moon, change its distance and see how much of the Sun it covers.
+- **Solar system clock** shows eight planets in motion. Reverse time, skip one orbit or jump to the next modeled close approach.
+- **Flyby challenge** compares five pairs of real encounters. Replay a pass and return to your score with **‹ Game**.
+
+### Changed
+- Discover now searches individual encounters, experiments, eclipses and planetary orbits. Browse featured picks or choose **Surprise me**. The encounter viewer shows a sunlit Earth, shaded asteroids and two kinds of comet tails.
+
+### Fixed
+- **Tonight** follows the sky clock during playback, rewind and date jumps. Its night, time markers and viewing recommendations update while the panel stays open.
+
 ## [3.16.0] - 2026-12-30
 
 ### Added
