@@ -466,40 +466,110 @@ describe('StarMap', () => {
             expect(sheet.hidden).toBe(true);
         });
 
-        test('the lists wait until time stands still again', () => {
+        test('Tonight moves every chart together without rebuilding the list on every tick', () => {
             setupTonight(starMap, explore);
+            starMap.homeBase = { name: 'My location', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            starMap.setDate(new Date('2027-01-14T06:59:00Z'));
+            press('Tonight');
+            const marks = [...explore.body.querySelectorAll('line.now')];
+            expect(marks.length).toBeGreaterThan(2);
+            const position = () => Number.parseFloat(marks[0].getAttribute('transform').slice(10));
+            const before = position();
+            starMap.setDate(new Date('2027-01-14T07:01:00Z'));
+            expect(position()).toBeGreaterThan(before);
+            expect(marks.every(mark => mark.isConnected && mark.getAttribute('transform') === marks[0].getAttribute('transform'))).toBe(true);
+            expect(explore.body.querySelector('.lead').textContent).toContain('January 13');
+            starMap.setDate(new Date('2027-01-14T06:58:00Z'));
+            expect(position()).toBeLessThan(before);
+            explore.close();
+        });
+
+        test('Tonight follows the clock at one day per second, including daylight and reverse', () => {
+            setupTonight(starMap, explore);
+            starMap.homeBase = { name: 'My location', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            starMap.setDate(new Date('2026-12-31T05:00:00Z'));
+            press('Tonight');
+            const heading = () => explore.body.querySelector('.lead').textContent;
+            const refresh = jest.spyOn(explore, 'refresh');
+            expect(heading()).toContain('December 30');
+            starMap.isPlaying = true;
+            starMap.playbackSpeed = 86400;
+            starMap.setDate(new Date('2027-01-13T22:56:33Z'));
+            expect(heading()).toContain('January 13');
+            expect(explore.body.querySelector('.night .now').style.display).toBe('none');
+            const start = Date.parse('2027-01-14T04:00:00Z');
+            for (let i = 0; i < 30; i++) {
+                starMap.setDate(new Date(start + i * 60000));
+                jest.advanceTimersByTime(10);
+            }
+            expect(refresh.mock.calls.length).toBeLessThan(5);
+            expect(heading()).toContain('night of Wednesday, January 13');
+            expect(explore.body.querySelector('.night .now').style.display).toBe('');
+            starMap.setDate(new Date('2027-01-14T14:31:00Z'));
+            expect(heading()).toContain('January 14');
+            starMap.setDate(new Date('2027-01-14T13:59:00Z'));
+            expect(heading()).toContain('January 13');
+            starMap.setDate(new Date('2027-01-14T13:01:00Z'));
+            starMap.stopPlayback();
+            jest.advanceTimersByTime(300);
+            const before = explore.body.querySelector('.ends').textContent;
+            starMap.setHomeBase({ ...starMap.homeBase, latitude: 25 });
+            expect(explore.body.querySelector('.ends').textContent).not.toBe(before);
+            explore.close();
+        });
+
+        test('a closed Tonight panel cannot overwrite the next panel with a worker result', () => {
+            const original = global.Worker;
+            const worker = { postMessage: jest.fn(), terminate: jest.fn() };
+            global.Worker = jest.fn(() => worker);
+            try {
+                setupTonight(starMap, explore);
+                press('Tonight');
+                starMap.isPlaying = true;
+                starMap.playbackSpeed = 86400;
+                starMap.setDate(new Date('2027-01-10T05:00:00Z'));
+                starMap.setDate(new Date('2027-01-11T05:00:00Z'));
+                expect(worker.postMessage).toHaveBeenCalledTimes(1);
+                explore.open({ render: body => { body.textContent = 'Other panel'; } });
+                expect(worker.terminate).toHaveBeenCalledTimes(1);
+                const refresh = jest.spyOn(explore, 'refresh');
+                worker.onmessage({ data: {} });
+                jest.advanceTimersByTime(500);
+                expect(refresh).not.toHaveBeenCalled();
+                explore.close();
+            } finally {
+                global.Worker = original;
+            }
+        });
+
+        test('the event list waits until time stands still again', () => {
             setupEvents(starMap, explore, new Player(starMap));
             starMap.homeBase = { name: 'Denver', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
             const sheet = document.querySelector('.sheet');
             const refresh = jest.spyOn(explore, 'refresh');
-            for (const [name, text] of [['Tonight', 'April 8'], ['Events', 'PlanetsLyrids meteor showerApr 22, 2024']]) {
-                starMap.setDate(new Date('2024-01-01T06:00:00Z'));
-                press(name);
-                if (name === 'Events') press('Meteors', sheet); // the quickest list
-                refresh.mockClear();
-                starMap.isPlaying = true;
-                starMap.playbackSpeed = 2629746;
-                for (let day = 10; day <= 100; day += 10) {
-                    starMap.setDate(new Date(Date.UTC(2024, 0, day, 6)));
-                    jest.advanceTimersByTime(100);
-                }
-                expect(refresh).not.toHaveBeenCalled();
-                starMap.stopPlayback();
-                jest.advanceTimersByTime(700);
-                expect(refresh).toHaveBeenCalledTimes(1);
-                expect(sheet.textContent).toContain(text);
-                // One hour per second is slow enough to follow
-                starMap.isPlaying = true;
-                starMap.playbackSpeed = 3600;
-                starMap.setDate(new Date('2024-05-01T06:00:00Z'));
-                expect(refresh).toHaveBeenCalledTimes(name === 'Tonight' ? 2 : 1);
-                starMap.stopPlayback();
-                // Another home base shows at once
-                refresh.mockClear();
-                starMap.setHomeBase({ name: 'Sydney', latitude: -33.87, longitude: 151.21, zone: 'Australia/Sydney' });
-                expect(refresh).toHaveBeenCalled();
-                starMap.homeBase = { name: 'Denver', latitude: 39.74, longitude: -104.99, zone: 'America/Denver' };
+            starMap.setDate(new Date('2024-01-01T06:00:00Z'));
+            press('Events');
+            press('Meteors', sheet);
+            refresh.mockClear();
+            starMap.isPlaying = true;
+            starMap.playbackSpeed = 2629746;
+            for (let day = 10; day <= 100; day += 10) {
+                starMap.setDate(new Date(Date.UTC(2024, 0, day, 6)));
+                jest.advanceTimersByTime(100);
             }
+            expect(refresh).not.toHaveBeenCalled();
+            starMap.stopPlayback();
+            jest.advanceTimersByTime(700);
+            expect(refresh).toHaveBeenCalledTimes(1);
+            expect(sheet.textContent).toContain('PlanetsLyrids meteor showerApr 22, 2024');
+            starMap.isPlaying = true;
+            starMap.playbackSpeed = 3600;
+            starMap.setDate(new Date('2024-05-01T06:00:00Z'));
+            expect(refresh).toHaveBeenCalledTimes(1);
+            starMap.stopPlayback();
+            refresh.mockClear();
+            starMap.setHomeBase({ name: 'Sydney', latitude: -33.87, longitude: 151.21, zone: 'Australia/Sydney' });
+            expect(refresh).toHaveBeenCalled();
         });
 
         test('a picture leaves alone what is switched while its maps load', async () => {
