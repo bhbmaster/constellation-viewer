@@ -7,6 +7,11 @@ import { dot, length } from '../utils/Vector.js';
 let map, space, camera, cruise;
 const pad = move => document.querySelector(`[data-move="${move}"]`);
 const tick = (ms = 64) => jest.advanceTimersByTime(ms);
+function slide(value) {
+    $('cruiseSpeed').value = value;
+    $('cruiseSpeed').dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 function tap(move) {
     pad(move).dispatchEvent(new Event('pointerdown'));
     tick();
@@ -67,7 +72,7 @@ test('the phone controls steer and adjust speed even when the readout is off', (
     click('cruiseToggle');
     tick();
     expect(cruise).toMatchObject({ direction: -1, pace: 4 });
-    expect($('cruiseFaster').disabled).toBe(true);
+    expect($('cruiseFaster').disabled).toBe(false);
     click('cruiseSlower');
     expect(cruise.pace).toBe(3);
     click('cruiseFaster');
@@ -86,6 +91,97 @@ test('the phone controls steer and adjust speed even when the readout is off', (
     click('cruiseToggle');
     tick();
     expect(space.speed).toBe(0);
+});
+
+test('the live slider, keys, step buttons and 4× preset share one throttle', () => {
+    const slider = $('cruiseSpeed');
+    expect(slider.hidden).toBe(true);
+    click('cruiseToggle');
+    expect(slider.hidden).toBe(false);
+    const normal = slider.value;
+    pad('boost').click();
+    const boost = slider.value;
+    expect(boost).not.toBe(normal);
+    press('+');
+    release('+');
+    expect(cruise.pace).toBeGreaterThan(4);
+    expect(Number(slider.value)).toBeGreaterThan(Number(boost));
+    expect(pad('boost').getAttribute('aria-pressed')).toBe('false');
+    slide(slider.max);
+    expect(cruise.pace).toBe(100);
+    expect($('cruiseRate').textContent).toContain('100×');
+    expect(slider.getAttribute('aria-valuetext')).toContain('100');
+    expect($('cruiseFaster').disabled).toBe(true);
+    click('cruiseSlower');
+    expect(cruise.pace).toBeLessThan(100);
+    expect(slider.value).not.toBe(slider.max);
+    click('cruiseFaster');
+    expect(slider.value).toBe(slider.max);
+    pad('boost').click();
+    expect(cruise.pace).toBe(4);
+    expect(slider.value).toBe(boost);
+    slide(slider.min);
+    expect(cruise.pace).toBe(0.2);
+    expect($('cruiseSlower').disabled).toBe(true);
+    expect(press('ArrowRight', slider)).toBe(true);
+    press('Escape', slider);
+    expect(slider.hidden).toBe(true);
+    // A thumb still moving after braking cannot restart the flight.
+    slide(slider.max);
+    expect(cruise.active).toBe(false);
+    click('cruiseToggle');
+    expect(slider.value).toBe(normal);
+});
+
+test('100× accelerates mid-flight and reverses without drifting farther forward', () => {
+    click('cruiseToggle');
+    tick(240);
+    const speed = space.speed;
+    slide($('cruiseSpeed').max);
+    tick(16);
+    expect(space.speed).toBeGreaterThan(speed * 4);
+    const z = camera.position[2];
+    tap('back');
+    expect(cruise).toMatchObject({ direction: -1, pace: 100 });
+    expect(camera.position[2]).toBeGreaterThan(z);
+    expect($('flightHud').classList.contains('boost')).toBe(true);
+    slide($('cruiseSpeed').min);
+    const fast = space.speed;
+    tick(16);
+    expect(space.speed).toBeLessThan(fast);
+    expect(cruise.direction).toBe(-1);
+});
+
+test('a stalled 100× frame brakes on the near side of the Sun', () => {
+    const { radius } = space.body('Sun');
+    startAt(8 * radius);
+    click('cruiseToggle');
+    slide($('cruiseSpeed').max);
+    space.applyKeys(0.1);
+    tick();
+    expect(cruise.active).toBe(false);
+    expect(camera.position[2] / radius).toBeCloseTo(1.15);
+    // Auto-repeat from a speed adjustment must not become manual zoom.
+    press('-', document.body, { repeat: true });
+    tick();
+    release('-');
+    expect(space.speed).toBe(0);
+});
+
+test('100× in open space leaves time to throttle down before the edge', () => {
+    startAt(1e11);
+    press('s');
+    press('c');
+    release('s');
+    slide($('cruiseSpeed').max);
+    tick(512);
+    expect(camera.position[2]).toBeGreaterThan(1e11);
+    expect(cruise.active).toBe(true);
+    const fast = space.speed;
+    pad('boost').click();
+    tick(16);
+    expect(cruise.pace).toBe(4);
+    expect(space.speed).toBeLessThan(fast);
 });
 
 test('plus and minus change the actual pace only while cruising, with no stray zoom after stopping', () => {
@@ -177,8 +273,15 @@ test('a fast cruise stops at a surface and at the outer flight boundary', () => 
     press('s');
     press('c');
     release('s');
+    slide($('cruiseSpeed').max);
+    press('+');
     tick(240);
     expect(cruise.active).toBe(false);
     expect(space.atLimit).toBe(true);
     expect(length(camera.position)).toBeLessThan(1e16);
+    const edge = camera.position;
+    press('+', document.body, { repeat: true });
+    tick(64);
+    release('+');
+    expect(camera.position).toEqual(edge);
 });

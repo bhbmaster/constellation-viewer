@@ -63,7 +63,9 @@ flowchart TD
 
 ### Flight speed and motion
 
-[CruiseControl](../src/space/CruiseControl.js) keeps the camera moving forward or backward as the player steers. Each frame, SpaceView applies the [selected multiplier](../README.md#fly-through-space) (0.2× to 4×) to the same distance-dependent speed used for manual flight. Switching tabs or starting another flight disengages cruise. Saved views and browser preferences never restart it.
+[CruiseControl](../src/space/CruiseControl.js) keeps the camera moving forward or backward as the player steers. The [cruise slider](../README.md#fly-through-space), buttons and keyboard share a stepped scale from 0.2× to 100×, with finer control at low speeds. Switching tabs or starting another flight disengages cruise. Saved views and browser preferences never restart it.
+
+SpaceView applies the selected multiplier to the same distance-dependent speed used for manual flight. Above 4× it divides each move into smaller steps and limits how quickly the clearance used to calculate speed can grow on departure. This gives the player time to steer as the camera accelerates away from a body.
 
 [SpaceView](../src/space/SpaceView.js) measures the camera's displacement over each simulation step, including pinch and drag input between frames. It excludes the movement of the planet carrying the camera. [FlightHud](../src/components/FlightHud.js) samples the speed about ten times a second using the same [unit formatter](../src/utils/Units.js) as the info panel. The speed overlay stays out of exported pictures and shared links. The Journey planner shows the planned cruise speed even during an accelerated preview.
 

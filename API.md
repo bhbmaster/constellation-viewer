@@ -175,7 +175,7 @@ For a binary, `potential(x, mass)` evaluates the effective potential along the l
 
 `starMap.space` is a `SpaceView`. `visit(object, options)`, `takeOff()` and `leave()` travel (`whole` picks the pair or the hole for a black hole with a companion); `camera` is a `SpaceCamera` with `position` (AU from the Sun, J2000 equatorial axes) and `rotation` (quaternion), and `move`, `turn`, `circle` and `flyTo`. `SpaceRenderer` and `BodyRenderer` in `src/graphics/` draw the picture.
 
-`starMap.space.cruise` is a [CruiseControl](src/space/CruiseControl.js). In free flight, `toggle()` engages or disengages cruise, `adjust(1)` and `adjust(-1)` move one speed step, and `stop()` brakes. While `active` is true, `direction` is `1` for forward or `-1` for reverse. The `pace` multiplier ranges from 0.2 to 4. Read `starMap.space.speed` for the measured speed in AU/s.
+`starMap.space.cruise` is a [CruiseControl](src/space/CruiseControl.js). In free flight, `toggle()` engages or disengages cruise and `stop()` brakes. While `active` is true, `direction` is `1` for forward or `-1` for reverse. Use `adjust(1)` or `adjust(-1)` to move one step along the slider’s nonlinear scale. The selected `pace` ranges from 0.2 to 100 and multiplies the local flight speed. Read `starMap.space.speed` for the measured speed in AU/s.
 
 `starMap.arsenal` is an `Arsenal`. Set `weapon` (a key of `WEAPONS`), `range` (AU), `size` (blast radius as a share of the range) and `lock` (hit the selected object), then call `fire()`. `restore()` undoes all damage. `hides(position, eye)`, `bend(position)` and `eaten` tell what is left.
 

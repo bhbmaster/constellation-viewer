@@ -69,14 +69,16 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 ### Fly through space
 
-Choose **Milky Way** under **Places to visit**. Once you arrive, hold **Shift + S**, press **C**, then let go. On a phone, tap **Cruise**, the down arrow on the flight pad and **4×**. Watch the galaxy recede as you fly backward.
+For a long run, visit **Earth** or the **Sun** and fly backward to watch it recede. Hold **S**, press **C**, then let go. On a phone, tap **Cruise**, then the down arrow on the flight pad. Drag the slider to **100×** as you head into open space.
 
 <img src="docs/images/flight-speed.jpg" alt="Cruising past the Milky Way with the speed in light-years per second" width="75%"> <img src="docs/images/flight-phone.jpg" alt="Cruise controls beside the flight pad on a phone" width="22%">
 
 Tap **Cruise** or press **C** to keep flying without holding a button. You start forward from rest. If you're already flying forward or backward, cruise keeps that direction and any 4× boost.
 
 - Drag to steer. Tap **W** or **S** to fly forward or backward, or use the up and down arrows on the flight pad.
-- Use **−** and **+** to adjust cruise from **0.2×** to **4×**. Speed still adapts to your surroundings, slowing near a moon and picking up between stars. The **4×** button switches between full boost and normal speed.
+- Adjust the slider from **0.2×** to **100×** as you fly. The steps are finer at low speeds. Even at the same setting, you slow down near a moon and speed up between stars.
+- Use **−** and **+** to move one step at a time. With the slider focused, arrow keys step through speeds and **Home** and **End** jump to the minimum and maximum.
+- Tap **4×** on the flight pad to jump to **4×** from any other speed. Tap it again to return to **1×**.
 - Tap **Stop** or press **C** or **Esc** to brake. Starting another flight or switching tabs also ends cruise.
 
 #### Places to explore
@@ -207,7 +209,8 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Double-click | Follow an object, or zoom in | Fly to an object |
 | Right-click or touch and hold | Open shortcuts for the object or sky | Open shortcuts for the object or sky |
 | W A S D | Move the sky | Fly |
-| Arrow keys | Move the sky | Turn |
+| Arrow keys | Move the sky | Turn, or adjust speed when the cruise slider has focus |
+| Home and End | | Select 0.2× or 100× when the cruise slider has focus |
 | C | | Start or stop cruise |
 | + and − | Zoom | Move closer or farther. During cruise, adjust speed. |
 | R F and Q E | | Rise and sink, roll |
