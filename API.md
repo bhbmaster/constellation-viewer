@@ -30,7 +30,9 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 
 Display options are the boolean properties `showConstellations`, `showPlanets`, `showMoon`, `showStarNames`, `showGrid`, `showDeepSky` (also black holes), `showOrbits`, `showHorizon` and `animated`.
 
-Flight preferences are `speedUnits` (`metric` or `imperial`) and `speedDisplay` (`hud`, `panel` or `off`). Both stay local to the browser. [Units.js](src/utils/Units.js) exports `flightSpeed(starMap.space.speed, starMap.speedUnits)`, which converts AU/s into three strings. `value` and `unit` form the primary reading. `light` is the grouped multiple of light speed, blank below 0.001 c. `formatSpeed` takes the same arguments and returns plain text for panels.
+The sky map’s field of view tracks its zoom. [SkyAngle.js](src/components/SkyAngle.js) exports `mapAngle(starMap)` and `setMapAngle(starMap, degrees)`. The flight preference `starMap.flightFov` ranges from 20° to 110° in 0.5° steps. The current `starMap.space.flightFov` also accounts for a temporary lens from a shared view.
+
+Speed preferences are `speedUnits` (`metric` or `imperial`) and `speedDisplay` (`hud`, `panel` or `off`). Both stay local to the browser. [Units.js](src/utils/Units.js) exports `flightSpeed(starMap.space.speed, starMap.speedUnits)`, which converts AU/s into three strings. `value` and `unit` form the primary reading. `light` is the grouped multiple of light speed, blank below 0.001 c. `formatSpeed` takes the same arguments and returns plain text for panels.
 
 ```javascript
 // Where was Mars on 1 July 2018?
@@ -121,6 +123,7 @@ A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at:
 To add a tool, include its setup function in the `setupDiscover` list in [main.js](src/main.js) and import its CSS in [main.css](src/styles/main.css). Setup receives an API with `map`, `explore`, `player` and `challenges`.
 
 - Call `api.register({ id, title, description, group, open })` with a unique ID and a group of `Explore`, `Observe`, `Fly`, `Play` or `Tools`.
+- Use optional tool `aliases` for search prefixes. An entry can provide a `subject` to require an object name match, so common words in the shared description do not return the entire catalog.
 - To make individual activities searchable, include an `entries` array on the tool. Each entry supplies `title`, `description`, optional `keywords` and a `context` passed to the tool. For example, `starMap.discover.open('what-if', { scenario: 'binary' })` opens the two-sun experiment.
 - For a round trip to another tool, pass `returnTo: { id, label, context }` in its context. The back button reopens the parent with the supplied state. [Flyby challenge](src/features/Flyby.js) uses this to retain the score and round across encounter replays.
 - `open(body, context)` receives a fresh container and the optional context passed to `api.open(id, context)`. Return a cleanup function to stop animation and remove listeners. Async tools can resolve to that function. Discover runs it immediately if the user has already left.

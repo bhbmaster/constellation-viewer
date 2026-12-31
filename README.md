@@ -20,6 +20,7 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 Open **Discover** or press **⌘K** on Mac or **Ctrl+K** on Windows and Linux. Try **Surprise me**, swipe through the featured cards on a phone, or type a destination straight into search.
 
 - Search **two suns** to give Earth a pair of stars in **What if?**. Compare 16 gravity experiments with their original paths.
+- Open **Closer night sky** to see Saturn at the Moon’s distance over a mountain lake. Pick from 21 objects, drag one across the sky and use **Approach** to watch it grow.
 - Search **2020 VT4** to replay a low asteroid flyby. **Comets & asteroids** has 31 encounters, including three visits from Halley. Try the five-round **Flyby challenge** under **Play**.
 - In **Eclipse lab**, slide the Moon farther away until a ring of sunlight appears. Open **Solar system clock** to run the eight planets forward or backward.
 
@@ -57,9 +58,10 @@ The viewer loads star profiles on demand from the same site. Catalog measurement
 
 ### Settings
 
-Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take effect immediately and stay in this browser when storage is available.
+Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take effect immediately. Most preferences stay in this browser when storage is available.
 
 - **Show FPS** counts the frames the sky draws each second. A still sky can read zero. The app draws fewer frames when only the stars are twinkling.
+- **Field of view → Preview** puts the angle slider over the current view. A smaller angle zooms in. **Sky map** follows the current zoom (about 3.2° to 180°). **Space flight** remembers your angle from 20° to 110°. Use **Reset** to restore either view.
 - **Night mode** turns the screen dim red. Photos keep their original colors.
 - **Flight** lets you choose metric or imperial speed units and show speed over the sky, move it to the info panel or turn it off. The viewer remembers both preferences.
 - Under **Appearance**, pick a theme or select **Minimal controls**. Reopen Settings from **Discover** to restore the panels. **Immersive mode** hides all controls until you tap the sky or press **H**.

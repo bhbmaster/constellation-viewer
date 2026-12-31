@@ -1,7 +1,7 @@
 // Pictures of the sky in high resolution, and links to the exact view
 import { STATIONS } from '../space/Satellites.js';
 import { el } from '../utils/Dom.js';
-import { CONSTANTS } from '../utils/Constants.js';
+import { CONSTANTS, DEFAULT_FLIGHT_FOV } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { LINK_OPTIONS, readStarKey, readView, writeView } from '../utils/ViewLink.js';
 
@@ -32,6 +32,7 @@ export function describeView(starMap) {
         // Only the stations can be found again by their name
         const anchor = carrier?.type === 'satellite' && !STATIONS.some(({ name }) => name === carrier.name) ? space.body('Earth') : carrier;
         view.space = space.describePlace(anchor || undefined);
+        view.space.fov = space.flightFov;
     } else {
         view.map = { ...starMap.viewCenter, zoom: starMap.zoom };
         if (starMap.showHorizon) view.home = starMap.homeBase;
@@ -90,7 +91,7 @@ function applyView(starMap, view) {
         starMap.space.watch(place, aim ? null : selected, field, aim);
         starMap.space.telescope.turned = turned;
     } else if (view.space && starMap.sky.available && !(view.selected?.type === 'satellite' && !isKnown)) {
-        starMap.space.jumpTo(view.space, selected);
+        starMap.space.jumpTo({ fov: DEFAULT_FLIGHT_FOV, ...view.space }, selected);
     } else {
         starMap.space.leave();
         if (view.map) {

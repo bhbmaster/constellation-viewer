@@ -105,9 +105,16 @@ function catalogView(api, body, state, keyboard) {
                 el('button', { 'data-key': 'surprise', click: surprise }, shuffle, 'Surprise me')),
             el('div.discovery-grid', {}, ...heroes.map(tool => card(tool, true))));
         }
-        const matchesWords = (item, term = query) => {
+        const matchesWords = (item, term) => {
+            const words = term.split(/\s+/);
+            // Shared descriptions should not fill the list with every object in a tool.
+            if (item.subject && !words.some(word => word.length > 1 && normalize(item.subject).includes(word))) return false;
             const haystack = normalize([item.title, item.id, item.description, item.keywords].join(' '));
-            return term.split(/\s+/).every(word => haystack.includes(word));
+            return words.every(word => haystack.includes(word));
+        };
+        const stripPrefix = names => {
+            const prefix = names.map(title => normalize(title) + ' ').find(term => query.startsWith(term));
+            return prefix ? query.slice(prefix.length) : query;
         };
         if (query.length > 1 && state.group === 'All') {
             const objects = api.map.search.search(state.text).slice(0, 4);
@@ -126,8 +133,7 @@ function catalogView(api, body, state, keyboard) {
         if (query.length > 1) {
             for (const tool of tools) {
                 if (!tool.entries) continue;
-                const prefix = normalize(tool.title) + ' ';
-                const term = query.startsWith(prefix) ? query.slice(prefix.length) : query;
+                const term = stripPrefix([tool.title, ...(tool.aliases ?? [])]);
                 const entries = tool.entries.filter(entry => matchesWords(entry, term));
                 if (entries?.length) results.append(el('h3', { text: tool.title }), el('div.discovery-grid', {},
                     ...entries.map(entry => card(tool, false, entry))));
@@ -135,7 +141,8 @@ function catalogView(api, body, state, keyboard) {
         }
         for (const group of GROUPS) {
             if (!['All', group].includes(state.group)) continue;
-            const selected = tools.filter(tool => tool.group === group && !(all && heroes.includes(tool)) && matchesWords(tool));
+            const selected = tools.filter(tool => tool.group === group && !(all && heroes.includes(tool))
+                && matchesWords(tool, tool.aliases ? stripPrefix(tool.aliases) : query));
             if (selected.length) results.append(el('h3', { text: group }), el('div.discovery-grid', {}, ...selected.map(tool => card(tool))));
         }
         for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.textContent === state.group));

@@ -2,7 +2,7 @@ import { $, addGraphics, change, click, closePage, openPage, pointer, press } fr
 import { openLink, setupShare } from '../components/Share.js';
 import { Explore } from '../components/Explore.js';
 import { standOn } from '../utils/Horizon.js';
-import { scale, toSky } from '../utils/Vector.js';
+import { angleBetween, scale, toSky } from '../utils/Vector.js';
 
 let map;
 beforeEach(() => {
@@ -71,6 +71,87 @@ test('the cruise mode persists without restarting flight', () => {
     expect(map.space.cruise.active).toBe(false);
     change('cruiseMode', 'fixed');
     expect(map.cruiseMode).toBe('fixed');
+});
+
+function slide(id, value) {
+    $(id).value = value;
+    $(id).dispatchEvent(new Event('input'));
+    $(id).dispatchEvent(new Event('change'));
+}
+
+test('the flight lens persists, rejects malformed settings and resets to the original projection', () => {
+    const original = map.space.focal();
+    expect(original).toBe(map.size.height * 0.95);
+    slide('flightFov', 42.5);
+    closePage(map);
+    map = openPage();
+    expect(map.flightFov).toBe(42.5);
+    expect($('flightFovValue').value).toBe('42.5°');
+    expect($('flightFov').getAttribute('aria-valuetext')).toBe('42.5°');
+    click('flightFovReset');
+    expect(map.space.focal()).toBe(original);
+    expect(localStorage.getItem('constellation-viewer.flightFov')).toBe('55.5');
+    closePage(map);
+    localStorage.setItem('constellation-viewer.flightFov', '185');
+    map = openPage();
+    expect(map.space.focal()).toBe(original);
+});
+
+test.each([[1440, 900], [390, 844]])('the flight view, picking rays and steering agree at %i × %i', (width, height) => {
+    addGraphics(map);
+    map.setSize(width, height, 2);
+    const { space } = map;
+    space.enter();
+    const { position, rotation } = space.camera;
+    for (const degrees of [20, 65.5, 110]) {
+        slide('flightFov', degrees);
+        space.render();
+        const edge = width < height ? space.wayTo(0, height / 2) : space.wayTo(width / 2, 0);
+        expect(angleBetween(edge, space.camera.axes.forward) * 360 / Math.PI).toBeCloseTo(degrees, 7);
+        expect(space.camera.position).toEqual(position);
+        expect(space.camera.rotation).toEqual(rotation);
+    }
+    const before = space.camera.axes.forward;
+    space.drag(10, 0);
+    expect(angleBetween(before, space.camera.axes.forward)).toBeCloseTo(10 / space.focal(), 7);
+    space.isLocked = true;
+    expect(space.focal()).toBe(Math.min(width, height) * 0.95);
+    space.isLocked = false;
+    space.watch(null, { name: 'Saturn', type: 'planet' }, 2);
+    const lens = space.focal();
+    slide('flightFov', 80);
+    expect(space.focal()).toBe(lens);
+});
+
+test('angle preview shows the active slider, returns to Settings and leaves both controls independent', () => {
+    const dialog = $('settings');
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
+    click('settingsButton');
+    click('previewFov');
+    expect(dialog.dataset.preview).toBe('map');
+    expect(document.activeElement).toBe($('mapFov'));
+    slide('mapFov', 73);
+    expect($('mapFovValue').value).toBe('73°');
+    const zoom = map.zoom;
+    click('previewFov');
+    expect(dialog.dataset.preview).toBeUndefined();
+    click('closeSettings');
+    addGraphics(map);
+    map.space.enter();
+    click('settingsButton');
+    click('previewFov');
+    expect(dialog.dataset.preview).toBe('flight');
+    expect(document.activeElement).toBe($('flightFov'));
+    slide('flightFov', 85);
+    expect(map.zoom).toBe(zoom);
+    click('doneFov');
+    expect(dialog.open).toBe(false);
+    click('settingsButton');
+    expect(dialog.dataset.preview).toBeUndefined();
+    click('mapFovReset');
+    expect(map.zoom).toBeCloseTo(1);
+    expect(map.flightFov).toBe(85);
 });
 
 test('storage can be blocked', () => {

@@ -36,6 +36,7 @@ Motions and parallaxes of the stars in `src/data/SkyCatalog.js` and `src/data/fa
 
 ## Discover
 
+- The Closer night sky illustration of the Pleiades in `CloserDeepSky.js` uses relative positions and magnitudes from the bundled `SkyCatalog.js` and `faint-stars.bin` star catalogs. The other extended objects and mountain landscape are procedural illustrations. The planets and moons use the maps credited below.
 - Launch schedules and webcast links use [The Space Devs’ Launch Library 2](https://thespacedevs.com/llapi). The experimental Starship tracker checks the [SpaceX public feed](https://content.spacex.com/cms-assets/starship_tracker_public.json) and [StarDash](https://stardash.live/). Practice flight is fictional.
 - Satellite orbital elements come from [CelesTrak](https://celestrak.org/NORAD/elements/). Dimensions for the illustrative models use [NASA’s Aqua description](https://science.nasa.gov/mission/aqua/about-aqua-spacecraft-and-instruments/) and [ESA’s Envisat facts](https://www.esa.int/articles/about-us/directorates/earth-observation-programmes/envisat-fast-facts).
 - Cloud coverage is adapted from [GDPS global forecasts](https://eccc-msc.github.io/open-data/en/msc-data/nwp_gdps/readme_gdps-geomet/). Contains information licenced under the [Data Server End-use Licence of Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/licence/).

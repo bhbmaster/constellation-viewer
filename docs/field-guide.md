@@ -99,6 +99,20 @@ The planner measures elapsed time on Earth for a straight flight to a viewpoint 
 
 Probe tracks interpolate between JPL Horizons samples and predictions. Rover markers stay at each NASA waypoint until the next recorded stop. A sol is one Martian day. Apollo paths illustrate the sequence of events with schematic distances.
 
+## Bring the night sky closer
+
+Open **Discover → Closer night sky** or choose it inside **What if?**. Saturn starts at the Moon’s distance. Select **Actual** to find it at its modeled distance, then **Moon orbit** to bring it back. Turn on **Moon for scale** and compare the disks. Saturn’s reading excludes its rings.
+
+![Saturn at the Moon’s distance over a mountain lake, with distance and field of view controls](images/closer-sky.jpg)
+
+1. Choose a planet, moon, star or deep sky object. **Approach** animates the move from its reference distance to your chosen distance. **Stop** freezes the scene.
+2. Drag the object or focus the scene and use the arrow keys. **Distance** changes the angle the object covers in the sky. The width is in degrees (°), arcminutes (′) or arcseconds (″).
+3. Change **Field of view** to zoom the scene while keeping that angle and distance fixed. Try this with the Orion Nebula or the Pleiades. **Reset view** restores the initial framing for that object.
+
+The experiment takes a snapshot of the solar system at the map time. It uses catalog estimates for stars and deep sky objects. Distances run from a point camera at Earth’s center to the center of each object. The model ignores Earth’s size, so extreme close-ups can put an object inside Earth. The landscape, lighting and deep sky colors are artistic. The experiment illustrates angular size and leaves out effects such as tides and disrupted orbits.
+
+To adjust the main viewer, open **Settings → Field of view → Preview**. The angle spans the shorter screen dimension. The sky map angle follows its zoom. The flight angle is saved on this device. A shared flight link or cinematic tour uses its own camera angle for that view and leaves your preference intact. The telescope has separate controls.
+
 ## Follow an orbit
 
 **Comets & asteroids.** Switch between 17 comet visits and 14 asteroid flybys. Search by name, ID or year, then step through the matches with the arrows. Compare Halley’s 1910 and 1986 visits with its projected 2061 return. For a much closer pass, search `2020 VT4`, select **Closest to Earth** and compare the distances from Earth’s center and surface.

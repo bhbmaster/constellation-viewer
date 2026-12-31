@@ -25,6 +25,18 @@ describe('links to a view', () => {
         expect(view.map).toBeNull();
     });
 
+    test('space links accept only supported flight angles and old links remain readable', () => {
+        const space = { position: [1, 2, 3], rotation: [0, 0, 0, 1], anchor: 'Mars' };
+        for (const fov of [20, 55.5, 110]) {
+            const text = writeView({ date, options, space: { ...space, fov } });
+            expect(readView(text).space).toEqual({ ...space, fov });
+        }
+        const old = writeView({ date, options, space });
+        for (const value of ['', 'NaN', '-20', '55.3', 'Infinity', '115']) {
+            expect(readView(old + '&fov=' + value).space).toEqual(space);
+        }
+    });
+
     test('named stars keep the old readable URL but unnamed, ambiguous and faint stars keep their row', () => {
         const link = star => writeView({ date, options, map: { ra: 1, dec: 2, zoom: 8 }, selected: { ...star, type: 'star' } });
         expect(link(STARS[0])).toContain('object=star:Sirius');

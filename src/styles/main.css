@@ -12,6 +12,7 @@
 @import url('../features/Flyby.css');
 @import url('../features/EclipseLab.css');
 @import url('../features/Orrery.css');
+@import url('../features/CloserSky.css');
 @import url('../features/Missions.css');
 @import url('../features/Travel.css');
 @import url('../features/Offline.css');
@@ -460,6 +461,76 @@ html.night-mode,
     flex: 1;
     min-width: 0;
     accent-color: var(--accent);
+}
+
+#fieldOfView .angle-heading,
+#fieldOfView .angle-control {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    column-gap: 10px;
+}
+
+#fieldOfView h3 {margin: 0}
+#fieldOfView button {font-size: 13px; color: var(--accent)}
+#fieldOfView #previewFov {grid-column: 3}
+#fieldOfView #doneFov {background-color: var(--accent); color: #071120; font-weight: 600}
+#fieldOfView output {font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums}
+#fieldOfView .angle-control {margin-top: 6px}
+#fieldOfView .angle-control input {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    touch-action: pan-y;
+    cursor: pointer;
+}
+
+/* With the preview open only the current lens sits over the bottom of the sky. */
+#settings[data-preview] {
+    width: min(430px, 100vw - 2 * var(--room));
+    margin: auto auto var(--bottom);
+    box-shadow: 0 8px 28px #0007;
+}
+#settings[data-preview]::backdrop {background: transparent}
+body:has(#settings[open][data-preview]) > :is(.panel, .explore, #skyDock, #flightPad, #flightHud, #cruiseControls) {
+    visibility: hidden;
+}
+#settings[data-preview] .settings-body {display: block; padding: 12px 16px}
+#settings[data-preview] :is(header, section:not(#fieldOfView), .speed-guide),
+#settings[data-preview] .settings-body > div:last-child,
+#settings[data-preview="flight"] .map-angle,
+#settings[data-preview="map"] .flight-angle {display: none}
+#settings[data-preview] #fieldOfView {margin: 0}
+#settings[data-preview] .angle-heading {grid-template-columns: auto 1fr auto}
+#settings[data-preview] #previewFov {grid-column: 1; grid-row: 1}
+#settings[data-preview] h3 {text-align: center}
+
+@media (pointer: coarse) {
+    #fieldOfView button {min-height: 42px}
+    #fieldOfView .angle-control input {height: 42px}
+}
+
+/* Keep the aiming point clear when a phone turns sideways. */
+@media (min-width: 520px) and (max-height: 500px) {
+    #settings[data-preview] {width: min(740px, 100vw - 2 * var(--room))}
+    #settings[data-preview] .settings-body {padding: 6px 10px}
+    #settings[data-preview] #fieldOfView {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+    }
+    #settings[data-preview] .angle-heading {display: contents}
+    #settings[data-preview] h3 {display: none}
+    #settings[data-preview] #doneFov {grid-column: 3; grid-row: 1}
+    #settings[data-preview] .angle-control {
+        margin: 0;
+        grid-template-columns: auto minmax(0, 1fr) 48px auto;
+        column-gap: 6px;
+    }
+    #settings[data-preview] .angle-control input {grid-column: 2; grid-row: 1}
+    #settings[data-preview] output {text-align: center}
 }
 
 #resetLayers {

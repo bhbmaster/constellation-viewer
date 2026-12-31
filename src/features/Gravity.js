@@ -209,6 +209,9 @@ function systemLab(api, body, mode) {
     }
     controls.append(row(play, speed, building ? null : step, button('Reset', reset)), message);
     if (!building) {
+        controls.append(row(button('Closer night sky', () => api.open('closer-sky', {
+            returnTo: { id: 'what-if', label: 'What if?', context: { scenario: mode } }
+        }))));
         controls.append(row(button('Collide galaxies', () => api.open('collision')), button('Supernova', () => api.open('supernova'))));
     }
     const details = el('details', {}, el('summary', { text: 'About this model' }),

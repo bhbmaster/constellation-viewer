@@ -90,6 +90,40 @@ describe('cinematic tools', () => {
         expect(map.space.active).toBe(false);
     });
 
+    test('camera tracks retain angle changes and keep the original framing of old recordings', async () => {
+        map.space.enter();
+        map.flightFov = 20;
+        const a = sample(map, 0);
+        map.flightFov = 110;
+        const b = sample(map, 1000);
+        const clip = { title: 'Zoom', frames: [a, b], captions: [] };
+        expect(await decodeFilm(await encodeFilm(clip))).toEqual(clip);
+        showFrame(map, frameAt(clip.frames, 500));
+        expect(map.space.flightFov).toBe(65);
+        const old = { ...clip, frames: clip.frames.map(f => f.slice(0, 13)) };
+        expect(parseFilm(old)).toEqual(old);
+        showFrame(map, frameAt(old.frames, 200));
+        expect(map.space.flightFov).toBe(55.5);
+        expect(map.flightFov).toBe(110);
+        expect(parseFilm({ ...clip, frames: [a, [...b.slice(0, 13), 180]] })).toBeNull();
+    });
+
+    test('a movie restores the original temporary lens and leaves the viewer preference alone', () => {
+        map.space.enter();
+        map.flightFov = 80;
+        map.space.viewFov = 30;
+        const frames = [sample(map, 0), sample(map, 1000)];
+        map.space.viewFov = 95;
+        api.open('cinema', { film: { title: 'View', frames, captions: [] } });
+        click('Watch');
+        jest.advanceTimersByTime(32);
+        expect(map.space.flightFov).toBe(30);
+        document.querySelector('.cinema-track button:last-child').click();
+        expect(map.space.flightFov).toBe(95);
+        map.space.leave();
+        expect(map.space.flightFov).toBe(80);
+    });
+
     test('records an actual map pan and reopens an editable, locally saved tour', () => {
         api.open('cinema');
         click('Record path');

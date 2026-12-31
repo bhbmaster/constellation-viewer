@@ -1,8 +1,9 @@
 // A film is a camera track and timed captions. No screenshots, microphone or camera access.
 // Each frame begins with elapsed milliseconds and simulated date in milliseconds, followed by
-// either RA, Dec and zoom, or a position, rotation quaternion, rounding residual and faint star.
+// either RA, Dec and zoom, or a position, rotation quaternion, rounding residual,
+// faint star and flight angle. The original 13-value space frames omit the angle.
 import { motionVectors } from '../data/StarMotion.js';
-import { CONSTANTS } from '../utils/Constants.js';
+import { CONSTANTS, DEFAULT_FLIGHT_FOV, validFlightFov } from '../utils/Constants.js';
 import { add, mix, normalizeRotation, scale, slerp, subtract } from '../utils/Vector.js';
 
 export const LIMIT = 60000;
@@ -16,7 +17,7 @@ export function sample(map, ms) {
     const frame = [ms, currentDate.getTime()];
     if (!space.active) return [...frame, fixed(viewCenter.ra), fixed(viewCenter.dec), fixed(zoom)];
     const { position, rotation, rest } = space.camera;
-    return [...frame, ...position, ...rotation.map(fixed), ...rest, space.faintStar?.star?.faintIndex ?? -1];
+    return [...frame, ...position, ...rotation.map(fixed), ...rest, space.faintStar?.star?.faintIndex ?? -1, space.flightFov];
 }
 
 export function addFrame(frames, frame) {
@@ -34,7 +35,7 @@ export function frameAt(frames, ms) {
     while (i < frames.length - 1 && frames[i][0] <= ms) i++;
     const a = frames[i - 1], b = frames[i];
     if (ms >= b[0]) return b;
-    if (ms <= a[0] || a.length !== b.length) return a;
+    if (ms <= a[0] || (a.length === 5) !== (b.length === 5)) return a;
     const u = (ms - a[0]) / (b[0] - a[0]);
     const date = Math.round(a[1] + (b[1] - a[1]) * u);
     if (a.length === 5) {
@@ -44,13 +45,15 @@ export function frameAt(frames, ms) {
     const p = a.slice(2, 5), q = b.slice(2, 5);
     const offset = add(scale(subtract(q, p), u), mix(a.slice(9, 12), b.slice(9, 12), u));
     const turn = slerp(a.slice(5, 9), b.slice(5, 9), u);
-    return [ms, date, ...p, ...turn, ...offset, a[12]];
+    const start = a[13] ?? DEFAULT_FLIGHT_FOV, end = b[13] ?? DEFAULT_FLIGHT_FOV;
+    return [ms, date, ...p, ...turn, ...offset, a[12], start + (end - start) * u];
 }
 
 function validFrame(f) {
-    if (!Array.isArray(f) || ![5, 13].includes(f.length) || !f.every(Number.isFinite)) return false;
+    if (!Array.isArray(f) || ![5, 13, 14].includes(f.length) || !f.every(Number.isFinite)) return false;
     if (!Number.isInteger(f[0]) || !Number.isInteger(f[1]) || f[1] < CONSTANTS.TIME.MIN || f[1] > CONSTANTS.TIME.MAX) return false;
     if (f.length === 5) return f[2] >= 0 && f[2] <= 24 && Math.abs(f[3]) <= 90 && f[4] >= 0.5 && f[4] <= 80;
+    if (f.length === 14 && !validFlightFov(f[13])) return false;
     return f.slice(2, 5).every(x => Math.abs(x) <= 1e16) && f.slice(9, 12).every(x => Math.abs(x) <= 2) &&
         Math.abs(Math.hypot(...f.slice(5, 9)) - 1) < 0.0001 && Number.isInteger(f[12]) && f[12] >= -1 && f[12] < 100000;
 }
@@ -77,6 +80,7 @@ export function showFrame(map, frame) {
         map.zoom = frame[4];
     } else {
         if (!space.active) space.enter();
+        space.viewFov = frame[13] ?? DEFAULT_FLIGHT_FOV;
         space.anchor = null;
         space.updateWorld();
         space.camera.standAt(frame.slice(2, 5), frame.slice(9, 12));

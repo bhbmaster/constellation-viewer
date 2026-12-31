@@ -1,5 +1,6 @@
 // Turns what is on the screen into a web address and back
 import { TimeUtils } from './TimeUtils.js';
+import { validFlightFov } from './Constants.js';
 import { STARS } from '../data/ConstellationData.js';
 
 // In a fixed order: old links must keep their meaning, so only add to the end
@@ -35,7 +36,7 @@ function numbers(text, count, isValid = () => true) {
 
 /**
  * Write a view as the last part of an address
- * @param {Object} view - {date, map: {ra, dec, zoom} or space: {position, rotation, anchor} or
+ * @param {Object} view - {date, map: {ra, dec, zoom} or space: {position, rotation, anchor, fov} or
  *   watch: {place, field, turned, aim}, options, selected, home}
  *   position: AU from the anchor, or from the Sun without one. home: only when the horizon shows.
  * @returns {string} Text without the '#'
@@ -48,6 +49,7 @@ export function writeView({ date, map, space, watch, options, selected, home }) 
         query.set('at', space.position.map(exact).join());
         query.set('turn', space.rotation.map(value => short(value, 6)).join());
         if (space.anchor) query.set('by', space.anchor);
+        if (validFlightFov(space.fov)) query.set('fov', space.fov);
     }
     if (watch) {
         const { place, field, turned, aim } = watch;
@@ -81,8 +83,11 @@ export function readView(hash) {
     const date = new Date(query.get('time') ?? NaN);
     if (TimeUtils.isValidDate(date)) view.date = TimeUtils.clamp(date);
     if (watch) view.watch = watch;
-    else if (position && isTurned) view.space = { position, rotation, anchor: query.get('by')?.slice(0, 40) || null };
-    else view.map = { ra: map[0], dec: map[1], zoom: map[2] };
+    else if (position && isTurned) {
+        view.space = { position, rotation, anchor: query.get('by')?.slice(0, 40) || null };
+        const fov = Number(query.get('fov'));
+        if (validFlightFov(fov)) view.space.fov = fov;
+    } else view.map = { ra: map[0], dec: map[1], zoom: map[2] };
     const show = query.get('show');
     if (/^[01]{1,20}$/.test(show ?? '')) {
         view.options = Object.fromEntries(LINK_OPTIONS.slice(0, show.length).map((name, i) => [name, show[i] === '1']));

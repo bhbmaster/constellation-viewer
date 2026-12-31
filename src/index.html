@@ -95,6 +95,26 @@
                     <label><input type="checkbox" id="nightMode"> Night mode <span aria-hidden="true">Red light</span></label>
                     <label><input type="checkbox" id="showEffects" checked> Animated effects</label>
                 </section>
+                <section id="fieldOfView">
+                    <div class="angle-heading">
+                        <h3>Field of view</h3>
+                        <button id="previewFov" type="button">Preview</button>
+                        <button id="doneFov" type="button" hidden>Done</button>
+                    </div>
+                    <div class="angle-control map-angle">
+                        <label for="mapFov">Sky map</label>
+                        <output for="mapFov" id="mapFovValue">180°</output>
+                        <button type="button" id="mapFovReset" aria-label="Reset sky map field of view">Reset</button>
+                        <input id="mapFov" type="range" min="3" max="180" step="1" value="180" aria-label="Sky map field of view">
+                    </div>
+                    <div class="angle-control flight-angle">
+                        <label for="flightFov">Space flight</label>
+                        <output for="flightFov" id="flightFovValue">55.5°</output>
+                        <button type="button" id="flightFovReset" aria-label="Reset space flight field of view">Reset</button>
+                        <input id="flightFov" type="range" min="20" max="110" step="0.5" value="55.5" aria-label="Space flight field of view">
+                    </div>
+                    <p class="speed-guide">Angles span the shorter screen edge. Lower angles zoom in. The telescope has its own zoom.</p>
+                </section>
                 <section>
                     <h3>Flight</h3>
                     <label class="field">Speed units
@@ -472,6 +492,7 @@
                     <p>Take off from your home base and fly anywhere: past the Moon, through the rings of Saturn, or out of the Milky Way until all of it fits on your screen.</p>
                     <ul>
                         <li>Click or tap something twice, or pick it under <strong>Places to visit</strong>, to fly there.</li>
+                        <li>Choose <strong>Settings → Field of view → Preview</strong> to adjust the angle over the sky. Narrow the view to magnify a target or widen it to see more. The sky map uses its current zoom. Your space flight angle is saved on this device.</li>
                         <li>Tap <strong>Cruise</strong> or press <kbd>C</kbd> to hold your speed. Use <kbd>W</kbd> or <kbd>S</kbd> for forward or reverse. Slide from 0.2× to 100× or use − and + for one step at a time. For automatic speed changes with distance, choose <strong>Adaptive</strong> under Settings → Flight → Cruise mode.</li>
                         <li>Both cruise modes brake at surfaces. The speed display appears while you fly. Choose metric or imperial units, move it to the info panel or turn it off in <strong>Settings → Flight</strong>.</li>
                         <li>Use the corners icon to enter or leave fullscreen. The crossed-out eye hides the controls. Tap the sky or press <kbd>H</kbd> to bring them back.</li>
@@ -526,6 +547,7 @@
                     <summary>Things to try</summary>
                     <p>Open <strong>Discover</strong> and search for <strong>two suns</strong> to try a gravity experiment, <strong>2020 VT4</strong> to replay an asteroid flyby or <strong>annular eclipse</strong> to make a ring of sunlight. Choose <strong>Surprise me</strong> to explore at random.</p>
                     <p>Try <strong>Solar system clock</strong> to watch the planets orbit or <strong>Flyby challenge</strong> to compare five pairs of encounters. Right-click a sky object or touch and hold it for measurements, notes and flights.</p>
+                    <p>Open <strong>Closer night sky</strong> to put Saturn at the Moon’s distance. Pick another object, drag it across the landscape or choose <strong>Approach</strong>. Change <strong>Field of view</strong> to zoom the scene while keeping the distance fixed.</p>
                     <p>Select an object and open <strong>Details</strong> or press <kbd>I</kbd> for measurements, history and references. Try searching for <strong>HIP 32349</strong> or <strong>HD 62509</strong>. With WebGL 2, zoom to 4× or closer to select faint stars on the map.</p>
                     <p>Planet lists use Hipparcos matches from a snapshot of the NASA Exoplanet Archive. An empty list doesn’t rule out planets.</p>
                     <ul>

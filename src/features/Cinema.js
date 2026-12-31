@@ -2,6 +2,7 @@
 import { planTour } from '../components/Tours.js';
 import { TOURS } from '../data/Tours.js';
 import { el } from '../utils/Dom.js';
+import { DEFAULT_FLIGHT_FOV } from '../utils/Constants.js';
 import { LIMIT, INTERVAL, CAPTIONS, addFrame, decodeFilm, encodeFilm, frameAt, parseFilm, sample, showFrame } from './CinemaPath.js';
 
 const KEY = 'cinema-v1';
@@ -33,7 +34,7 @@ function automatic(map) {
 function play(api, { film, ambience, facts = true }) {
     const { map, player, explore } = api;
     const { space, sound } = map;
-    const needsSpace = !film || film.frames.some(f => f.length === 13);
+    const needsSpace = !film || film.frames.some(f => f.length !== 5);
     if (needsSpace && !map.sky.available) return api.notify('Space flights require WebGL 2.');
     if (held(map)) return api.notify('Finish the challenge or telescope view before watching.');
     const tour = !film && automatic(map);
@@ -52,6 +53,7 @@ function play(api, { film, ambience, facts = true }) {
     map.stopPlayback();
     map.flight = null;
     space.stopDrifting();
+    if (!film) space.viewFov = DEFAULT_FLIGHT_FOV;
     space.target = null;
     Object.assign(map, {
         withoutNames: true, showGrid: false, showOrbits: false, showConstellations: false,
