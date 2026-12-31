@@ -1,6 +1,6 @@
 # Scripts
 
-Run these from the root of the project. Use Node.js 20 or newer for the app and Python 3 to regenerate star profiles.
+Run these from the root of the project. Use Node.js 20 or newer for the app. Some data generators also use Python 3.
 
 | Script | What it does |
 | --- | --- |
@@ -9,6 +9,9 @@ Run these from the root of the project. Use Node.js 20 or newer for the app and 
 | `build.mjs` | Builds the site into `dist/`. Same as `npm run build` |
 | `deploy.sh` | Builds, stages all changes, commits on the current branch and pushes local `main`. Use the [release checklist](../README.md#release-a-new-version) for reviewed releases |
 | `build-profiles.py` | Joins Hipparcos IDs to XHIP and NASA planetary systems for the Details window |
+| `Worlds.py` | Builds the full Exoplanets catalog and links host stars to their profile rows |
+| `Missions.py` | Samples spacecraft tracks and Mars rover waypoints |
+| `Comets.mjs` | Samples comet and asteroid encounters from JPL Horizons |
 | `build-catalog.mjs` | Makes the star catalog: `src/data/SkyCatalog.js` and `src/data/faint-stars.bin` |
 | `build-moons.mjs` | Fits the orbits of the moons to NASA's positions: `src/data/MoonOrbits.js` |
 | `build-planets.mjs` | Fits the Moon and planets to NASA's positions: `src/data/EphemerisTerms.js` |
@@ -17,6 +20,8 @@ Run these from the root of the project. Use Node.js 20 or newer for the app and 
 ## The build
 
 `build.mjs` recreates `dist/` and copies the app without tests. The generated `index.html` points to code, styles and data under a versioned path such as `3.0.0-abc1234/`. Textures and third-party notices keep stable paths. Use `npx http-server dist -p 8001` to check this build separately from the source server.
+
+Test [offline access](../docs/architecture.md#offline-access) on localhost or HTTPS using this build. The source server lacks the generated `offline.json` inventory.
 
 ## Optional visitor analytics
 
@@ -48,6 +53,18 @@ planets = [[name, discoveryYear, method], ...]
 ```
 
 Only HIP matches with the exoplanet archive have a `system` field. One HIP entry may represent more than one star. The generator retains the planet records while leaving host measurements empty when the archive identifies a companion or multiple components.
+
+## Discover data
+
+Run each generator separately. Refresh Exoplanets after updating the star profiles so its host links point to the correct rows. The mission generator also requires `curl`.
+
+```bash
+python3 scripts/Worlds.py     # src/data/WorldsData.js
+python3 scripts/Missions.py   # src/data/MissionsData.js
+node scripts/Comets.mjs       # src/features/CometsData.js
+```
+
+`Worlds.py` accepts an optional CSV matching its NASA archive query. It checks planet names against the two profile tables. The other two scripts accept an optional directory for reusing downloaded responses. Omit that argument for fresh data. Review the generated changes, update any snapshot dates and counts in the [credits](../THIRD_PARTY_NOTICES.md#discover) and [field guide](../docs/field-guide.md), then run `npm test`.
 
 ## Maps
 

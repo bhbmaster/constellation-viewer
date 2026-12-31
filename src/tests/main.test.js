@@ -9,6 +9,12 @@ test('the app starts and offers all of its features', async () => {
     await import('../main.js');
     expect(complain.mock.calls.filter(([text]) => /Failed/.test(String(text)))).toEqual([]);
     expect(document.querySelector('.error-message')).toBeNull();
+    expect([...window.starMap.discover.tools.keys()]).toEqual(expect.arrayContaining([
+        'worlds', 'depth', 'daily', 'birthday', 'comets', 'size', 'timeline', 'collision', 'supernova',
+        'observatory', 'measure', 'telescope', 'pollution', 'travel', 'minimap', 'missions', 'cinema',
+        'screensaver', 'guess', 'lost', 'photo-game', 'hunt', 'slingshot', 'builder', 'what-if', 'awards', 'offline',
+        'launch', 'weather'
+    ]));
     expect([...document.querySelectorAll('.explore button')].map(button => button.textContent)).toEqual(['Tonight', 'Events', 'Tours', 'Satellites', 'Point', 'Share', 'Help']);
     complain.mockRestore();
 });

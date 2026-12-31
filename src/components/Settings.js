@@ -90,6 +90,21 @@ export function setupSettings(map) {
     toggle('showFps', false, frameCounter(map));
     toggle('nightMode', false, enabled => document.documentElement.classList.toggle('night-mode', enabled));
     toggle('showEffects', map.animated, enabled => { map.animated = enabled; });
+    toggle('minimalHud', false, enabled => document.body.classList.toggle('minimal-hud', enabled));
+    const choice = (id, apply) => {
+        const select = $(id);
+        const saved = read(id);
+        if ([...select.options].some(option => option.value === saved)) select.value = saved;
+        apply(select.value);
+        select.addEventListener('change', () => {
+            apply(select.value);
+            save(id, select.value);
+            map.requestRender();
+        });
+    };
+    choice('skyTheme', value => { document.documentElement.dataset.theme = value; });
+    choice('speedUnits', value => { map.speedUnits = value; });
+    choice('speedDisplay', value => { map.speedDisplay = value; });
     for (const name of LINK_OPTIONS) toggle(name, map[name], value => { map[name] = value; });
     $('resetLayers').addEventListener('click', () => {
         for (const name of LINK_OPTIONS) {

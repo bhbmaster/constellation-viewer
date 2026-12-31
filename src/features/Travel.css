@@ -1,0 +1,253 @@
+.travel-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+    gap: clamp(18px, 3vw, 36px);
+    align-items: center;
+    max-width: 980px;
+    margin: clamp(0px, calc(25dvh - 160px), 120px) auto 0;
+}
+.travel-grid > *, .travel-controls, .travel-field {
+    min-width: 0;
+}
+.travel-controls, .travel-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+.travel-field {
+    gap: 4px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13px;
+}
+.travel-controls :is(button, select, input[type="number"]) {
+    min-width: 0;
+    min-height: 42px;
+    margin: 0;
+    color: var(--text);
+}
+.travel-controls select, .travel-controls input[type="number"] {
+    width: 100%;
+    font-size: 16px;
+    font-weight: 500;
+}
+.travel-controls input[type="number"] {
+    background: rgb(154 186 255 / 9%);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 6px 10px;
+}
+.travel-controls input[type="range"], .travel-hud input {
+    width: 100%;
+    margin: 0;
+    min-height: 30px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+.travel-note {
+    color: var(--muted);
+    line-height: 1.55;
+    margin-bottom: 0;
+}
+.travel-note:empty { display: none; }
+.travel-controls .travel-note { margin: 0; }
+.travel-controls [role="status"] { color: #ffda9a; }
+.travel-stages, .travel-sky {
+    border: 1px solid var(--line);
+    background: radial-gradient(ellipse at 65% 10%, #25498577, transparent 60%), #070e20;
+    border-radius: 22px;
+    overflow: hidden;
+}
+.travel-stages {
+    text-align: center;
+    padding: clamp(18px, 3.2vw, 36px);
+}
+.travel-stages > strong {
+    display: block;
+    font-size: clamp(18px, 2.2vw, 26px);
+    overflow-wrap: anywhere;
+}
+.travel-track {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 36px 8px;
+    height: 1px;
+    background: linear-gradient(90deg, #9aedff, #d6e3ff3a 50%, #ffbe87);
+}
+.travel-track span {
+    border-radius: 100%;
+    width: 18px;
+    height: 18px;
+    background: radial-gradient(circle at 22% 20%, #bdf8ff, #286cbd 38%, #0d142b 72%);
+    box-shadow: 0 0 12px 2px #3987e5;
+}
+.travel-track span:nth-child(2) {
+    width: 7px;
+    height: 7px;
+    background: #ecfbff;
+    box-shadow: 0 0 8px 3px #8ddbff, -13px 0 12px 2px #78c5ff99;
+}
+.travel-track span:last-child {
+    width: 29px;
+    height: 29px;
+    background: radial-gradient(circle at 78% 24%, #fffddd, #e89b75 41%, #452341 76%);
+    box-shadow: 0 0 21px 4px #f7886a70;
+}
+.travel-stat-main {
+    margin-bottom: 20px;
+    color: var(--muted);
+}
+.travel-stat-main strong {
+    display: block;
+    color: var(--accent);
+    font-size: clamp(22px, 4vw, 38px);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+.travel-stats {
+    display: grid;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+.travel-stats > div {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    justify-content: space-between;
+}
+.travel-stats span {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: left;
+}
+.travel-stats strong {
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.travel-pin-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+}
+.travel-sky {
+    background: radial-gradient(ellipse, #36345b, #0e1530 40%, #060c1f 76%);
+}
+.travel-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.travel-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+.travel-buttons button {
+    min-height: 36px;
+    flex: 1 1 auto;
+}
+.panel.travel-pin, .travel-route-map {
+    width: clamp(110px, 15vw, 170px);
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: #061127ed;
+    font-size: 11px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.panel.travel-pin {
+    left: var(--left);
+    bottom: calc(var(--bottom) + 66px);
+}
+body:not(.in-space) .travel-pin,
+:is(.has-player, .has-game, .cinema-playing, .has-sheet) .travel-pin,
+body:has(.weapons[open]) .travel-pin,
+.travel-active > :is(.panel, .explore, #flightPad, #skyDock) {
+    display: none !important;
+}
+.travel-active #starCanvas { pointer-events: none; }
+@media (max-height: 642px), (max-width: 768px) {
+    body:has(.controls[open]) .travel-pin { display: none; }
+}
+.travel-route-map {
+    position: fixed;
+    top: var(--top);
+    right: var(--right);
+    z-index: 175;
+    padding: 0;
+}
+.travel-route-map.large {
+    width: min(80vw, 50dvh, 420px);
+}
+.travel-hud {
+    position: fixed;
+    bottom: var(--bottom);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(670px, 100vw - 2 * max(var(--left), var(--right)));
+    max-height: 55dvh;
+    overflow-y: auto;
+    padding: 12px 16px;
+    z-index: 190;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: #081327f5;
+    box-shadow: 0 8px 22px #0006;
+}
+.travel-title {
+    display: flex;
+    gap: 4px 12px;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.travel-mode {
+    font-size: 12px;
+    color: var(--accent);
+}
+.travel-hud .travel-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.travel-hud .travel-stats > div {
+    display: grid;
+    justify-content: start;
+    gap: 1px;
+    padding-top: 4px;
+}
+.travel-hud .travel-stats strong { text-align: left; }
+@media (max-width: 768px) and (min-height: 501px) {
+    .panel.travel-pin {
+        bottom: calc(var(--bottom) + var(--time-height, 124px) + 8px);
+        width: min(118px, calc(100vw - 195px));
+    }
+}
+@media (max-height: 500px) {
+    .travel-hud { padding: 5px 9px; }
+    .travel-title { margin-bottom: 1px; }
+    .travel-route-map { width: min(94px, 34vh); }
+    .travel-hud .travel-stats > div { padding-top: 0; }
+    .panel.travel-pin { top: calc(var(--top) + 164px); bottom: auto; }
+}
+@media (max-height: 420px) and (pointer: coarse) {
+    .panel.travel-pin { width: 84px; top: calc(var(--top) + 110px); left: 156px; }
+}
+@media (max-width: 680px) {
+    .travel-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+    .travel-hud { padding: 8px; }
+    .travel-hud .travel-stats { font-size: 12px; }
+    .travel-hud .travel-stats span { font-size: 11px; }
+    .travel-hud .travel-buttons { gap: 5px; }
+    .travel-hud button { padding: 4px 7px; font-size: 12px; }
+    .travel-track { margin-block: 23px; }
+    .travel-stat-main { margin-bottom: 12px; }
+}

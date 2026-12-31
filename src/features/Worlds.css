@@ -1,0 +1,305 @@
+.worlds {
+    --zone: #81f3d2;
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    font-variant-numeric: tabular-nums;
+}
+
+.worlds-tools,
+.worlds-actions,
+.worlds-title,
+.worlds-planets,
+.worlds-nav,
+.worlds-featured {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.worlds-tools {
+    flex-wrap: wrap;
+}
+
+.worlds-search {
+    flex: 1 1 215px;
+    min-width: 0;
+    position: relative;
+}
+
+.worlds-search input {
+    width: 100%;
+    padding: 8px 12px;
+    color: var(--text);
+    font: inherit;
+    background: #050d2070;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color-scheme: dark;
+}
+
+.worlds-search input::placeholder {
+    color: var(--muted);
+}
+
+.worlds-tools :is(input, button, select),
+.worlds-nav button,
+.worlds-actions button,
+.worlds-planets button {
+    min-height: 40px;
+}
+
+.worlds-results {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 6px);
+    left: 0;
+    background: #101b37;
+    border-radius: 12px;
+    border: 1px solid #3b5279;
+    padding: 5px;
+    box-shadow: 0 14px 36px #0009;
+    width: max(100%, min(280px, 100vw - 64px));
+    max-height: min(35dvh, 320px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.worlds-results [role="option"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    gap: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.worlds-results [aria-selected="true"],
+.worlds-results [role="option"]:hover,
+.worlds-planets button[aria-pressed="true"] {
+    color: #dbf3ff;
+    background: #214578;
+    border-color: #72c2f7;
+}
+
+.worlds-results small {
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.worlds-featured {
+    flex-wrap: wrap;
+}
+
+.worlds-featured button {
+    border-color: transparent;
+    background-color: #26417644;
+    color: var(--accent);
+    font-size: 13px;
+}
+
+.worlds-title {
+    justify-content: space-between;
+}
+
+.worlds-title h2,
+.worlds-info h3 {
+    margin: 0;
+    font-size: clamp(19px, 3vw, 24px);
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+}
+
+.worlds-meta,
+.worlds-hint,
+.worlds-notes {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.worlds-nav button {
+    width: 42px;
+    font-size: 25px;
+    line-height: 1;
+}
+
+.worlds-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 32%);
+    align-items: start;
+    gap: 16px;
+}
+
+.worlds-viewport,
+.worlds-data {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.worlds-scene {
+    height: clamp(310px, 53dvh, 640px);
+    background: #030718;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+}
+
+.worlds-scene canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+}
+
+.worlds-scene canvas:active {
+    cursor: grabbing;
+}
+
+.worlds-actions button {
+    flex: 1 1 auto;
+}
+
+.worlds-actions .main-button {
+    width: auto;
+    margin: 0;
+}
+
+.worlds-hint {
+    text-align: center;
+}
+
+.worlds-data {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: linear-gradient(145deg, #5879c524, #15203950);
+}
+
+.worlds-planets {
+    flex-wrap: wrap;
+}
+
+.worlds-planets button {
+    min-width: 40px;
+    font-weight: 600;
+}
+
+.worlds-info dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    margin: 12px 0;
+    line-height: 1.25;
+    font-size: 13px;
+}
+
+.worlds-info :is(dt, dd) {
+    padding: 9px 0;
+    margin: 0;
+    border-top: 1px solid var(--line);
+}
+
+.worlds-info dt {
+    color: var(--muted);
+    padding-right: 5px;
+}
+
+.worlds-info dd {
+    text-align: right;
+    font-weight: 600;
+}
+
+.worlds-zone {
+    display: grid;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.worlds-zone[data-zone="shown"] {
+    border-left: 2px solid var(--zone);
+    color: var(--zone);
+    padding: 8px 12px;
+    border-radius: 2px 10px 10px 2px;
+    background: #1b584e40;
+}
+
+.worlds a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+}
+
+.worlds-notes {
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+}
+
+.worlds-notes summary {
+    cursor: pointer;
+    color: var(--text);
+}
+
+@media (max-width: 800px) {
+    .worlds {
+        gap: 10px;
+    }
+
+    .worlds-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .worlds-scene {
+        height: clamp(220px, min(88vw, 39dvh), 480px);
+    }
+
+    .worlds-tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(120px, 36%);
+        gap: 6px;
+    }
+
+    .worlds-search input,
+    .worlds-tools select {
+        font-size: 16px;
+        padding-inline: 6px;
+        min-width: 0;
+    }
+
+    .worlds-nav button {
+        width: 36px;
+    }
+
+    .worlds-featured {
+        grid-column: 1 / -1;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+
+    .worlds-featured button {
+        white-space: nowrap;
+    }
+
+    .worlds-actions button {
+        font-size: 13px;
+        padding-inline: 4px;
+    }
+
+    .worlds-data {
+        padding: 10px;
+    }
+}
+
+@media (max-height: 500px) {
+    .worlds-scene {
+        height: clamp(190px, 60dvh, 290px);
+    }
+
+    .worlds-scene canvas {
+        touch-action: pan-y;
+    }
+}

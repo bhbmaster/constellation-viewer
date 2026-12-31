@@ -1,4 +1,20 @@
 /* Main styles for Interactive Star Map */
+@import url('../features/Discover.css');
+@import url('../features/Observatory.css');
+@import url('../features/Stars.css');
+@import url('../features/Worlds.css');
+@import url('../features/Scale.css');
+@import url('../features/Gravity.css');
+@import url('../features/Optics.css');
+@import url('../features/Games.css');
+@import url('../features/Cinema.css');
+@import url('../features/Comets.css');
+@import url('../features/Missions.css');
+@import url('../features/Travel.css');
+@import url('../features/Offline.css');
+@import url('../features/LaunchLive.css');
+@import url('../features/EarthWeather.css');
+@import url('../features/SatelliteExtras.css');
 
 :root {
     --glass: rgba(12, 19, 38, 0.72);
@@ -527,6 +543,72 @@ html.night-mode,
     font-variant-numeric: tabular-nums;
 }
 
+.speed-guide {
+    margin: 7px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+/* The readout sits over the sky, clear of the aiming point. The feathered
+   shadow keeps it readable over bright terrain without a solid panel. */
+#flightHud {
+    --ink: var(--accent);
+    position: fixed;
+    z-index: 85;
+    bottom: max(13dvh, calc(var(--bottom) + var(--time-height, 60px) + 22px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(370px, 100vw - var(--left) - var(--right));
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+    color: #f8fcff;
+    text-align: center;
+    font: 550 clamp(25px, 3vw, 36px)/1.2 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 3px #000, 0 0 9px #02081e, 0 0 18px #02081e;
+    overflow-wrap: anywhere;
+}
+
+#flightHud::before {
+    content: "";
+    position: absolute;
+    inset: -28% -10%;
+    z-index: -1;
+    background: radial-gradient(ellipse closest-side, #030a1c9c 10%, #030a1c66 55%, transparent);
+}
+
+#flightHud.boost { --ink: #ffcf83; }
+
+.speed-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: .19em;
+    color: var(--ink);
+}
+
+.speed-caption::before, .speed-caption::after {
+    content: "";
+    width: 15%;
+    height: 5px;
+    background: linear-gradient(90deg, transparent, currentColor) center / 100% 1px no-repeat;
+    border-right: 2px solid;
+}
+
+.speed-caption::after { transform: scaleX(-1); }
+.speed-reading { margin: 2px 0; }
+#flightValue { font-weight: 600; letter-spacing: -.025em; }
+#flightUnit { font-size: max(13px, .52em); color: var(--ink); white-space: nowrap; }
+#lightMultiple { font-size: 14px; min-height: 1.2em; text-wrap: balance; }
+body:is(.no-panels, .has-player, .has-sheet, .has-game, .travel-active, .cinema-playing) #flightHud,
+body:not(.in-space) #flightHud { display: none; }
+
 .in-space #starCanvas {
     cursor: grab;
 }
@@ -552,18 +634,29 @@ html.night-mode,
     }
 
     #flightPad button[aria-pressed="true"] {
-        background: rgba(80, 120, 230, 0.75);
-        border-color: rgba(160, 190, 255, 0.8);
+        background: linear-gradient(135deg, #ffe0a8, #ffb661);
+        border-color: #ffe6bf;
+        color: #321902;
+        box-shadow: 0 0 17px #ffb25750;
     }
 
     #flightPad button {
+        display: grid;
+        place-items: center;
         height: 46px;
         padding: 0;
+        border-radius: 14px;
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--accent);
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
         background: var(--glass);
     }
+    #flightPad .icon {width: 21px; height: 21px;}
+    #flightPad button[data-move="boost"] {font-size: 17px; font-weight: 750;}
+    #flightPad button:active {color: white; background: var(--dock-color);}
 }
 
 /* Weapons */
@@ -1808,7 +1901,7 @@ kbd {
         /* Keep labels on the sky from showing through when blur is unavailable. */
         --glass: rgba(12, 19, 38, 0.88);
         --gap: 6px;
-        --row: 44px; /* from one folded panel to the next */
+        --row: 52px; /* leave room for the gear button in the first folded panel */
     }
 
     .panel {
@@ -1852,6 +1945,12 @@ kbd {
         width: auto;
         max-width: calc(100vw - var(--left) - var(--right));
     }
+
+    .controls:not([open]) { width: 158px; }
+    .controls[open] ~ #flightHud, .weapons[open] ~ #flightHud {display: none;}
+    #flightHud {font-size: 26px;}
+    .speed-caption {font-size: 10px;}
+    #lightMultiple {font-size: 13px;}
 
     .info-panel {
         font-size: 12px;
@@ -2022,6 +2121,10 @@ kbd {
         overflow: hidden;
     }
 
+    #flightHud {
+        bottom: calc(var(--bottom) + var(--time-height, 120px) + 178px);
+    }
+
     .explore,
     .has-sheet .explore {
         position: static;
@@ -2132,6 +2235,21 @@ kbd {
     .in-space .time-controls .steps {
         display: none;
     }
+}
+
+/* On short phones the speed fits beside the flight pad. */
+@media (max-width: 768px) and (min-height: 501px) and (max-height: 735px) and (pointer: coarse) {
+    #flightHud {
+        left: var(--left);
+        width: calc(100vw - var(--left) - var(--right) - 170px);
+        bottom: calc(var(--bottom) + var(--time-height, 120px) + 83px);
+        transform: translateY(50%);
+        font-size: clamp(17px, 5.5vw, 24px);
+    }
+    #lightMultiple {font-size: 12px;}
+    .speed-caption {gap: 5px; letter-spacing: .12em;}
+    .speed-caption::before, .speed-caption::after {width: 8%;}
+    body:has(#flightHud:not([hidden])) .panel.travel-pin {display: none;}
 }
 
 /* The narrowest phones */
@@ -2251,9 +2369,9 @@ kbd {
     }
 
     .explore {
-        left: calc(var(--left) + 146px);
+        left: calc(var(--left) + 166px);
         gap: 3px;
-        max-width: calc(100vw - var(--left) - var(--right) - 146px);
+        max-width: calc(100vw - var(--left) - var(--right) - 166px);
         overflow-x: auto;
         scrollbar-width: none;
         transform: none;
@@ -2288,6 +2406,16 @@ kbd {
         left: var(--left);
         grid-auto-rows: 38px;
     }
+
+    #flightHud {
+        font-size: clamp(18px, 3.2vw, 25px);
+        width: clamp(145px, 100vw - var(--left) - var(--right) - 356px, 310px);
+        bottom: calc(var(--bottom) + var(--time-height, 60px) + 9px);
+    }
+    .in-space .info-panel {max-width: min(27vw, 220px);}
+    .in-space .info-panel #selectedObject {border: none; margin: 0; padding: 0;}
+    #lightMultiple {font-size: 12px;}
+    body:has(#flightHud:not([hidden])) .panel.travel-pin {display: none;}
 
     @media (pointer: coarse) {
         .in-space .time-controls {

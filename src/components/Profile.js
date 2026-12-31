@@ -85,28 +85,37 @@ const references = {
     '4U 1820-30': ['Orbital period study', 'https://arxiv.org/abs/1409.4767']
 };
 
-function stellarFacts(row, card) {
-    const [hip, spectral, pc, error, bv, catalogLum, age, hd, system] = row;
+/** Published values and estimates shared by Details and the measurement tool. Radii are in solar units. */
+export function stellarParameters([hip, spectral, , , bv, catalogLum, age, , system]) {
     // Sirius A parameters and binary age estimate from Bond et al. (2017), section 9.
     const sirius = hip === 32349;
     const lum = sirius ? 24.74 : catalogLum;
-    const [temperature, radius, mass, hostAge] = sirius ? [9845, 1.7144, 2.063, 0.227] : system ?? [];
+    const [temperature, publishedRadius, mass, hostAge] = sirius ? [9845, 1.7144, 2.063, 0.227] : system ?? [];
+    const radius = hip === 27989 ? 764 : publishedRadius;
+    // A broad color calibration is unreliable for very hot, very red or composite spectra.
+    const single = !spectral.includes('+');
+    const color = bv !== null && bv >= -0.05 && bv <= 1.6 && single;
+    const temp = temperature > 0 ? temperature : (color && 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)));
+    const size = radius > 0 ? radius : (single && temp && lum > 0 && Math.sqrt(lum) * (5772 / temp) ** 2);
+    return { sirius, lum, temperature, temp, radius, size, mass, years: hostAge || age };
+}
+
+function stellarFacts(row, card) {
+    const [hip, spectral, pc, error, , , , hd, system] = row;
+    const { sirius, lum, temperature, temp, radius, size, mass, years } = stellarParameters(row);
     const planets = system?.[4];
     const { fact, link } = card;
     card.subtitle = (card.title ? `Star · HIP ${hip}` : 'Star') + (hd ? ` · HD ${hd}` : '');
     card.title ||= `HIP ${hip}`;
     if (spectral) fact('Spectral type', spectral);
     if (pc > 0) fact('Distance', lightYears(pc * PARSEC / LIGHT_YEAR) + (error ? ` ± ${error}%` : ''));
-    // A broad color calibration is unreliable for very hot, very red or composite spectra.
-    const single = !spectral.includes('+');
-    const color = bv !== null && bv >= -0.05 && bv <= 1.6 && single;
-    const temp = temperature > 0 ? temperature : (color && 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)));
     if (temp) fact(temperature > 0 ? 'Effective temperature' : 'Temperature (color estimate)', `≈ ${fmt(temp)} K`);
     if (lum > 0) fact('Luminosity', `${fmt(lum)} L☉`);
     if (mass > 0) fact('Mass', `${fmt(mass)} M☉`);
-    const size = radius > 0 ? radius : (single && temp && lum > 0 && Math.sqrt(lum) * (5772 / temp) ** 2);
-    if (size) fact(radius > 0 ? 'Radius' : 'Derived radius', `≈ ${fmt(size)} R☉`);
-    const years = hostAge || age;
+    if (hip === 27989) {
+        fact('Model radius', `${size} (+116, −62) R☉`);
+        link('Joyce et al. (2020)', 'https://arxiv.org/abs/2006.09837');
+    } else if (size) fact(radius > 0 ? 'Radius' : 'Derived radius', `≈ ${fmt(size)} R☉`);
     if (years > 0 && years <= 13.8) fact('Estimated age', years < 1 ? `${fmt(years * 1000)} million yr` : `${fmt(years)} billion yr`);
     if (lum || mass || size) card.notes.push('☉ marks units relative to the Sun.');
     if (temp && !(temperature > 0)) {
@@ -287,6 +296,17 @@ export function setupProfile(map) {
         type.textContent = card.subtitle;
         dialog.style.setProperty('--tint', card.color ?? '#8fd8ff');
         paint(body, card);
+        if (map.discover) {
+            const action = (id, text) => el('button', { text, click: () => {
+                dialog.close();
+                map.discover.open(id, { object });
+            } });
+            const actions = el('div.profile-tools', {},
+                card.planets?.length ? action('worlds', 'Explore system') : null,
+                object.type === 'constellation' ? action('depth', 'Rotate in 3D') : null,
+                action('observatory', 'Save or log'), action('measure', 'Measure'));
+            body.prepend(actions);
+        }
         body.setAttribute('aria-busy', 'false');
         body.scrollTop = 0;
     });

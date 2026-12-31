@@ -2,7 +2,7 @@
 // inside and outside, galaxies, nebulae, black holes, and the solar system.
 import { FULLSCREEN_VERTEX, SPACE_STAR_VERTEX, STAR_FRAGMENT } from './shaders.js';
 import { AIR_FRAGMENT, DIM_FRAGMENT, ECLIPSE_FRAGMENT } from './airShaders.js';
-import { SPACE_BACKGROUND, SPACE_HOLE, WARP_FRAGMENT } from './bodyShaders.js';
+import { SPACE_BACKGROUND, SPACE_HOLE, WARP_VERTEX, WARP_FRAGMENT } from './bodyShaders.js';
 import { intoAxes } from './BodyRenderer.js';
 import { GALAXY_CENTER, GALAXY_POLE, GalaxyRenderer, inGalaxy, insideGalaxy } from './GalaxyRenderer.js';
 import { DeepSkyRenderer, axesOf } from './DeepSkyRenderer.js';
@@ -31,7 +31,7 @@ export class SpaceRenderer {
             background: program(SPACE_BACKGROUND),
             stars: sky.createProgram(SPACE_STAR_VERTEX, STAR_FRAGMENT),
             hole: program(SPACE_HOLE),
-            warp: program(WARP_FRAGMENT),
+            warp: sky.createProgram(WARP_VERTEX, WARP_FRAGMENT),
             dim: program(DIM_FRAGMENT),
             air: program(AIR_FRAGMENT),
             eclipse: program(ECLIPSE_FRAGMENT)
@@ -40,13 +40,14 @@ export class SpaceRenderer {
         this.deepSky = new DeepSkyRenderer(sky, this.galaxy.clouds);
         this.wonders = new WonderRenderer(sky);
         this.holeTarget = null;
+        this.warpOffset = [0, 0, 0];
     }
 
     /**
      * Draw one picture
      * @param {Object} view - {size, ratio, focal (CSS px), position (AU), rest: see SpaceCamera, axes {right, up, forward},
      *   years, bodies, orbits [{points, origin, color, strength, width}], figures [[a, b], ...] in AU,
-     *   deepSky, holes [{center, radius, axes}], warp, warpFocus, swarm: see StationRenderer.drawSwarm}
+     *   deepSky, holes [{center, radius, axes}], warp, warpDirection (unit vector in space), swarm: see StationRenderer.drawSwarm}
      * @param {number} time - Animation time in seconds
      */
     draw(view, time) {
@@ -148,16 +149,10 @@ export class SpaceRenderer {
         drawJets(isInFront);
         if (ground) this.drawGround(view, common, axes, time);
 
-        if (view.warp > 0.01) {
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.ONE, gl.ONE);
-            sky.drawFullscreen(sky.scene, programs.warp, {
-                ...common, u_strength: view.warp, u_travel: time * 1.6, u_focus: view.warpFocus.map(v => v * ratio)
-            });
-        }
         sky.bindTarget(sky.scene);
         const ownSun = bodies.find(body => body.name === 'Sun');
         gl.enable(gl.BLEND);
+        if (view.warp > 0.01) this.drawWarp(view, common, time);
         if (ownSun && view.sunVisible) {
             sky.bodies.drawFlare(ownSun.center, camera, 
                 // Weaker from far away, and gone when the Sun itself fills the view
@@ -165,6 +160,23 @@ export class SpaceRenderer {
         }
         sky.drawEffects(view.effects, common, ratio);
         sky.finish(common);
+    }
+
+    /** Keep a small repeating field of light in world axes, so turning and strafing agree with the sky. */
+    drawWarp({ warp, warpDirection, axes }, common, time) {
+        const { sky } = this;
+        const { gl } = sky;
+        // Compress the range of flight speeds into a few box lengths per second.
+        const velocity = scale(warpDirection ?? axes.forward, 0.30 + 1.1 * warp);
+        const dt = Math.min(0.1, Math.max(0, time - (this.warpTime ?? time)));
+        this.warpTime = time;
+        this.warpOffset = this.warpOffset.map((x, i) => (x + dt * velocity[i]) % 1);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        sky.use(this.programs.warp, {
+            ...common, u_strength: warp, u_drift: this.warpOffset, u_shutter: scale(intoAxes(velocity, axes), 0.06)
+        });
+        gl.bindVertexArray(sky.emptyArray);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4096);
     }
 
     /**

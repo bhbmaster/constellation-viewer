@@ -1,0 +1,87 @@
+.camera-puzzle {
+    display: grid;
+    gap: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.camera-puzzle p,
+.camera-puzzle .main-button {
+    margin: 0;
+}
+
+.camera-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.camera-frame strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.camera-frame svg {
+    display: block;
+    width: 100%;
+    border-radius: 10px;
+    background: linear-gradient(140deg, #182743, #080c23 42%, #060714 68%, #291633);
+    box-shadow: 0 0 0 1px var(--line);
+}
+
+.camera-frame svg[tabindex] {
+    cursor: grab;
+    touch-action: none;
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.camera-frame svg[tabindex]:active {
+    cursor: grabbing;
+}
+
+.camera-frame:last-child strong,
+.camera-puzzle [role="status"] {
+    color: var(--accent);
+}
+
+.camera-puzzle [role="status"]:empty {
+    display: none;
+}
+
+.camera-reading,
+.camera-adjust,
+.camera-adjust label,
+.camera-arrows {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.camera-adjust {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.camera-arrows,
+.camera-adjust label {
+    flex: 1 1 230px;
+}
+
+.camera-puzzle .camera-arrows button {
+    min-height: 42px;
+    font-size: 20px;
+    padding: 1px;
+    flex: 1;
+}
+
+.camera-adjust input,
+.camera-reading progress {
+    flex: 1 1 0;
+    min-width: 0;
+    accent-color: var(--accent);
+}
+
+.camera-adjust label > strong {
+    min-width: 4ch;
+    text-align: right;
+}

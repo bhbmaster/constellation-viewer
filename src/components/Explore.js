@@ -34,9 +34,14 @@ export class Explore {
         this.measureControls();
         // Keep the calendar and step buttons out of the way during playback.
         const more = document.getElementById('moreTime');
+        const panels = document.querySelectorAll('.controls, .weapons, .legend');
         more?.addEventListener('click', () => {
             const isOpen = document.querySelector('.time-controls').classList.toggle('expanded');
             more.setAttribute('aria-expanded', String(isOpen));
+            if (isOpen && isSmall()) panels.forEach(panel => { panel.open = false; });
+        });
+        for (const panel of panels) panel.addEventListener('toggle', () => {
+            if (panel.open && isSmall() && more?.getAttribute('aria-expanded') === 'true') more.click();
         });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !document.querySelector('dialog[open]') && this.current && !this.map.help.isOpen &&

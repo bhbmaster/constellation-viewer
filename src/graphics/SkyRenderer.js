@@ -53,6 +53,7 @@ export class SkyRenderer {
         this.available = false;
         this.quality = 1;
         this.faintStars = null;
+        this.cloudCover = null; // keep the latest field across a WebGL context loss
         this.moonMarks = []; // where moons were drawn last, for labels: {name, x, y} in CSS pixels
 
         this.gl = canvas?.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
@@ -83,6 +84,26 @@ export class SkyRenderer {
             this.available = false;
         }
         this.canvas.hidden = !this.available;
+    }
+
+    /**
+     * Latest global cloud fractions, from clear (0) to overcast (255), or null for the
+     * bundled cloud map. Rows run north to south, columns from 180° W to 180° E.
+     * Treat a field as immutable so repeating the same request costs no texture uploads.
+     */
+    setCloudCover(field) {
+        if (!this.gl) return false;
+        if (field === this.cloudCover) return true;
+        if (field !== null) {
+            const { width, height, data } = field ?? {};
+            if (!(data instanceof Uint8Array) || !Number.isInteger(width) || !Number.isInteger(height) ||
+                width < 1 || height < 1 || width > this.cloudLimit || height > this.cloudLimit ||
+                data.length !== width * height) return false;
+        }
+        this.cloudCover = field;
+        if (this.available && !this.isLost) this.bodies.setCloudCover(field);
+        this.onChange();
+        return true;
     }
 
     // ---------------------------------------------------------------- Setup
@@ -172,9 +193,12 @@ export class SkyRenderer {
         };
         this.emptyArray = gl.createVertexArray();
         this.bodies = new BodyRenderer(this);
+        this.cloudLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        if (this.cloudCover) this.bodies.setCloudCover(this.cloudCover);
         this.stations = new StationRenderer(this);
         this.space = null; // made on the first flight
         this.scene = null;
+        this.depth = null; // belongs to the same WebGL context as the scene
         this.copy = null;
         this.bloom = [];
         this.holeTarget = null;
@@ -212,10 +236,11 @@ export class SkyRenderer {
     }
 
     /** Test the same moving positions used by the shader, projecting only nearby stars. */
-    *faintNear(toward, limit, years) {
+    *faintNear(toward, limit, years, magnitudeLimit = this.pollution?.limit ?? Infinity) {
         const { data, count } = this.faintBuffer;
         for (let index = 0; index < count; index++) {
             const i = index * STAR_VALUES;
+            if (data[i + 3] > magnitudeLimit) continue;
             const x = data[i] + years * data[i + 5];
             const y = data[i + 1] + years * data[i + 6];
             const z = data[i + 2] + years * data[i + 7];
@@ -309,11 +334,12 @@ export class SkyRenderer {
      * @param {number} time - Animation time in seconds
      */
     draw(view, time) {
-        if (!this.available) return;
+        if (!this.available || this.isLost) return;
         const { gl, programs } = this;
         const ratio = this.resize(view.size, view.ratio);
         const frame = frameAt(view.viewCenter.ra, view.viewCenter.dec);
         const common = {
+            u_skyglow: this.pollution?.level ?? 0, u_limit: this.pollution?.limit ?? 99,
             u_resolution: [this.scene.width, this.scene.height],
             u_scale: view.scale * ratio, u_ratio: ratio, u_time: time, u_zoom: view.zoom,
             u_center: frame.center, u_east: frame.east, u_north: frame.north,
@@ -340,7 +366,7 @@ export class SkyRenderer {
             const { object } = item;
             const shape = shapeOf(SHAPES, object);
             this.drawSprite(programs.deepSky, {
-                ...common, ...item.uniforms, u_extent: 1.9, u_fade: object.fade ?? 1,
+                ...common, ...item.uniforms, u_extent: 1.9, u_fade: (object.fade ?? 1) * (1 - 0.94 * common.u_skyglow),
                 u_kind: DEEP_SKY_KINDS[object.kind ?? shape.kind ?? object.type],
                 u_seed: seedOf(object),
                 u_flat: shape.flat ?? 0.6,
@@ -452,7 +478,8 @@ export class SkyRenderer {
 
     /** Draw the flight through space. See SpaceRenderer. */
     drawSpace(view, time) {
-        if (!this.available) return;
+        // A pending frame may run before the webglcontextlost event arrives.
+        if (!this.available || this.isLost) return;
         this.space ??= new SpaceRenderer(this);
         this.space.draw(view, time);
     }

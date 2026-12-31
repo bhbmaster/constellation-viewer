@@ -34,6 +34,15 @@ Motions and parallaxes of the stars in `src/data/SkyCatalog.js` and `src/data/fa
 
 `src/data/MoonOrbits.js` and `src/data/EphemerisTerms.js` are fitted to positions from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/). The orbits of the planets in `src/utils/Orbits.js` come from [Approximate Positions of the Planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html) by E. M. Standish and J. G. Williams, tables 1 and 2.
 
+## Discover
+
+- Launch schedules and webcast links use [The Space Devs’ Launch Library 2](https://thespacedevs.com/llapi). The experimental Starship tracker checks the [SpaceX public feed](https://content.spacex.com/cms-assets/starship_tracker_public.json) and [StarDash](https://stardash.live/). Practice flight is fictional.
+- Satellite orbital elements come from [CelesTrak](https://celestrak.org/NORAD/elements/). Dimensions for the illustrative models use [NASA’s Aqua description](https://science.nasa.gov/mission/aqua/about-aqua-spacecraft-and-instruments/) and [ESA’s Envisat facts](https://www.esa.int/articles/about-us/directorates/earth-observation-programmes/envisat-fast-facts).
+- Cloud coverage is adapted from [GDPS global forecasts](https://eccc-msc.github.io/open-data/en/msc-data/nwp_gdps/readme_gdps-geomet/). Contains information licenced under the [Data Server End-use Licence of Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/licence/).
+- `WorldsData.js` uses the [NASA Exoplanet Archive composite parameters](https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html) snapshot dated 2026-12-31. Habitable zone estimates use the one-Earth-mass model in [Kopparapu et al. (2014), Table 1](https://arxiv.org/abs/1404.5292). Planet surfaces are illustrations.
+- `CometsData.js` and the spacecraft tracks in `MissionsData.js` use [JPL Horizons vectors](https://ssd-api.jpl.nasa.gov/doc/horizons.html). The Mars tracks use NASA waypoint records for [Perseverance](https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_waypoints.json) and [Curiosity](https://mars.nasa.gov/mmgis-maps/MSL/Layers/json/MSL_waypoints.json).
+- The Apollo diagrams illustrate milestones from NASA’s [Apollo 11](https://www.nasa.gov/mission/apollo-11/), [Apollo 13](https://www.nasa.gov/mission/apollo-13/) and [Apollo 17](https://www.nasa.gov/mission/apollo-17/) missions. Size comparisons use [JPL planetary parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html), the Sirius A reference above and the [Betelgeuse radius estimate](https://arxiv.org/abs/2006.09837).
+
 ## Time zones
 
 The places in `src/data/Zones.js` come from `zone.tab` in the [IANA time zone database](https://www.iana.org/time-zones), which is in the public domain.

@@ -1,6 +1,7 @@
 // Flight through space: input, movement, travel to objects, and labels. The picture itself comes from
 // SpaceRenderer. StarMap owns the date, the display options and the selected object.
 import { BODIES } from '../components/SolarSystem.js';
+import { FlightHud } from '../components/FlightHud.js';
 import { magnitudeOf } from './Passes.js';
 import { GROUPS } from './Satellites.js';
 import { SpaceCamera } from './SpaceCamera.js';
@@ -30,6 +31,9 @@ import { trail } from '../graphics/SkyRenderer.js';
 const FONT = '"Avenir Next", "Segoe UI", Inter, system-ui, sans-serif';
 const VIEW_SHARE = 0.95; // focal length as a share of the shorter side of the window: about 55 degrees
 const AMBIENT_INTERVAL = 1000 / 31;
+// Far beyond the last catalog galaxy. Leave headroom under the 10^16 AU
+// coordinate limit of saved views and tours, even after link rounding.
+const FLIGHT_LIMIT = 9e15;
 const HOLE_HORIZON = 2.953 * KM; // radius of a black hole for each Sun of mass
 const KEYS = {
     w: 'forward', s: 'back', a: 'left', d: 'right', r: 'up', f: 'down', q: 'rollLeft', e: 'rollRight',
@@ -131,6 +135,7 @@ export class SpaceView {
         this.push = 0; // way toward the target that the wheel still has to go, as in dolly
         this.spin = null; // the last step of a drag, which runs on for a moment
         this.speed = 0;
+        this.hud = new FlightHud();
         this.warp = 0;
         this.marks = [];
         this.setupInput();
@@ -159,7 +164,7 @@ export class SpaceView {
         this.map.flight = null;
         this.map.followingObject = null;
         this.map.updateSpaceControls();
-        if (!this.hasExplained) {
+        if (!this.hasExplained && this.map.size.height > 380) {
             this.hasExplained = true;
             const isTouch = window.matchMedia?.('(pointer: coarse)')?.matches;
             this.dismissHint = this.map.showNotice(isTouch
@@ -411,6 +416,16 @@ export class SpaceView {
         if (length(offset) < closest) camera.standAt(nearest.center, scale(normalize(offset), closest));
     }
 
+    /** Unbounded acceleration in empty space would eventually overflow the GPU. */
+    limitFlight() {
+        const distance = length(this.camera.position);
+        if (distance > FLIGHT_LIMIT) {
+            this.camera.position = scale(this.camera.position, FLIGHT_LIMIT / distance);
+            if (!this.atLimit) this.map.showNotice('Edge of the flight area. Turn around or choose a destination.', 4000);
+            this.atLimit = true;
+        } else if (distance < FLIGHT_LIMIT * 0.99) this.atLimit = false;
+    }
+
     // ---------------------------------------------------------------- Travel
 
     /** Rise from the home base until the whole Earth is in view */
@@ -553,6 +568,11 @@ export class SpaceView {
     }
 
     stopDrifting() {
+        this.journey?.stop();
+        this.gestureStart = null;
+        this.atLimit = false;
+        this.speed = this.warp = 0;
+        this.hud.hide();
         this.telescope = null;
         this.velocity = [0, 0, 0];
         this.push = 0;
@@ -616,6 +636,7 @@ export class SpaceView {
                 this.camera.turn(0, 0, after.angle - before.angle);
                 const step = this.flightRoom / this.focal();
                 this.camera.move(-(after.x - before.x) * step, (after.y - before.y) * step, 0);
+                this.limitFlight();
             }
         }));
         const end = (e) => {
@@ -717,9 +738,11 @@ export class SpaceView {
             return;
         }
         this.camera.flight = null;
+        this.rememberGesture();
         const distance = this.target ? length(this.camera.toward(this.locate(this.target).position)) : this.flightRoom;
         const step = distance / this.focal();
         this.camera.move(-dx * step, dy * step, 0);
+        this.limitFlight();
         this.map.requestRender();
     }
 
@@ -733,29 +756,45 @@ export class SpaceView {
     drag(dx, dy, look) {
         if (this.camera.flight) this.camera.flight = null;
         if (this.telescope) this.telescope.turn(dx / this.focal(), dy / this.focal());
-        else if (this.target && !look) this.camera.circle(this.locate(this.target).position, -dx * 0.005, -dy * 0.005);
-        else this.camera.turn(dx / this.focal(), dy / this.focal());
+        else if (this.target && !look) {
+            this.rememberGesture();
+            this.camera.circle(this.locate(this.target).position, -dx * 0.005, -dy * 0.005);
+            this.limitFlight();
+        } else this.camera.turn(dx / this.focal(), dy / this.focal());
         this.map.requestRender();
     }
 
     /** Move toward what is in front, or away from it, by a share of the distance to it */
     dolly(amount) {
         if (this.camera.flight) this.camera.flight = null;
-        if (this.telescope) this.telescope.zoom(amount);
-        else if (this.target) {
+        if (this.telescope) {
+            this.telescope.zoom(amount);
+            this.map.requestRender();
+            return;
+        }
+        this.rememberGesture();
+        if (this.target) {
             const { position, radius } = this.locate(this.target);
             const offset = scale(this.camera.toward(position), -1);
             const distance = length(offset);
             // Into clouds and galaxies we can fly all the way to the middle
             const near = CLOUDS.find(({ name }) => name === this.target.name)?.look?.near;
             const surface = radius * (near ?? (HOLLOW.includes(this.target.type) ? 0 : { blackhole: 1.6, satellite: 0.35 }[this.target.type] ?? 1.004));
-            const gap = Math.max(distance - surface, radius * 0.001) * Math.exp(-amount);
+            const gap = Math.max(distance - surface, radius * 0.001) * Math.exp(Math.min(60, -amount));
             const away = distance ? scale(offset, 1 / distance) : scale(this.camera.axes.forward, -1);
             this.camera.standAt(position, scale(away, surface + gap));
         } else {
             this.camera.move(0, 0, this.flightRoom * MathUtils.clamp(amount, -0.6, 0.6));
         }
+        this.limitFlight();
         this.map.requestRender();
+    }
+
+    // Pinches and slides move the camera between animation frames. Its position
+    // and precision offset are replaced together, so we can keep both by reference.
+    rememberGesture() {
+        const { position, rest } = this.camera;
+        this.gestureStart ??= { position, rest };
     }
 
     /** Keep turning for a moment after a drag, slower and slower */
@@ -795,6 +834,7 @@ export class SpaceView {
         }
         const speed = this.flightRoom * 1.1 * pace;
         this.camera.move(...scale(this.velocity, speed * seconds));
+        this.limitFlight();
         return true;
     }
 
@@ -813,21 +853,34 @@ export class SpaceView {
             return;
         }
 
-        this.updateWorld(); // first, so that being carried along does not count as speed
+        const gesture = this.gestureStart && add(this.camera.toward(this.gestureStart.position), this.gestureStart.rest);
+        this.updateWorld(); // being carried along by the clock does not count as speed
         const { position, rest } = this.camera;
-        const rush = this.camera.stepFlight(seconds);
-        const moved = this.applyKeys(seconds) || rush > 0;
+        const rush = this.journey ? this.journey.advance(now) : this.camera.stepFlight(seconds);
+        const moved = this.applyKeys(seconds) || rush > 0 || Boolean(gesture);
+        this.gestureStart = null; // any wheel movement from applyKeys is already in this frame
         const isShooting = [this.map.arsenal.step(now), this.meteors?.step(now)].some(Boolean);
         if (moved && !this.telescope) {
             this.nearest = this.findNearest(this.camera.position, now);
             this.avoidCollision();
         }
-        const travelled = length(add(this.camera.toward(position), rest));
-        this.speed = seconds > 0 ? travelled / seconds : 0;
+        const back = add(this.camera.toward(position), rest);
+        const motion = gesture ? add(back, gesture) : back;
+        const travelled = length(motion);
+        const wasMoving = this.speed > 0;
+        // Ignore the last few bits of drift when pressing against the outer limit.
+        this.speed = seconds > 0 && !(this.atLimit && travelled < 16) ? travelled / seconds : 0;
+        if (this.speed > 0) this.warpDirection = scale(motion, -1 / travelled);
+        const boost = !rush && (this.isFast || this.pressed.has('boost'));
+        if (this.map.speedDisplay === 'hud' && !this.telescope && !this.isLocked) {
+            this.hud.update(now, this.speed, this.map.speedUnits, boost);
+        } else this.hud.hide();
         // Light trails show once we outrun light by a wide margin, on the way between stars
-        const fast = this.nearest && this.speed > this.nearest.distance * 0.3 && this.nearest.distance > 200 ? 1 : 0;
-        this.warp += (fast * Math.min(1, 0.35 + rush) - this.warp) * Math.min(1, seconds * 4);
-        if (moved || isShooting || this.warp > 0.01 || (this.map.animated && now - this.lastDraw > AMBIENT_INTERVAL - 4)) {
+        const fast = this.map.animated && this.nearest && this.speed > this.nearest.distance * 0.3 && this.nearest.distance > 200;
+        const strength = boost ? 0.7 : Math.min(1, 0.35 + rush);
+        this.warp += ((fast ? strength : 0) - this.warp) * Math.min(1, seconds * 4);
+        const stopped = wasMoving && !this.speed && this.map.speedDisplay === 'panel';
+        if (moved || stopped || isShooting || this.warp > 0.01 || (this.map.animated && now - this.lastDraw > AMBIENT_INTERVAL - 4)) {
             this.map.render(now);
         }
         this.map.watchSpeed(moved ? seconds * 1000 : 0);
@@ -898,36 +951,38 @@ export class SpaceView {
             }
         }
 
-        const orbits = map.showOrbits && !telescope && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
+        const orbits = map.showOrbits && !telescope && !this.journey && sunDistance < 5000 ? this.describeOrbits(bodies, focal) : [];
         if (this.path && !telescope) orbits.push(this.describePath(earth));
         if (this.track && telescope?.stand) orbits.push(this.describeTrack());
         const guests = this.guests?.() ?? { bodies: [], lines: [] };
         orbits.push(...guests.lines);
-        const strength = map.showConstellations && !(telescope?.field < 12) ? 0.16 * (1 - smoothstep(60, 300, sunDistance / LIGHT_YEAR)) : 0; // farther out the figures fall apart
+        // Let the depth cues take over from the constellation lines during a fast flight.
+        const clarity = map.animated ? 1 - smoothstep(0.02, 0.45, this.warp) : 1;
+        this.labelOpacity = clarity;
+        const strength = map.showConstellations && !this.journey && !(telescope?.field < 12)
+            ? 0.16 * clarity * (1 - smoothstep(60, 300, sunDistance / LIGHT_YEAR)) : 0;
         const figures = strength > 0.01
             ? this.lines.flatMap(({ from, to }) => this.cutLine(from, to, strength))
             : [];
-        const things = map.showDeepSky ? { clouds: [...CLOUDS, ...arsenal.clouds].filter(isShown), holes: HOLES.filter(isShown) } : { clouds: [], holes: [] };
+        const things = map.showDeepSky || this.journey ? { clouds: [...CLOUDS, ...arsenal.clouds].filter(isShown), holes: HOLES.filter(isShown) } : { clouds: [], holes: [] };
         this.things = things;
-        const heading = camera.flight
-            ? projectWay(camera.flight.getWay())
-            : { x: size.width / 2, y: size.height / 2 };
         sky.drawSpace({
             size, ratio: map.ratio, focal, position, rest: camera.rest, axes, years: this.years,
             bodies: [...bodies, ...guests.bodies], orbits, figures, deepSky: things.clouds, holes: things.holes,
             damage: arsenal.uniforms(position), effects: arsenal.effects(), isDark: arsenal.eaten.has('Sun'),
             warp: map.animated ? this.warp * 0.8 : 0,
-            warpFocus: heading ? [heading.x - size.width / 2, size.height / 2 - heading.y] : [0, 0],
+            warpDirection: this.warpDirection,
             ground, swarm: this.describeSwarm(earth), sunVisible: !telescope && bodies.some(body => body.name === 'Sun') && !this.isHidden([0, 0, 0], bodies.filter(body => body.name !== 'Sun'))
         }, map.animated ? now / 1000 : 20);
 
         this.project = project;
-        this.labelEverything(bodies, project, focal);
+        if (!this.journey) this.labelEverything(bodies, project, focal);
         if (this.track && telescope?.stand) this.labelTrack(project);
-        if (!telescope) this.markHomeBase(project, focal);
+        if (!telescope && !this.journey) this.markHomeBase(project, focal);
         this.drawSelection(project, focal);
         if (this.meteors && ground) this.meteors.draw(map.ctx, project, position, { now, up: ground.up, light: ground.light });
         this.updateStatus();
+        this.drawLocator?.(now);
     }
 
     /** Bend a line of a constellation with the twists in the sky, and leave out what voids hide */
@@ -1237,12 +1292,12 @@ export class SpaceView {
         }
         if (object?.type === 'satellite') {
             const { height, speed, lit } = this.body(object.name);
-            lines.push(`${Math.round(height).toLocaleString('en-US')} km above Earth, ${(Math.round(speed * 36) * 100).toLocaleString('en-US')} km/h`, lit > 0.5 ? 'In sunlight' : 'In the shadow of Earth');
+            lines.push(`${Math.round(height).toLocaleString('en-US')} km above Earth, ${formatSpeed(speed * KM, this.map.speedUnits)}`, lit > 0.5 ? 'In sunlight' : 'In the shadow of Earth');
         }
         if (this.nearest.name && this.nearest.name !== object?.name) {
             lines.push(`Nearest: ${this.nearest.name}, ${formatDistance(this.nearest.distance)}`);
         }
-        if (this.speed > this.nearest.distance * 1e-4) lines.push(`Speed: ${formatSpeed(this.speed)}`);
+        if (this.map.speedDisplay === 'panel' && this.speed > 0) lines.push(`Speed: ${formatSpeed(this.speed, this.map.speedUnits)}`);
         this.map.showSpaceStatus(lines.join('\n'));
     }
 }

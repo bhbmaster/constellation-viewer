@@ -2,7 +2,7 @@
 
 [Open the viewer](https://bhbmaster.github.io/constellation-viewer/) · [Player guide](../README.md) · [API reference](../API.md) · [Deployments](https://github.com/bhbmaster/constellation-viewer/actions/workflows/deploy.yml)
 
-Constellation Viewer combines a sky map, a 3D flight simulator and five arcade challenges in one browser page. GitHub Pages serves static files. The visitor’s device computes the sky, animates the scene, plays sound and keeps scores. There is no application server, account system or shared game database.
+Constellation Viewer combines a sky map, 3D flight, observing tools and games in one browser page. GitHub Pages serves static files. The visitor’s device computes the sky, animates the scene, plays sound and keeps scores. There is no application server, account system or shared game database.
 
 ## Screen and controls
 
@@ -11,6 +11,7 @@ Constellation Viewer combines a sky map, a 3D flight simulator and five arcade c
 | Area | What the player can do | Where to change it |
 | --- | --- | --- |
 | Find & fly | Search by name, type or HIP/HD number, follow a target and switch between the map and space | [SearchBox](../src/components/SearchBox.js), [ObjectSearch](../src/components/ObjectSearch.js), [StarMap](../src/components/StarMap.js) |
+| Discover | Search tools, games and sky objects with ⌘K or Ctrl+K. See the [field guide](field-guide.md) for worked examples | [Discover](../src/features/Discover.js), [Navigation](../src/features/Navigation.js) |
 | Settings gear | Change sky layers, interaction and display preferences, including night mode and the FPS counter | [Settings](../src/components/Settings.js) |
 | Sky and object readout | Drag to look around, zoom, select a target and check its direction from home | [StarMap](../src/components/StarMap.js), [Horizon](../src/utils/Horizon.js) |
 | Details | Inspect the selection, follow references and open photographs where available | [Profile](../src/components/Profile.js) |
@@ -27,6 +28,7 @@ Desktop players can use the mouse, trackpad or keyboard. Try **Z** to approach a
 - **Space flight.** Leave Earth, orbit a planet, follow a station or fly through a nebula. The camera can move from planetary to galactic distances. Tours use scripted stops and captions in [Tours.js](../src/data/Tours.js).
 - **Sandbox.** Skyeater removes objects, the supernova torpedo creates a nebula, the gamma slicer cuts across the sky, the twister bends star patterns and the genesis seed creates a cluster. Restore the sky clears these simulation effects. The catalog on disk stays intact.
 - **Challenges.** Lights out in Orion and Slice the Big Dipper test aim. Chain reaction rewards finding groups of giant stars. Planet hunt is timed. Save Earth pits the player against falling rocks. Each challenge awards up to three stars.
+- **Discover → Play.** Practice puzzles, try a gravity slingshot or build a streak in the [daily challenge](field-guide.md#play-a-round). [Games.js](../src/features/Games.js) uses the local calendar day.
 
 ## Runtime architecture
 
@@ -41,10 +43,12 @@ flowchart TD
     Map --> Sky["SkyRenderer · sky projection"]
     Map --> Flight["SpaceView + SpaceCamera"]
     Flight --> Space["SpaceRenderer · 3D scene"]
+    Flight --> HUD["FlightHud · camera speed"]
     Sky --> GPU["WebGL 2 · skyCanvas"]
     Space --> GPU
     Map --> Overlay["Canvas 2D · starCanvas"]
     Map --> UI["HTML panels and audio"]
+    Map <--> Discover["Discover · tools, games and navigation"]
     Map --> Details["Details dialog"]
     Profiles["Star profile files · on demand"] --> Details
 ```
@@ -57,6 +61,12 @@ flowchart TD
 4. [SkyRenderer](../src/graphics/SkyRenderer.js) and [SpaceRenderer](../src/graphics/SpaceRenderer.js) draw the scene. [BodyRenderer](../src/graphics/BodyRenderer.js) handles planets and moons, [DeepSkyRenderer](../src/graphics/DeepSkyRenderer.js) nebulae and galaxies, and [WonderRenderer](../src/graphics/WonderRenderer.js) neutron stars, close pairs and jets. StarMap draws labels and selection marks over the scene. The HTML controls remain separate from both canvases.
 5. **Details** reads the selection. For Saturn, it looks up the body in the modeled solar system. For a catalog star, it reads the matching profile row. The in-flight readout measures distance from the camera. The profile keeps the catalog distance from the Sun.
 
+### Flight speed and motion
+
+[SpaceView](../src/space/SpaceView.js) measures the camera's displacement over each simulation step, including pinch and drag input between frames. It excludes the movement of the planet carrying the camera. [FlightHud](../src/components/FlightHud.js) samples the speed about ten times a second using the same [unit formatter](../src/utils/Units.js) as the info panel. The speed overlay stays out of exported pictures and shared links. The Journey planner shows the planned cruise speed even during an accelerated preview.
+
+At high speeds, SpaceRenderer projects a short exposure of a simulated field of lights along the actual direction of travel. These trails give depth cues during fast, sideways and reverse flight. Turning off animated effects disables them. Free flight has an outer limit beyond the catalog so long boosts keep coordinates within the range supported by saved views and recordings.
+
 For a new weapon, follow the event from WeaponPanel through [Arsenal](../src/space/Arsenal.js) to the [weapon shaders](../src/graphics/weaponShaders.js). Keep hit tests and drawing consistent so an object hidden by an effect cannot still be selected in its old position.
 
 ## Where data lives
@@ -66,9 +76,12 @@ For a new weapon, follow the event from WeaponPanel through [Arsenal](../src/spa
 | Bright stars and all 88 constellation figures | [SkyCatalog.js](../src/data/SkyCatalog.js) holds 1,627 bright stars. [ConstellationData.js](../src/data/ConstellationData.js) expands names and adds deep-sky objects and black holes. [Wonders.js](../src/data/Wonders.js) describes neutron stars, close pairs and jets. |
 | Faint stars | [faint-stars.bin](../src/data/faint-stars.bin) holds 39,784 records of 12 bytes each. SkyRenderer fetches it separately. [StarMotion](../src/data/StarMotion.js) converts proper motion into position changes. |
 | Stellar measurements and exoplanets | [star-profiles.json](../src/data/star-profiles.json) follows bright-star order. [faint-profiles.json](../src/data/faint-profiles.json) follows the binary catalog. Both are static snapshots generated by [build-profiles.py](../scripts/build-profiles.py). |
+| Discover catalogs | [Exoplanets](../src/features/Worlds.js) and [Space missions](../src/features/Missions.js) load `WorldsData.js` and `MissionsData.js` on demand. [CometsOrbit](../src/features/CometsOrbit.js) imports the encounter windows in `CometsData.js`. See [refresh instructions](../scripts/README.md#discover-data). |
 | Planets, moons and deep sky | [EphemerisTerms](../src/data/EphemerisTerms.js), [MoonOrbits](../src/data/MoonOrbits.js) and [Distances](../src/data/Distances.js) supply orbital terms and approximate sizes and distances. Surface images live in [textures](../src/textures/). |
 | Satellite orbits | [Satellites](../src/space/Satellites.js) downloads orbital elements from CelesTrak and caches CSV data in browser Cache Storage. [Sgp4](../src/space/Sgp4.js) computes positions. Old orbital elements lose accuracy. |
-| Preferences and scores | Browser local storage keeps settings, home base, sound preferences and challenge results. Clearing site data can erase them. They do not sync across devices through the viewer. |
+| SpaceX missions | [LaunchFeed](../src/features/LaunchFeed.js) requests a launch list from Launch Library 2 at most once per five minutes and keeps a dated browser cache. [StarshipFeed](../src/features/StarshipFeed.js) checks SpaceX and a StarDash fallback on demand. The tracker accepts GPS fixes no older than 90 seconds and keeps its trail in the open view. |
+| Earth clouds | [CloudWeather](../src/features/CloudWeather.js) converts the hourly GDPS forecast from GeoMet into a 2048 × 1024 coverage texture. [EarthWeather](../src/features/EarthWeather.js) controls its lifetime and the real-time clock limit. Fine details and lighting come from the Earth shader. |
+| Personal data | Browser local storage keeps settings, home base, favorites, observation logs, saved tours, achievements and scores. Clearing site data can erase them. They do not sync across devices through the viewer. |
 | Shared scenes | [ViewLink](../src/utils/ViewLink.js) encodes the time, camera and options after the URL’s `#`. The link includes the home base when the map horizon is shown or the observing location in a ground-based telescope view. |
 
 The viewer has 41,411 catalog stars. Inside a galaxy, [fieldBlocks.js](../src/graphics/fieldBlocks.js) fills nearby space with simulated stars and [galaxyThings.js](../src/graphics/galaxyThings.js) places clusters and nebulae along the arms. These generated objects have no HIP records. For accuracy limits, see [How real is it?](../README.md#how-real-is-it). For catalog refreshes, see the [generator guide](../scripts/README.md#star-catalog-moons-and-planets) and [source credits](../THIRD_PARTY_NOTICES.md).
@@ -90,6 +103,12 @@ The viewer has 41,411 catalog stars. Inside a galaxy, [fieldBlocks.js](../src/gr
 4. Actions uploads the artifact and deploys it to the `github-pages` environment. Open Help or the legend and compare the displayed commit with the successful workflow run. A release tag labels a commit separately. See the [release checklist](../README.md#release-a-new-version).
 
 Keep asset URLs relative. The viewer lives under `/constellation-viewer/`, so a root-relative URL such as `/data/faint-stars.bin` would point outside the project. If a cached entry page requests a missing main module, the build adds a one-time reload with a fresh query string.
+
+## Offline access
+
+The build keeps [sw.js](../src/sw.js), the install manifest and icons at the project root. Each release directory contains an `offline.json` inventory with the matching HTML, without the analytics script. The standard download includes the catalogs, tools and smaller maps. The 4096 and 8192 pixel textures are optional.
+
+[Offline.js](../src/features/Offline.js) downloads into a new Cache Storage entry and switches to it only when the copy is complete. The service worker tries the network first for the entry page and matches saved assets by exact URL. Replacing or removing the copy leaves local storage intact. See [offline setup and testing](field-guide.md#prepare-for-offline-use).
 
 ## Visitor counts
 
