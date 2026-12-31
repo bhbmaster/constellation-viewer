@@ -5,6 +5,16 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.15.0] - 2026-12-30
+
+### Added
+- Tap **Cruise** or press **C** to keep flying forward or backward without holding a button. Drag to steer and use **−** and **+** to adjust the pace from 0.2× to 4×. Flight still slows near objects.
+- Tap **Stop** or press **C** or **Esc** to brake. Cruise also stops at a surface, when switching tabs or when starting another flight. The controls stay available with the speed display off.
+
+### Fixed
+- Sirius and other bright stars now grow smoothly on approach. The glow stays visible as the surface comes into view, and star names sit clear of the glare.
+- Planets, moons, satellites, pulsars, binary stars and black holes now fade from distant points into detailed views without an abrupt size change.
+
 ## [3.14.0] - 2026-12-30
 
 ### Added

@@ -22,20 +22,22 @@ export class FlightHud {
         if (this.display && !this.display.hidden) this.display.hidden = true;
     }
 
-    update(now, speed, units, boost) {
+    update(now, speed, units, boost, cruise = 0) {
         if (!this.display) return;
         if (!(speed > 0) || !Number.isFinite(speed)) {
             if (now - this.lastMotion > 180) this.hide();
             return;
         }
         this.lastMotion = now;
-        if (!this.display.hidden && now - this.lastSample < 100 && this.units === units && this.boost === boost) return;
+        const modeChanged = boost !== this.boost || cruise !== this.cruise;
+        if (!this.display.hidden && now - this.lastSample < 100 && this.units === units && !modeChanged) return;
         this.lastSample = now;
         this.units = units;
-        if (boost !== this.boost) {
+        if (modeChanged) {
             this.boost = boost;
+            this.cruise = cruise;
             this.display.classList.toggle('boost', boost);
-            this.mode.textContent = boost ? '4× boost' : 'Flight speed';
+            this.mode.textContent = cruise ? (cruise > 0 ? 'Cruise' : 'Reverse cruise') : boost ? '4× boost' : 'Flight speed';
         }
         const { value, unit, light } = flightSpeed(speed, units);
         this.value.textContent = value;

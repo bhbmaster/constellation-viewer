@@ -96,6 +96,7 @@ export class Explore {
 
     open(feature) {
         this.close();
+        this.map.stopKeys();
         this.current = feature;
         this.buttons.get(feature)?.setAttribute('aria-expanded', 'true');
         this.title.textContent = feature.title ?? feature.label;

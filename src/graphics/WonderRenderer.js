@@ -3,6 +3,7 @@ import { BOX_VERTEX } from './nebulaShaders.js';
 import { JET, PAIR, PULSAR } from './wonderShaders.js';
 import { intoAxes } from './BodyRenderer.js';
 import { axesOf, boxOf } from './DeepSkyRenderer.js';
+import { pointDetail } from './sizes.js';
 import { LIGHT_YEAR } from '../utils/Units.js';
 import { add, dot, length, scale, smoothstep } from '../utils/Vector.js';
 
@@ -123,12 +124,15 @@ export class WonderRenderer {
         const isPulsar = look.form === 'pulsar';
         const pixels = radius / distance * common.u_focal * (isPulsar ? 8 : 1);
         const glow = isPulsar ? look.glow : look.tints[0];
-        if (pixels < SMALLEST * ratio) {
+        const { resolved, point } = pointDetail(pixels / ratio, SMALLEST, isPulsar ? 2.2 : 4, isPulsar ? 3.5 : 6);
+        let dot;
+        if (point) {
             const light = 1 - smoothstep(DOT_FROM * 0.4, DOT_FROM, distance);
-            return light > 0 ? [{ dot: { center, size: 1.8 + light, tint: scale(glow, 1.6 * light) } }] : [];
+            if (light > 0) dot = { center, size: 1.8 + light, tint: scale(glow, 1.6 * light * point) };
+            if (!resolved) return dot ? [{ dot }] : [];
         }
         const own = axesOfWonder(object).map(axis => intoAxes(axis, axes));
-        if (!isPulsar) return this.describePair({ look, radius, own, center, angle: angleOf(look, common.u_time), seed: object.ra }, common);
+        if (!isPulsar) return this.describePair({ look, radius, own, center, angle: angleOf(look, common.u_time), seed: object.ra, dot, resolved }, common);
         const box = this.findBox(center, radius * PULSAR_REACH, common);
         if (!box) return [];
         const [u_axisX, u_axisY, u_axisZ] = own;
@@ -137,16 +141,16 @@ export class WonderRenderer {
         const since = time % 13;
         const flare = look.flare * smoothstep(0, 0.6, since) * Math.exp(-since / 1.8);
         return [{
-            program: 'pulsar',
+            program: 'pulsar', dot,
             values: {
-                u_box: box, u_fade: 1, u_seed: object.ra, u_center: scale(center, 1 / radius), u_axisX, u_axisY, u_axisZ,
+                u_box: box, u_fade: resolved, u_seed: object.ra, u_center: scale(center, 1 / radius), u_axisX, u_axisY, u_axisZ,
                 u_spin: (look.pace * time) % (2 * Math.PI), u_tilt: look.tilt, u_ring: look.ring, u_beam: look.beam, u_flare: flare, u_tint: look.tint, u_glow: look.glow
             }
         }];
     }
 
     /** Two stars. center: of their orbits, or of the first one when `isFixed` */
-    describePair({ look, radius, own, center, angle, seed, isFixed = false }, common) {
+    describePair({ look, radius, own, center, angle, seed, isFixed = false, dot, resolved = 1 }, common) {
         const [x, y] = own;
         const { mass } = look;
         // Both circle around the center of their mass
@@ -156,9 +160,9 @@ export class WonderRenderer {
         const between = mass ? balancePoint(mass) : 1;
         const near = length(first) / radius;
         return [{
-            program: 'pair',
+            program: 'pair', dot,
             values: {
-                u_box: box, u_fade: 1, u_seed: seed, u_center: scale(first, 1 / radius), u_axisX: x, u_axisY: y, u_axisZ: own[2],
+                u_box: box, u_fade: resolved, u_seed: seed, u_center: scale(first, 1 / radius), u_axisX: x, u_axisY: y, u_axisZ: own[2],
                 u_angle: angle, u_share: mass, u_edge: mass ? [potential(between, mass) * 1.001 / look.fill, between] : [SPINNER * 1.004, between],
                 u_first: look.stars[0], u_second: look.stars[1], u_sizes: [look.sizes[0], look.sizes[1] || 1 - between],
                 u_tintA: look.tints[0], u_tintB: look.tints[1], u_gasTint: look.gas, u_disk: look.disk, u_stream: look.stream,
