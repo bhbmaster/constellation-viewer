@@ -8,6 +8,8 @@
     <title>Interactive Star Map & Constellation Viewer</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="app-icon-192.png">
 </head>
 <body>
     <!-- Tint the display after compositing. Picture exports keep the original colors. -->
@@ -22,6 +24,25 @@
     <canvas id="skyCanvas" aria-hidden="true"></canvas>
     <canvas id="starCanvas" aria-label="Star map"></canvas>
 
+    <nav id="skyDock" aria-label="Navigation" hidden>
+        <button id="discoverButton" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" title="Discover (⌘K or Ctrl+K)">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16.7 6.7 14 14l-7.3 3.3L10 10Z"/></svg>Discover
+        </button>
+        <button id="historyBack" title="Previous view" aria-label="Previous view" disabled><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button id="historyNext" title="Next view" aria-label="Next view" disabled><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="hideUi" title="Hide controls (H)" aria-label="Hide controls" aria-keyshortcuts="H">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m3 3 18 18M5.6 6.8A16 16 0 0 0 2 12s3.5 7 10 7q2.5 0 4.5-1.2M9.3 5.4Q10.6 5 12 5c6.5 0 10 7 10 7q-1 2-2.4 3.4M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        </button>
+        <button id="fullscreenToggle" title="Enter fullscreen" aria-label="Enter fullscreen" aria-pressed="false">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+                <path class="expand" d="M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6"/>
+                <path class="contract" d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/>
+            </svg>
+        </button>
+    </nav>
+    <button id="showUi" title="Show controls (H)" aria-label="Show controls" aria-keyshortcuts="H">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
     <details class="panel controls" open>
         <summary>Find &amp; fly
             <button id="settingsButton" aria-label="Settings" aria-haspopup="dialog" title="Settings (,)">
@@ -75,6 +96,23 @@
                     <label><input type="checkbox" id="showEffects" checked> Animated effects</label>
                 </section>
                 <section>
+                    <h3>Flight</h3>
+                    <label class="field">Speed units
+                        <select id="speedUnits">
+                            <option value="metric">Metric · km/h, km/s</option>
+                            <option value="imperial">Imperial · mph, mi/s</option>
+                        </select>
+                    </label>
+                    <label class="field">Speed display
+                        <select id="speedDisplay">
+                            <option value="hud">Over the sky</option>
+                            <option value="panel">Info panel</option>
+                            <option value="off">Off</option>
+                        </select>
+                    </label>
+                    <p class="speed-guide">At high speeds, the display switches to astronomical units or light-years per second.</p>
+                </section>
+                <section>
                     <h3>Time &amp; navigation</h3>
                     <label class="field">Time zone
                         <select id="timezoneSelect">
@@ -120,6 +158,25 @@
                     <label><input type="checkbox" id="showOrbits" checked> Orbits</label>
                     <label><input type="checkbox" id="showHorizon"> Horizon at home base</label>
                     <button id="resetLayers">Reset sky layers</button>
+                </section>
+                <section id="weatherSettings">
+                    <h3>Earth in 3D</h3>
+                    <label><input type="checkbox" id="forecastClouds"> Use current cloud forecast</label>
+                    <p id="cloudStatus" role="status"></p>
+                    <button id="openWeather">Earth weather</button>
+                </section>
+                <section>
+                    <h3>Appearance</h3>
+                    <label class="field">Interface theme
+                        <select id="skyTheme">
+                            <option value="midnight">Midnight blue</option>
+                            <option value="aurora">Aurora green</option>
+                            <option value="nebula">Violet nebula</option>
+                            <option value="ember">Amber dusk</option>
+                        </select>
+                    </label>
+                    <label><input type="checkbox" id="minimalHud"> Minimal controls</label>
+                    <button id="settingsImmersive">Immersive mode</button>
                 </section>
             </div>
         </div>
@@ -255,13 +312,18 @@
         </div>
     </div>
 
-    <div id="flightPad" aria-label="Flight controls">
-        <button data-move="rollLeft" aria-label="Roll left">⟲</button>
-        <button data-move="forward" aria-label="Forward">▲</button>
-        <button data-move="rollRight" aria-label="Roll right">⟳</button>
-        <button data-move="left" aria-label="Left">◀</button>
-        <button data-move="back" aria-label="Back">▼</button>
-        <button data-move="right" aria-label="Right">▶</button>
+    <div id="flightHud" role="group" aria-label="Flight speed" hidden>
+        <div class="speed-caption"><span id="flightMode">Flight speed</span></div>
+        <div class="speed-reading"><strong id="flightValue"></strong> <span id="flightUnit"></span></div>
+        <div id="lightMultiple"></div>
+    </div>
+    <div id="flightPad" role="group" aria-label="Flight controls">
+        <button data-move="rollLeft" aria-label="Roll left"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 6"/></svg></button>
+        <button data-move="forward" aria-label="Forward"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m4 16 8-9 8 9"/></svg></button>
+        <button data-move="rollRight" aria-label="Roll right"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 6"/></svg></button>
+        <button data-move="left" aria-label="Left"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m16 4-9 8 9 8"/></svg></button>
+        <button data-move="back" aria-label="Back"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m4 8 8 9 8-9"/></svg></button>
+        <button data-move="right" aria-label="Right"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m8 4 9 8-9 8"/></svg></button>
         <button data-move="up" aria-label="Rise">Up</button>
         <button data-move="boost" aria-label="Four times faster" aria-pressed="false">4×</button>
         <button data-move="down" aria-label="Sink">Down</button>
@@ -297,6 +359,8 @@
                         <div><dt><kbd>I</kbd></dt><dd>Open Details for the selected object</dd></div>
                         <div><dt><kbd>L</kbd></dt><dd>Toggle red night mode</dd></div>
                         <div><dt><kbd>H</kbd></dt><dd>Hide all panels, or bring them back</dd></div>
+                        <div><dt><kbd>⌘ K</kbd> / <kbd>Ctrl K</kbd></dt><dd>Search Discover for tools, games or objects</dd></div>
+                        <div><dt><kbd>[</kbd> / <kbd>]</kbd></dt><dd>Previous and next destination</dd></div>
                         <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or stop following</dd></div>
                         <div><dt><kbd>?</kbd></dt><dd>Open or close this help</dd></div>
                     </dl>
@@ -380,7 +444,8 @@
                     <p>Take off from your home base and fly anywhere: past the Moon, through the rings of Saturn, or out of the Milky Way until all of it fits on your screen.</p>
                     <ul>
                         <li>Click or tap something twice, or pick it under <strong>Places to visit</strong>, to fly there.</li>
-                        <li>Your speed depends on what is near: slow at a moon, thousands of light years per second between galaxies. The panel at the top right shows it.</li>
+                        <li>You slow down near moons and can cross thousands of light-years per second between galaxies. The speed display appears while you fly. Choose metric or imperial units, move it to the info panel or turn it off in <strong>Settings → Flight</strong>.</li>
+                        <li>Use the corners icon to enter or leave fullscreen. The crossed-out eye hides the controls. Tap the sky or press <kbd>H</kbd> to bring them back.</li>
                         <li><kbd>G</kbd> or <strong>Back to the sky map</strong> brings you home.</li>
                     </ul>
                     <p class="try"><strong>Try this:</strong> search for "black hole", pick Sagittarius A* and turn on the sound.</p>
@@ -430,6 +495,7 @@
             <section id="helpGuide" class="help-page" role="tabpanel" aria-labelledby="helpTabGuide" tabindex="0" hidden>
                 <details open>
                     <summary>Things to try</summary>
+                    <p>Open <strong>Discover</strong> to see a constellation from the side, find light that left a star around your birthday, visit other solar systems or play today's challenge. Right-click an object or touch and hold it for shortcuts to measurements, notes and flights.</p>
                     <p>Select an object and open <strong>Details</strong> or press <kbd>I</kbd> for measurements, history and references. Try searching for <strong>HIP 32349</strong> or <strong>HD 62509</strong>. With WebGL 2, zoom to 4× or closer to select faint stars on the map.</p>
                     <p>Planet lists use Hipparcos matches from a snapshot of the NASA Exoplanet Archive. An empty list doesn’t rule out planets.</p>
                     <ul>
@@ -462,6 +528,8 @@
                 </details>
                 <details>
                     <summary>Satellites and the Space Station</summary>
+                    <p>Choose a satellite group, then search by name or NORAD number. <strong>Discover → Launch Live</strong> has SpaceX launch windows, a practice flight, and an experimental Starship tracker. Choose <strong>Track recent satellites</strong> to find objects from the last 30 days.</p>
+                    <p><strong>Discover → Earth weather</strong> shows predicted cloud cover. Choose <strong>View Earth now</strong> to see it in 3D. Turn off forecast downloads in <strong>Settings → Earth in 3D</strong>.</p>
                     <p><strong>Satellites</strong> tells where the Space Station, Tiangong and Hubble are, and when they next pass over your home base. Press <strong>Watch</strong> to see a pass in advance, with its path across the sky. <strong>Fly there</strong> takes you to the station.</p>
                     <ul>
                         <li><strong>For example:</strong> choose your city as home base, open Satellites and look for a pass that is "as bright as Venus". Go outside a few minutes earlier and look where it comes up. It is a bright, steady star that crosses the sky in about five minutes. A plane blinks, the station does not.</li>

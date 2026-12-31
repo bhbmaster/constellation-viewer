@@ -1,0 +1,257 @@
+/* Birthday stars, measurements and constellation depth */
+.stars-layout, .stars-figure {
+    display: grid;
+    gap: clamp(14px, 2vw, 24px);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    align-items: start;
+    margin: auto;
+    max-width: 960px;
+}
+
+.stars-figure {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(256px, 31%);
+}
+
+.stars-plot, .stars-card, .stars-form, .stars-results, .stars-target, .stars-example {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+
+.stars-card, .stars-example {
+    gap: 15px;
+    padding: clamp(14px, 2.6vw, 24px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(135deg, #578abd1e, #35326818);
+}
+
+.stars-card label {
+    display: grid;
+    gap: 6px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 0;
+}
+
+.stars-card label.stars-check {
+    display: flex;
+    align-items: center;
+}
+
+.stars-note, .stars-card small, .stars-match small {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.stars-card h3, .stars-results h3 {
+    margin: 0;
+    line-height: 1.25;
+    font-size: 18px;
+}
+
+.stars-row {
+    display: flex;
+    gap: 7px;
+}
+
+.stars-row > * {
+    flex: 1;
+}
+
+.stars-row input[type="text"] {
+    flex: 4;
+}
+
+:is(.stars-layout, .stars-figure, .stars-picking) :is(select, button, input:not([type="checkbox"])) {
+    min-width: 0;
+    min-height: 40px;
+    margin: 0;
+}
+
+:is(.stars-layout, .stars-figure) :is(select, input:not([type="checkbox"])) {
+    width: 100%;
+    accent-color: var(--accent);
+    font-weight: 500;
+}
+
+.stars-depth {
+    display: block;
+    width: 100%;
+    height: clamp(280px, 61vh, 640px);
+    height: clamp(280px, 61dvh, 640px);
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: radial-gradient(ellipse at 47% 30%, #122247, #040818 78%);
+    touch-action: none;
+    cursor: grab;
+}
+
+.stars-depth:active { cursor: grabbing; }
+
+.stars-card [role="status"] {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.stars-match {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) auto;
+    align-items: center;
+    padding: 12px;
+    gap: 6px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.stars-match:first-of-type {
+    background: linear-gradient(110deg, #23446e, #1b2855);
+    border-color: #7dcdff94;
+}
+
+.stars-match span + span { text-align: right; color: var(--accent); }
+.stars-match small { display: block; margin-top: 3px; font-size: 12px; }
+
+.stars-example {
+    text-align: center;
+    background: radial-gradient(ellipse at 84% 35%, #32387555, #060d21);
+}
+
+.stars-example p { max-width: 40ch; margin-inline: auto; }
+.stars-example button { justify-self: center; padding-inline: 18px; color: var(--accent); }
+
+.stars-rays {
+    position: relative;
+    height: clamp(116px, 20vh, 180px);
+    overflow: hidden;
+    background: radial-gradient(circle at 20% 40%, #fff3 1px, transparent 1.5px) 0 0 / 63px 37px,
+        radial-gradient(circle at 60% 10%, #fff4 0.6px, transparent 1.2px) 0 0 / 43px 57px;
+}
+
+.stars-rays::before, .stars-rays::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin-top: -23px;
+    border-radius: 50%;
+}
+
+.stars-rays::before {
+    left: 7%;
+    background: radial-gradient(circle at 46% 44%, #fff, #fff6c3 60%, #ffa846);
+    box-shadow: 0 0 16px #ffe2a7, 0 0 56px #ff8c36c9;
+}
+
+.stars-rays::after {
+    right: 7%;
+    background: radial-gradient(circle at 30% 60%, #70d3ffc9, transparent 42%), #2967ad;
+    box-shadow: inset -21px -3px 10px #070e25, inset 3px 0 5px #91f8ff, 0 0 15px #4d8cfd8a;
+}
+
+.stars-rays i {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 38%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #ffda7d, #fff);
+    box-shadow: 0 0 8px #f6c77f;
+}
+
+.stars-rays i:first-child { width: 20%; margin-top: -15px; }
+.stars-rays i:last-child { width: 27%; margin-top: 15px; }
+
+.stars-target {
+    border-block-start: 1px solid var(--line);
+    padding-top: 13px;
+    gap: 5px;
+}
+
+.stars-target strong { color: #7ddfff; font-size: 17px; }
+.stars-target + .stars-target strong { color: #ffcf99; }
+.stars-target .stars-row { margin-top: 6px; }
+
+.stars-options {
+    max-height: 170px;
+    overflow-y: auto;
+    display: grid;
+    gap: 6px;
+    scrollbar-width: thin;
+}
+
+.stars-options:empty { display: none; }
+.stars-options button { text-align: left; }
+
+.stars-arc {
+    display: block;
+    margin: auto;
+    width: min(100%, 344px);
+    font-size: 12px;
+}
+
+.stars-data {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    font-variant-numeric: tabular-nums;
+}
+
+.stars-data > * {
+    padding-block: 10px;
+    border-top: 1px solid var(--line);
+}
+
+.stars-data dd {
+    text-align: right;
+    color: var(--accent);
+    margin-left: 8px;
+    font-weight: 650;
+}
+
+.stars-picking {
+    position: fixed;
+    z-index: 2010;
+    top: max(var(--top), 10vh);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    width: max-content;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 7px 9px 7px 16px;
+    border-radius: 14px;
+    background: #101a35;
+    border: 1px solid #79d3ffab;
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: 0 10px 42px #0009;
+}
+
+@media (max-width: 700px) {
+    .stars-layout, .stars-figure { grid-template-columns: minmax(0, 1fr); }
+    .stars-depth { height: clamp(220px, 42vh, 435px); height: clamp(220px, 42dvh, 435px); }
+    .stars-picking { top: max(var(--top), 19vh); }
+    .stars-card, .stars-example { gap: 11px; }
+    .stars-match { padding: 9px; }
+    .stars-arc { max-width: 224px; }
+    .stars-plot .stars-row button { padding-inline: 4px; }
+}
+@media (pointer: coarse) {
+    :is(.stars-layout, .stars-figure) :is(select, input) { font-size: 16px; }
+}
+
+@media (max-height: 500px) and (min-width: 701px) {
+    .stars-depth { height: clamp(185px, 100dvh - 204px, 280px); }
+}

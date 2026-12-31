@@ -1,0 +1,15 @@
+#cloudStatus {margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.45}
+.weather-view {margin:0 auto;width:min(100%,960px);line-height:1.5}
+.weather-view p {font-size:14px;line-height:1.5;color:var(--muted);margin:8px 0}
+.weather-head, .weather-actions {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 14px}
+.weather-head h3, .weather-actions label {margin:0 auto 0 0}
+.weather-head strong {color:var(--accent);font-size:14px}
+.weather-map {position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#10182c;aspect-ratio:2}
+.weather-map img, .weather-map canvas {position:absolute;inset:0;width:100%;height:100%}
+.weather-map img {filter:brightness(0.66) saturate(0.86)}
+.weather-actions label {display:flex;gap:6px;align-items:center;min-height:40px;cursor:pointer}
+.weather-actions button {min-height:40px}
+@media (max-width:480px){
+    .weather-head {gap:3px}
+    .weather-actions button {flex:1 1 auto}
+}

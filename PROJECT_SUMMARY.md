@@ -1,4 +1,4 @@
-> This describes version 2.0 as it was released in September 2025. See [CHANGELOG.md](CHANGELOG.md) for what changed since.
+> This summary describes version 2.0 as released in September 2025. For the current viewer, see the [player guide](README.md), [Discover field guide](docs/field-guide.md), [architecture and hosting notes](docs/architecture.md) and [changelog](CHANGELOG.md).
 
 # 🌟 Constellation Viewer v2.0 - Project Summary
 

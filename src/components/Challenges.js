@@ -258,6 +258,7 @@ export class Challenges {
         this.isPlaying = false;
         map.arsenal.armed = false;
         const stars = challenge.rocks && this.lives <= 0 ? 0 : starsFor(challenge, this.points);
+        if (stars === 3) map.discover?.achieve('challenge-' + challenge.id, challenge.title + ' · Three stars');
         const best = this.results[challenge.id] ?? 0;
         const isRecord = this.points > best;
         if (isRecord && (stars || !challenge.rocks)) {

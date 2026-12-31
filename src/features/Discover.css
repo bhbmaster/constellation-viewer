@@ -1,0 +1,295 @@
+/* The sky itself retains its scientific colors when the interface changes. */
+:root[data-theme] {
+    --dock-color: #416ed7;
+    --dock-end: #5941a2;
+    --midnight: #121e37;
+    --floor: #070e20;
+    --card: #1e3050;
+}
+:root[data-theme="aurora"] {
+    --accent: #84f5cd;
+    --muted: #aacfc6;
+    --line: #91d8c041;
+    --glass: #072622e8;
+    --midnight: #10332f;
+    --floor: #041411;
+    --card: #194340;
+    --dock-color: #0b7169;
+    --dock-end: #23658b;
+}
+:root[data-theme="nebula"] {
+    --accent: #f7bfff;
+    --muted: #cdbee7;
+    --line: #e2a4ff45;
+    --glass: #211332ed;
+    --midnight: #331b4a;
+    --floor: #10091b;
+    --card: #45295f;
+    --dock-color: #7945b2;
+    --dock-end: #a2347b;
+}
+:root[data-theme="ember"] {
+    --accent: #ffd399;
+    --muted: #dfc3ac;
+    --line: #ffa77154;
+    --glass: #2d1915e8;
+    --midnight: #40231c;
+    --floor: #150e0c;
+    --card: #522e21;
+    --dock-color: #9c471e;
+    --dock-end: #8e3055;
+}
+:root[data-theme] :is(#settings,#profile) {
+    background: linear-gradient(135deg, var(--midnight),var(--floor));
+}
+:root[data-theme] :is(#moreTime,#settingsButton,.explore .icon,#settings h3,#liveStatus) {color:var(--accent)}
+:root[data-theme] #playPause { background:var(--accent) }
+:root[data-theme] :is(#detailsButton,.main-button,#discoverButton) {
+    background: linear-gradient(118deg,var(--dock-color),var(--dock-end));
+    color:#fff;
+    border-color: #dadfff4a;
+}
+:root[data-theme] :is(#detailsButton,.main-button,#discoverButton):hover { filter:brightness(1.14) }
+#skyDock {
+    display:flex;
+    width:240px;
+    gap:4px;
+    position:fixed;
+    left:var(--left); top:var(--top);
+    z-index:111;
+}
+#skyDock button, #showUi {
+    background:var(--glass);
+    padding:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:37px;
+    height:40px;
+    gap:6px;
+    border-radius:12px;
+    color:var(--accent);
+    -webkit-backdrop-filter:blur(12px);
+    backdrop-filter:blur(12px);
+}
+#skyDock #discoverButton {flex:1;font-size:13px;font-weight:650;gap:4px}
+#skyDock :is(#historyBack,#historyNext) {width:30px;border-radius:11px 0 0 11px}
+#skyDock #historyNext {margin-left:-5px;border-radius:0 11px 11px 0}
+#skyDock :is(#hideUi,#fullscreenToggle) .icon, #showUi .icon {width:20px;height:20px}
+#fullscreenToggle[aria-pressed=false] .contract,
+#fullscreenToggle[aria-pressed=true] .expand { display:none }
+#skyDock #fullscreenToggle[aria-pressed=true] {border-color:var(--accent)}
+#skyDock button:disabled {opacity:1; color:#a4b2cd80}
+#showUi {
+    position:fixed;
+    top:var(--top);
+    left:var(--left);
+    z-index:111;
+    width:44px;
+    height:44px;
+    animation:fade-restore .5s 2.8s forwards;
+}
+@keyframes fade-restore { to { opacity:0 } }
+body:not(.no-panels) #showUi, .cinema-playing #showUi {display:none}
+#showUi:focus-visible, #showUi:active {animation:none}
+@media (hover:hover) {
+    #skyDock button:enabled:hover, #showUi:hover {border-color:var(--accent);color:#fff}
+    #showUi:hover {animation:none}
+}
+#skyDock:not([hidden]) ~ .controls {
+    top: calc(var(--top) + 48px);
+    max-height: calc(100dvh - 130px);
+}
+#skyDock:not([hidden]) ~ .weapons { max-height: calc(100dvh - 130px) }
+body:is(.no-panels,.has-player,.has-sheet,.cinema-playing) #skyDock {display:none}
+body.minimal-hud:not(.has-player) :is(.weapons,.controls,.explore,.time-controls,.legend,.help-pill) {display:none}
+body.minimal-hud:not(.has-player) :is(#mouseCoords,#followingObject,#bearing,#currentDateTime,#liveStatus) {display:none}
+body.minimal-hud:not(.has-player) .info-panel:has(#selectedObject:empty):has(#notice:empty):has(#fps[hidden]):has(#spaceStatus:empty) { display:none }
+body.minimal-hud:not(.has-player) #selectedObject {margin:0;padding:0;border:none}
+body.minimal-hud #flightPad {bottom:var(--bottom)!important}
+body.minimal-hud.has-sheet .sheet {bottom:var(--bottom);max-height:calc(100dvh - var(--top) - var(--bottom) - 8px)}
+.profile-tools {display:flex; flex-wrap:wrap; gap:6px;margin:0 0 14px}
+.profile-tools button {color:var(--accent);font-size:13px;font-weight:600}
+.sky-toast {
+    width:max-content;
+    max-width:min(90vw,420px);
+    background:var(--midnight);
+    border:1px solid var(--line);
+    position:fixed;
+    left:50%; top: max(12px,env(safe-area-inset-top));
+    transform:translateX(-50%);
+    z-index:2000;
+    padding:10px 16px;
+    border-radius:14px;
+    box-shadow:0 6px 25px #0008;
+    text-align:center;
+    color:var(--accent);
+    pointer-events:none;
+}
+#discovery .sky-toast {top:auto;bottom:max(16px,env(safe-area-inset-bottom))}
+.no-panels > .sky-toast {max-width:min(420px, 100vw - 2 * (var(--left) + 50px))}
+dialog.sky-menu {
+    position:fixed; margin:0; padding:6px;
+    width:min(235px,92vw);
+    max-height:calc(100dvh - 22px);
+    overflow:auto;
+    overscroll-behavior:contain;
+    border:1px solid var(--line);
+    background:var(--midnight);
+    color:var(--text);
+    border-radius:16px;
+    box-shadow:0 10px 40px #0009;
+}
+.sky-menu::backdrop {background:#0003}
+.sky-menu strong {display:block; padding:6px 9px; color:var(--accent)}
+.sky-menu button {display:block; border-color:transparent; padding:7px 9px; background:transparent;text-align:left;width:100%}
+.sky-menu button:is(:hover,:focus-visible) {background:var(--card)}
+#discovery {
+    --gutter: max(16px, var(--left), var(--right));
+    margin:auto;
+    width:min(1160px,100vw - 2 * var(--gutter));
+    height:min(900px,100dvh - 2 * max(20px,var(--top),var(--bottom)));
+    max-width:none;max-height:none;
+    border:1px solid var(--line);
+    border-radius:22px;
+    background:radial-gradient(ellipse at 0 0,var(--midnight),transparent 82%),var(--floor);
+    color:var(--text);
+    box-shadow:0 20px 70px #0009;
+    padding:0;
+    overflow:hidden;
+    color-scheme:dark;
+}
+#discovery[open] {display:flex;flex-direction:column}
+#discovery::backdrop {background:rgba(0,3,16,.7)}
+.discovery-bar {
+    display:flex;align-items:center;gap:14px;
+    border-bottom:1px solid var(--line);
+    flex:none; padding:12px 18px;
+}
+.discovery-bar h2 {margin:0;line-height:1.18;font-size:21px;letter-spacing:-.02em; overflow-wrap:anywhere}
+.discovery-bar .close {margin-left:auto; min-width:36px;min-height:36px}
+.discovery-back {flex:none;color:var(--accent);font-weight:600}
+.feature-body {
+    height:100%; width:100%; flex:1 1 0; min-height:0;min-width:0;
+    overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+    padding:16px;
+}
+.feature-body a {color:var(--accent)}
+.feature-body :is(select,textarea,input:not([type=checkbox],[type=range],[type=radio])) {
+    background-color:#0206147d;color:var(--text);border:1px solid var(--line);
+    font:inherit;max-width:100%;padding:7px 9px;border-radius:9px;min-width:0;
+}
+.feature-body input {accent-color:var(--accent)}
+.feature-body .main-button {width:auto;margin:0;padding:7px 13px}
+.discovery-home {display:flex; flex-direction:column; gap:18px;padding:18px 22px 0;overflow:hidden}
+.discovery-filter {display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.discovery-filter input[type=search] {flex:1 1 275px;min-height:42px;padding-inline:14px;background:var(--floor);border-radius:12px}
+.discover-groups {display:flex;gap:3px;overflow:auto; scrollbar-width:none}
+.discover-groups button {border-color:transparent;background:transparent;color:var(--muted);font-weight:550}
+.discover-groups button[aria-pressed=true] {background:var(--card);color:var(--accent);border-color:var(--line)}
+.discovery-results {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 5px 30px;margin:0 -5px;scrollbar-width:thin}
+.discovery-results h3 {font-size:15px;margin:18px 0 10px}
+.discovery-results h3:first-child {margin-top:0}
+.discovery-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.discovery-grid .discover-card {
+    text-align:left; position:relative;display:flex;align-items:flex-start;gap:12px;
+    overflow:hidden;isolation:isolate;
+    border-radius:15px;
+    padding:16px;line-height:1.35;
+    background:#92baff0b;
+    transition:border-color .18s,background-color .18s;
+}
+.discover-card .icon {flex:none;color:var(--tint,var(--accent));margin-top:2px}
+.discover-card[data-group=Explore] {--tint:#9cd8ff}
+.discover-card[data-group=Fly] {--tint:#7debdc}
+.discover-card[data-group=Play] {--tint:#ffcf86}
+.discover-card[data-group=Observe] {--tint:#dcbdff}
+.discover-card strong {display:block;font-size:15px;letter-spacing:-.01em}
+.discover-card small {display:block;color:var(--muted);font-size:13px;margin-top:5px}
+.discovery-grid .featured {
+    min-height:186px; align-items:flex-end; padding:18px;
+    background:radial-gradient(ellipse at 80% 30%,#2a567e,#112341 46%,#090f24);
+}
+.discovery-grid .featured strong {font-size:19px;color:white}
+.discovery-grid .featured small {color:#d7e4ff;max-width:32ch}
+.discovery-grid .featured .icon {display:none}
+.featured:before,.featured:after {content:"";position:absolute;pointer-events:none;z-index:-1}
+.featured:before {
+    inset:0;
+    background:radial-gradient(circle at 18% 36%,#e3fffcc9 0.5px,transparent 1px) 0 0/79px 33px,
+        radial-gradient(circle at 57% 57%,#e3fffca3 1px,transparent 1.5px) 0 0/134px 75px;
+    mask-image:linear-gradient(#000,transparent 95%);
+}
+.featured[data-tool=worlds]:after {
+    height:145px; width:145px;right:5%;top:-22px;
+    border-radius:50%;box-shadow:-6px 4px 30px #60d6ff70,inset 4px 2px 5px #beffffa8;
+    background: radial-gradient(circle at 95% 84%,#0e1934 32%,#0c1638c9 57%,transparent 80%),
+        repeating-linear-gradient(160deg,#5388aa,#7bbbc4 9%,#5688bb 15%,#93d6da 20%,#5f80b3 25%);
+}
+.discovery-grid [data-tool=depth].featured {background:radial-gradient(ellipse at 45% 15%,#58437d,#251d44 60%,#12162c)}
+.featured[data-tool=depth]:after {
+    inset:6px 10% auto;height:91px;
+    filter:drop-shadow(0 0 6px #d4afff);
+    background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 96'%3E%3Cpath stroke='%23b6bcff' fill='none' d='M12 51 53 26 95 46 147 34 172 64 226 77 247 29 147 34'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='12' cy='51' r='3'/%3E%3Ccircle cx='53' cy='26' r='4'/%3E%3Ccircle cx='95' cy='46' r='3'/%3E%3Ccircle cx='147' cy='34' r='4'/%3E%3Ccircle cx='172' cy='64' r='3'/%3E%3Ccircle cx='226' cy='77' r='3'/%3E%3Ccircle cx='247' cy='29' r='4'/%3E%3C/g%3E%3C/svg%3E");
+}
+.discovery-grid [data-tool=daily].featured {background:radial-gradient(ellipse at 70% 47%,#a94d55,#442139 60%,#1c142e)}
+.featured[data-tool=daily]:after {
+    top:18%;right:-5%;width:88%;height:150%;border-radius:50%;
+    background:linear-gradient(160deg,#cc684d,#371b34 25%,#201930 45%);
+    box-shadow:0 -2px 3px #ffe6a7,0 -4px 23px #ff973d,0 -50px 100px #e67d3745;
+}
+.discovery-grid button.discover-card:is(:hover,:focus-visible,.highlight) {border-color:var(--accent);background-color:var(--card)}
+.award-list {max-width:655px;margin:auto}
+.award-list>div {display:flex;align-items:center;gap:14px;padding:16px;border-bottom:1px solid var(--line)}
+.award-list .icon {color:#ffd085}
+.award-list small {margin-left:auto;color:var(--muted)}
+@media(max-width:900px) {
+    .discovery-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .discovery-filter {gap:8px}
+    .discover-groups {flex:1 0 100%}
+    .discover-groups button {flex:1}
+    .discovery-grid:has(.featured) {display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin; padding-bottom:5px}
+    .discovery-grid .featured {flex:none;width:min(78vw,310px);scroll-snap-align:start}
+}
+@media(pointer:coarse) {
+    #skyDock button {width:44px;height:44px}
+    #skyDock :is(#historyBack,#historyNext) {width:40px}
+    #skyDock #discoverButton .icon {display:none}
+}
+@media(max-width:768px),(max-height:500px) {
+    #skyDock {width:158px}
+    #skyDock button {width:44px}
+    #skyDock #discoverButton .icon {display:none}
+    #skyDock #historyBack,#skyDock #historyNext {display:none}
+    #skyDock:not([hidden]) ~ .controls {top:calc(var(--top) + 46px);max-height:calc(100dvh - var(--top) - var(--bottom) - 46px)}
+    #skyDock:not([hidden]) ~ .weapons {top:calc(var(--top) + 46px + var(--row))}
+    #skyDock:not([hidden]) ~ .legend,#skyDock:not([hidden]) ~ .help-pill {top:calc(var(--top) + 46px + 2 * var(--row))}
+    #discovery {width:100%;height:100dvh;border:none;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+    .discovery-bar {padding:8px 12px;gap:10px}
+    .discovery-bar h2 {font-size:18px}
+    .discovery-home {padding:10px 12px 0;gap:10px}
+    .feature-body :is(input[type=text], input[type=search], textarea, select) {font-size:16px}
+    .discover-groups button {font-size:13px;padding:5px 7px}
+    .discovery-grid .discover-card {padding:12px;gap:9px}
+    .discovery-grid .featured {min-height:167px}
+}
+@media(max-width:768px) and (min-height:501px) {
+    #skyDock:not([hidden]) ~ .controls[open] {max-height:calc(100dvh - var(--top) - var(--bottom) - 54px - var(--time-height,120px))}
+    #skyDock:not([hidden]) ~ .weapons[open] {max-height:calc(100dvh - var(--top) - var(--bottom) - 54px - var(--row) - var(--time-height,120px))}
+    #skyDock:not([hidden]) ~ .legend[open] {top:calc(var(--top) + 46px + 3 * var(--row));max-height:calc(100dvh - var(--top) - var(--bottom) - 54px - 3 * var(--row) - var(--time-height,120px))}
+}
+@media(max-height:500px) {
+    #skyDock:not([hidden]) ~ .legend[open],#skyDock:not([hidden]) ~ .weapons[open] {top:calc(var(--top) + 46px);max-height:calc(100dvh - var(--top) - var(--bottom) - 46px)}
+    .discovery-filter {flex-wrap:nowrap}
+    .discover-groups {flex:0 1 auto}
+    .discovery-filter input[type=search] {flex:1 1 120px;min-width:90px}
+}
+@media(max-width:555px) {
+    .discovery-grid {grid-template-columns:minmax(0,1fr);gap:7px}
+    .discovery-grid .featured {padding:14px}
+    .discover-groups {gap:0}
+    .discover-groups button {font-size:12px;padding:5px}
+}
+@media(max-width:369px) {
+    .discover-groups button {font-size:11px;padding:4px}
+}

@@ -172,6 +172,7 @@ uniform float u_scale, u_time;
 uniform vec3 u_center, u_east, u_north;
 uniform vec4 u_meteor; // start and end in pixels from the middle
 uniform float u_meteorAge;
+uniform float u_skyglow;
 void main() {
     vec2 pixel = (v_uv - 0.5) * u_resolution;
     vec2 q = pixel / u_scale;
@@ -187,6 +188,9 @@ void main() {
     float detail = smoothstep(2000.0, 8000.0, u_scale);
     if (detail > 0.0) sky *= mix(1.0, 0.55 + 0.9 * fbm(d * 160.0, 4), detail);
     sky = sky * light + rimOfVoid * vec3(0.05, 0.022, 0.12);
+    // Scattered light lifts the black level and washes out the Milky Way.
+    vec3 haze = mix(vec3(0.025, 0.024, 0.047), vec3(0.097, 0.057, 0.041), smoothstep(0.1, 1.0, r));
+    sky = sky * sq(1.0 - u_skyglow) + haze * u_skyglow;
     // Glass sphere shading
     float rim = smoothstep(0.72, 1.0, r) * inside;
     sky *= 1.0 - 0.45 * rim;
@@ -238,6 +242,7 @@ layout(location = 2) in vec4 a_motion; // change of direction per year, and 1 / 
 uniform float u_years;
 uniform vec3 u_camera; // parsecs from the Sun
 uniform float u_time, u_ratio, u_zoom, u_twinkle;
+${inSpace ? '' : 'uniform float u_limit;'}
 out vec3 v_color;
 out float v_radius, v_core, v_spikes;
 vec3 temperature(float bv) {
@@ -260,6 +265,7 @@ void main() {
     vec3 d = a_direction + a_motion.xyz * u_years;
     float mag0 = a_light.x;
     float past = 1.0, rim;
+${inSpace ? '' : 'if (mag0 > u_limit) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }'}
     if (u_twistCount > 0) d = twisted(d / a_motion.w) * a_motion.w;
     if (u_voidCount > 0) {
         vec3 seen = d / a_motion.w - u_eye;

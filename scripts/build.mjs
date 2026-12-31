@@ -7,7 +7,7 @@
 //     several round trips on a phone
 // Pictures in textures/ keep their address, because they hardly ever change and are large.
 import { execSync } from 'node:child_process';
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,7 +42,8 @@ await cp(src, dist, {
 });
 await copyFile(path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(dist, 'THIRD_PARTY_NOTICES.md'));
 
-const STAYS = ['index.html', 'textures', 'THIRD_PARTY_NOTICES.md'];
+// The worker, install manifest and icons belong at the Pages project root, even on a subpath.
+const STAYS = ['index.html', 'textures', 'THIRD_PARTY_NOTICES.md', 'sw.js', 'manifest.webmanifest', 'app-icon-192.png', 'app-icon-512.png'];
 await mkdir(path.join(dist, build));
 for (const entry of await readdir(dist)) {
     if (entry !== build && !STAYS.includes(entry)) await rename(path.join(dist, entry), path.join(dist, build, entry));
@@ -73,4 +74,24 @@ if (html.split(build).length !== 3 + preloads.split(build).length - 1 || !preloa
     throw new Error('index.html no longer matches what scripts/build.mjs expects');
 }
 await writeFile(page, html);
+
+// The optional download includes lazy modules and data as well as the preloaded scripts.
+// Package the matching page with its inventory so a deployment during a download
+// cannot mix two releases. Offline starts never need the online analytics script.
+const pack = { build, shell: html.replace(analytics, ''), core: [], hd: [], coreBytes: 0, hdBytes: 0 };
+pack.coreBytes = Buffer.byteLength(pack.shell);
+async function inventory(dir = '') {
+    for (const entry of await readdir(path.join(dist, dir), { withFileTypes: true })) {
+        const name = path.posix.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            await inventory(name);
+        } else if (entry.isFile() && name !== 'sw.js' && name !== 'index.html') {
+            const group = /^textures\/.*-(4096|8192)\.webp$/.test(name) ? 'hd' : 'core';
+            pack[group].push(name);
+            pack[group + 'Bytes'] += (await stat(path.join(dist, name))).size;
+        }
+    }
+}
+await inventory();
+await writeFile(path.join(dist, build, 'offline.json'), JSON.stringify(pack));
 console.log(`Built ${build} into dist/`);

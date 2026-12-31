@@ -87,15 +87,23 @@ export class Lookout {
             const start = edges.filter(({ time: at, rising }) => rising && at < top).at(-1)?.time;
             const end = edges.find(({ time: at, rising }) => !rising && at > top)?.time;
             if (!start || !end) continue; // it stays up for hours, so it does not pass
-            passes.push({ start: this.look(start), top: this.look(top), end: this.look(end), seen: this.findSeen(start, end) });
+            // Expired elements or a decaying orbit can look like a horizon
+            // crossing. A replay also needs a short lead-in and follow-through.
+            const first = this.look(start), peak = this.look(top), last = this.look(end);
+            if (!first || !peak || !last || !this.look(start - 2 * MINUTE) || !this.look(end + 2 * MINUTE)) continue;
+            passes.push({ start: first, top: peak, end: last, seen: this.findSeen(start, end) });
         }
         return passes;
     }
 
     findSeen(start, end) {
         const steps = Math.ceil((end - start) / 4000);
-        const spots = Array.from({ length: steps + 1 }, (_, i) => this.look(start + (end - start) * i / steps))
-            .filter(({ lit, sun }) => lit > 0.5 && sun < DARK);
+        const spots = [];
+        for (let i = 0; i <= steps; i++) {
+            const spot = this.look(start + (end - start) * i / steps);
+            if (!spot) return null;
+            if (spot.lit > 0.5 && spot.sun < DARK) spots.push(spot);
+        }
         if (spots.length < 8) return null;
         return {
             from: spots[0], to: spots.at(-1), top: spots.reduce((a, b) => (b.altitude > a.altitude ? b : a)),

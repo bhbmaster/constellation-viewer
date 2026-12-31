@@ -129,7 +129,10 @@ export class BodyRenderer {
         ]);
         while (shades.length < 4) shades.push([0, 0, 0, 0]);
 
-        Object.assign(uniforms, this.bindMaps(name, isSun && name !== 'Sun' ? 0 : pixels));
+        // At low altitude, features on the near side fill many more pixels than the
+        // radius at the center would suggest. Load finer ground and cloud maps there.
+        const detail = name === 'Earth' ? camera.u_focal / Math.max(0.1, distance / radius - 1) : pixels;
+        Object.assign(uniforms, this.bindMaps(name, isSun && name !== 'Sun' ? 0 : detail));
         this.sky.bindTexture(3, this.earthMap);
         this.sky.drawSprite(this.programs.sphere, { ...uniforms, u_extent: 1, u_earth: 3, 'u_shades[0]': shades.flat() });
 
@@ -145,10 +148,35 @@ export class BodyRenderer {
         gl.depthMask(true);
     }
 
+    /** The global weather field is linear, single-channel data, independent of the photos. */
+    setCloudCover(field) {
+        const { gl } = this.sky;
+        if (!field) {
+            if (this.weather) gl.deleteTexture(this.weather.texture);
+            this.weather = null;
+            return;
+        }
+        this.weather ??= { texture: gl.createTexture() };
+        this.sky.bindTexture(8, this.weather);
+        // A row need not be a multiple of four bytes.
+        const alignment = gl.getParameter(gl.UNPACK_ALIGNMENT);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        try {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, field.width, field.height, 0, gl.RED, gl.UNSIGNED_BYTE, field.data);
+        } finally {
+            gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
+        }
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
     /** Make the photo maps of a body available to the shaders */
     bindMaps(name, pixels) {
         const key = name.toLowerCase();
-        const uniforms = {};
+        const weather = name === 'Earth' && this.weather;
+        const uniforms = { u_weather: weather ? 8 : 3, u_hasWeather: weather ? 1 : 0 };
+        if (weather) this.sky.bindTexture(8, weather);
         const maps = { u_map: [key, 4], u_night: ['earth-night', 5], u_clouds: ['earth-clouds', 6], u_rings: ['saturn-ring', 7] };
         const strengths = { u_map: 'u_mapped', u_night: 'u_nightMapped', u_clouds: 'u_cloudMapped', u_rings: 'u_ringMapped' };
         for (const [uniform, [map, unit]] of Object.entries(maps)) {

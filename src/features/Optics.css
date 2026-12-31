@@ -1,0 +1,80 @@
+.optics {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 35%);
+    align-items: start;
+    gap: 20px;
+}
+.optics-view {
+    position: sticky;
+    top: 0;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: radial-gradient(ellipse at 50% 35%, #15284a 0%, #030812 66%);
+}
+.optics canvas {
+    display: block;
+    width: 100%;
+    height: clamp(260px, 62dvh, 660px);
+}
+.optics-caption {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    background: #101c32;
+    overflow-wrap: anywhere;
+}
+.optics-caption span, .optics-data strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+.optics-controls, .optics-field, .optics-inputs { display: grid; min-width: 0; gap: 12px; }
+.optics-field { color: var(--muted); font-size: 13px; gap: 5px; }
+.feature-body .optics .optics-field :is(input,select) {
+    color: var(--text);
+    min-width: 0;
+    width: 100%;
+    accent-color: var(--accent);
+    color-scheme: dark;
+    margin: 0;
+    height: 40px;
+}
+.feature-body .optics .optics-field :is(input[type="number"],select) {
+    font-size: 16px;
+    background: #8da6f812;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+}
+.optics-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.optics-inputs :has(input[type="range"]), .optics-data .optics-note { grid-column: 1 / -1; }
+.optics-inputs:empty { display: none; }
+.feature-body .optics .optics-field input:invalid { border-color: #ff987f; }
+.optics-controls button:disabled { opacity: 0.55; }
+.optics-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.optics-presets button { flex: 1; font-size: 12px; padding: 5px; white-space: nowrap; }
+.optics-data {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 12px 0;
+    border-block: 1px solid var(--line);
+    text-align: center;
+}
+.optics-data div { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.optics-data div + div { border-left: 1px solid var(--line); }
+.optics-controls .main-button { margin-top: 0; }
+.optics-note, .optics-data small { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.optics-note { font-size: 13px; }
+@media (max-width: 740px) and (orientation: portrait), (max-width: 550px) {
+    .optics { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .optics-view { z-index: 1; }
+    .optics canvas { height: clamp(155px, 34dvh, 320px); }
+    .optics-caption { padding: 7px 12px; font-size: 13px; }
+    .optics-controls :is(input, select, button) { scroll-margin-top: calc(clamp(155px, 34dvh, 320px) + 55px); }
+}
+@media (max-height: 500px) {
+    .optics canvas { height: max(130px, 100dvh - 168px); }
+    .optics-caption { padding: 6px 10px; font-size: 12px; }
+    .optics { gap: 10px; }
+}

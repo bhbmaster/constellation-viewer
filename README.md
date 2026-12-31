@@ -4,7 +4,7 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 
 **[Open it in your browser](https://bhbmaster.github.io/constellation-viewer)**. There is nothing to install, and it works on phones too.
 
-[How it works — game layout, architecture, hosting and analytics](docs/architecture.md)
+[Discover field guide](docs/field-guide.md) · [How it works — game layout, architecture, hosting and analytics](docs/architecture.md)
 
 ![The Milky Way seen from above, with the Sun marked in one of its arms](docs/images/milky-way.jpg)
 
@@ -14,6 +14,14 @@ A map of the night sky that you can leave. Look up from your own spot on Earth, 
 | ![Earth with the lights of Europe at dusk](docs/images/earth.jpg) | ![Io in front of Jupiter](docs/images/io.jpg) |
 
 ## What you can do
+
+### Discover
+
+Open **Discover** or press **⌘K** on Mac or **Ctrl+K** on Windows and Linux. Try **Birthday stars** to find light that left a star around a special date, rotate Orion in **3D constellations**, or build a planetary system and see how long its orbits last.
+
+The [field guide](docs/field-guide.md) walks through the observing tools, flights, games and physics experiments. It also explains which views use measured data, how to record a tour and what to save before going offline.
+
+![Discover shows a search box, activity categories, and shortcuts to Exoplanets, 3D constellations and the daily challenge](docs/images/discover.jpg)
 
 ### Read the sky
 
@@ -41,7 +49,7 @@ HIP and HD are numbers from the Hipparcos and Henry Draper catalogs. On the WebG
 
 The viewer loads star profiles on demand from the same site. Catalog measurements stay fixed when you move through time. Look for labels marking temperature estimates from color and radii calculated from luminosity and temperature. Dust and unresolved companions can affect both.
 
-Planet lists come from a snapshot of the NASA Exoplanet Archive. Only records with a matching HIP number appear. In a multiple-star system, a planet may orbit a companion.
+**Details** lists planets from the NASA Exoplanet Archive that match the selected star’s HIP number. In a multiple-star system, a planet may orbit a companion. Open **Discover → Exoplanets** to explore the larger collection, including systems without a HIP number.
 
 ### Settings
 
@@ -49,6 +57,8 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 - **Show FPS** counts the frames the sky draws each second. A still sky can read zero. The app draws fewer frames when only the stars are twinkling.
 - **Night mode** turns the screen dim red. Photos keep their original colors.
+- **Flight** lets you choose metric or imperial speed units and show speed over the sky, move it to the info panel or turn it off. The viewer remembers both preferences.
+- Under **Appearance**, pick a theme or select **Minimal controls**. Reopen Settings from **Discover** to restore the panels. **Immersive mode** hides all controls until you tap the sky or press **H**.
 - **Sky layers** lets you show or hide names, constellations, orbits, the horizon and more. Reset sky layers restores the defaults without changing sound or navigation.
 
 ### Plan a night outside
@@ -59,7 +69,11 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 ### Fly through space
 
-- Take off from your home base and move freely in every direction. Speed adapts to what is near: a few kilometers per second above a moon, thousands of light years per second between galaxies.
+Choose **Milky Way** under **Places to visit**. Once you arrive, hold **Shift + S** to pull away at 4× speed. On a phone, tap **4×**, then hold the down arrow in the middle of the flight pad. Watch the light trails turn as you steer.
+
+![The Milky Way during boosted flight, with speed in light-years per second and the full multiplier below](docs/images/flight-speed.jpg)
+
+- Take off from your home base and move freely in every direction. Speed adapts to what's nearby, from a few kilometers per second above a moon to thousands of light-years per second between galaxies.
 - Visit eight planets and 20 moons, wrapped in maps made from photos of space probes. Moons cast shadows on their planets, clouds cast shadows on Earth, and cities light up at night.
 - Get close to a black hole. Its gravity bends the light of everything behind it, so you see the far side of its disk above and below it, as in the film *Interstellar*.
 - Circle a nebula and fly right through it. Nebulae are clouds with real depth, lit by the young stars inside them, so each side looks different.
@@ -143,13 +157,17 @@ Sound is off until you turn it on. All of it is computed in the browser, there a
 
 ![The International Space Station above the clouds](docs/images/station.jpg)
 
-**Satellites** shows where the International Space Station, Tiangong and Hubble are right now. Fly there and circle around them, with solar wings that follow the Sun, sunrises every 90 minutes and Earth racing past below.
+**Discover → Launch Live** shows SpaceX launch windows in local time and links to webcasts when listed. Try **Practice flight** for a simulated ascent. During a Starship launch, choose **Starship tracker → Start monitoring**. The tracker marks fresh vehicle positions as live and labels old readings.
+
+**Discover → Earth weather** shows the current global cloud forecast. Choose **View Earth now** to see it in 3D. In **Settings → Earth in 3D**, you can switch back to the built-in clouds.
+
+**Satellites** has shortcuts to the International Space Station, Tiangong, Hubble, Aqua and Envisat. Fly there and circle around them with Earth racing past below.
 
 It also lists **when they pass over your home base** in the next ten days: at what time, how bright, and from where to where. Press *Watch* to see the whole pass in advance, or *Through a telescope* to follow the station up close.
 
 ![Thousands of Starlink satellites around Earth](docs/images/satellites.jpg)
 
-Show the 150 brightest satellites, more than 10,000 Starlinks, GPS, or the ring of TV satellites that stand still in the sky. Click one to see its name and orbit, or to fly there.
+Choose from 18 groups, including recent launches, weather satellites, Starlink, Amazon Leo, GPS and Galileo. Search within a group by name or NORAD number to follow one satellite. [See the field guide for launch, weather and satellite controls.](docs/field-guide.md#follow-a-launch)
 
 ### Point your phone at the sky
 
@@ -165,6 +183,8 @@ The public GitHub Pages site uses [Cloudflare Web Analytics](docs/architecture.m
 
 ## Getting around
 
+The **corners** button beside Discover enters or exits fullscreen. The **crossed-out eye** hides the controls, including the speed display. Tap the sky or press **H** to bring them back. On phones without browser fullscreen, the corners button hides the controls and suggests adding the viewer to your home screen.
+
 A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faster and Option (Alt) to go slower. On a phone, drag with one finger and pinch with two. Tap **Date** next to the play button to set the date and time. For individual steps from seconds to years, use the sky map with your phone upright.
 
 <img src="docs/images/phone.jpg" alt="The sky map, Saturn in flight and the star profile for Pollux on a phone" width="720">
@@ -177,6 +197,7 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | Option + drag or swipe, right button | | Look around |
 | Command + drag or swipe | Zoom (swipe) | Closer or farther |
 | Double-click | Follow an object, or zoom in | Fly to an object |
+| Right-click or touch and hold | Open shortcuts for the object or sky | Open shortcuts for the object or sky |
 | W A S D | Move the sky | Fly |
 | Arrow keys | Move the sky | Turn |
 | + and − | Zoom | Closer or farther |
@@ -184,6 +205,8 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 
 | Key | Action |
 | --- | --- |
+| ⌘K or Ctrl+K | Search Discover for tools, games or objects |
+| `[` and `]` | Previous and next destination |
 | G | Take off or land |
 | Z | Fly up close to the selected object |
 | Space | Play or pause time |
@@ -193,7 +216,7 @@ A mouse, a trackpad or the keyboard is enough on its own. Hold Shift to go faste
 | L | Toggle night mode |
 | M | Sound on or off |
 | N and B | Next and previous stop of a tour |
-| H | Hide all panels |
+| H | Hide or show the panels |
 | ? | Open or close Help |
 
 On Windows and Linux, use Control in place of Command. If a wheel moves the view when it should zoom, change **Scrolling** in Settings.
@@ -202,7 +225,7 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 
 ![The page about the game modes in the Help window](docs/images/help.jpg)
 
-**Help** has four pages: every key and gesture, the four game modes with a button to start each of them, a guide to all features with things to try, and who made this. Open it with the last button at the top, with ?, or next to the legend on a phone.
+Press **?** or choose **Discover → Help** for keys and gestures, game modes, things to try and credits. The [field guide](docs/field-guide.md) has step-by-step examples for the Discover tools.
 
 ## Things to try
 
@@ -218,7 +241,7 @@ On Windows and Linux, use Control in place of Command. If a wheel moves the view
 
 The star map uses Hipparcos positions, parallaxes and proper motions. It extrapolates motion in a straight line, so the distant future is approximate. Profiles use published distance estimates where available. A star’s position in flight can differ from the profile distance, especially when the parallax is uncertain or missing. The Moon, planets and their moons use orbits fitted to the Horizons system of NASA's Jet Propulsion Laboratory.
 
-Satellites follow orbits that [CelesTrak](https://celestrak.org) publishes, calculated with the standard SGP4 model. Your browser asks for them when you open the Satellites panel, and keeps them for some hours. They are good for a few weeks. The stations are models, close to the real ones in size and layout.
+The viewer estimates satellite positions from [CelesTrak](https://celestrak.org) orbital elements and caches each group for a few hours. Accuracy falls as the elements age. High orbits and unfamiliar spacecraft shapes are approximate.
 
 Some things are drawn for beauty. The map shows planets, galaxies and nebulae much larger than they look from Earth. The outside of the Milky Way, the smaller moons and places no probe has photographed come from formulas. So do neutron stars, close pairs of stars and jets: their sizes, distances and shapes follow measurements and models, but nobody has seen most of them up close. Fast ones turn in slow motion, because a pulsar that spins 716 times a second would only be a blur. The nebulae and clusters inside other galaxies are made up. Distances of many faint stars are only roughly known.
 
@@ -248,6 +271,7 @@ It is plain JavaScript with WebGL 2, without a framework or a bundler. The [API 
 | --- | --- |
 | `src/audio/` | The sound of space and of the weapons |
 | `src/components/` | The sky map, its panels and the solar system |
+| `src/features/` | Discover tools, games and simulations |
 | `src/utils/` | Astronomy, time, vectors and input |
 | `src/space/` | Flight, camera and weapons |
 | `src/graphics/` | Drawing with WebGL |

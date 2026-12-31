@@ -1,4 +1,5 @@
 import { ISS, ROCKET, TV, answer, csv } from './samples.js';
+import { $, addGraphics, closePage, openPage } from './page.js';
 import { MODELS, VALUES } from '../graphics/StationModels.js';
 import { SolarSystem } from '../components/SolarSystem.js';
 import { ObjectSearch } from '../components/ObjectSearch.js';
@@ -85,6 +86,44 @@ describe('satellites', () => {
         online.mockRestore();
     });
 
+    test('new named satellites travel on the visual download and do not duplicate their map dots', async () => {
+        const renamed = (name, id) => ISS.replace('ISS (ZARYA)', name).replace(',25544,', ',' + id + ',');
+        fetch.mockResolvedValue(answer(csv(ISS, renamed('AQUA', 27424), renamed('ENVISAT', 27386), ROCKET)));
+        await satellites.start();
+        expect(satellites.has('Envisat')).toBe(true);
+        expect(satellites.has('Aqua')).toBe(true);
+        await satellites.show('visual');
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(satellites.swarm.map(entry => entry.orbit.id)).toEqual([17974]);
+    });
+
+    test('only the selected catalog downloads, and concurrent requests for it share a response', async () => {
+        await satellites.start();
+        await Promise.all([satellites.show('last-30-days'), satellites.show('last-30-days')]);
+        expect(fetch).toHaveBeenCalledTimes(3);
+        expect(fetch.mock.calls[2][0]).toContain('GROUP=last-30-days&FORMAT=csv');
+        await satellites.show('science');
+        await satellites.show('last-30-days');
+        expect(fetch).toHaveBeenCalledTimes(4);
+        expect(await satellites.show('not-a-group')).toBe(false);
+        expect(satellites.group).toBe('last-30-days');
+        jest.setSystemTime(NOW.getTime() + 121 * 60000);
+        await satellites.show('last-30-days');
+        expect(fetch).toHaveBeenCalledTimes(5);
+    });
+
+    test('late replies cannot replace a newer catalog', async () => {
+        let resolve;
+        const late = new Promise(done => { resolve = done; });
+        fetch.mockImplementation(async url => url.includes('GROUP=weather') ? late : answer(csv(TV)));
+        const slow = satellites.show('weather');
+        await satellites.show('galileo');
+        resolve(answer(csv(ROCKET)));
+        await slow;
+        expect(satellites.group).toBe('galileo');
+        expect(satellites.swarm[0].orbit.name).toBe('TVSAT');
+    });
+
     test('do not keep asking when the source refuses', async () => {
         fetch.mockImplementation(async () => answer('not updated', false));
         expect(await satellites.start()).toBe(false);
@@ -139,6 +178,41 @@ describe('satellites', () => {
     });
 });
 
+describe('visiting a satellite from a saved catalog', () => {
+    let map;
+    const date = new Date('2030-01-01T00:00:00Z');
+    beforeEach(() => {
+        map = openPage();
+        addGraphics(map);
+        map.setDate(date);
+        global.fetch = jest.fn().mockRejectedValue(new TypeError('Offline'));
+    });
+    afterEach(() => {
+        closePage(map);
+        delete global.fetch;
+    });
+
+    test('an expired orbit leaves the sky clock and camera alone', async () => {
+        const at = Date.parse('2026-10-25T20:00:00Z');
+        await map.satellites.keep('stations', { at, text: csv(ISS.replace('2026-12', '2026-10')) });
+        await map.visitSatellite(STATIONS[0]);
+        expect(map.satellites.has(STATIONS[0].name)).toBe(true);
+        expect(map.currentDate).toEqual(date);
+        expect(map.space.active).toBe(false);
+        expect($('notice').textContent).toMatch(/No current orbit/);
+        expect(() => map.render()).not.toThrow();
+    });
+
+    test('a usable orbit still brings the clock back to today and starts a flight', async () => {
+        await map.satellites.keep('stations', { at: Date.parse('2026-12-25T20:00:00Z'), text: csv(ISS) });
+        await map.visitSatellite(STATIONS[0]);
+        expect(map.currentDate.getTime()).toBe(Date.now());
+        expect(map.space.active).toBe(true);
+        expect(map.space.target.name).toBe(STATIONS[0].name);
+        expect(() => map.render()).not.toThrow();
+    });
+});
+
 describe('passes', () => {
     const [orbit] = readOrbits(csv(ISS));
     const lookout = new Lookout(solarSystem, orbit, DENVER, STATIONS[0].bright);
@@ -176,6 +250,15 @@ describe('passes', () => {
         expect(nameOfBrightness(-3.5)).toBe('as bright as Venus');
         expect(nameOfBrightness(4)).toBe('faint');
     });
+
+    test('an orbit that expires during a pass cannot generate a broken replay', () => {
+        const { start, top, end } = passes.find(pass => pass.seen);
+        const expiry = (top.time + end.time) / 2;
+        const decaying = { epoch: orbit.epoch, period: orbit.period, at: time => time < expiry ? orbit.at(time) : null };
+        const brief = new Lookout(solarSystem, decaying, DENVER, 4);
+        expect(brief.findSeen(start.time, end.time)).toBeNull();
+        expect(brief.find(start.time - 120000, end.time + 120000)).toEqual([]);
+    });
 });
 
 test('models fit the size of the real ones', () => {
@@ -197,6 +280,8 @@ test('can be found by their short names', () => {
     const search = new ObjectSearch();
     expect(search.search('ISS')[0]).toMatchObject({ name: 'International Space Station', type: 'satellite' });
     expect(search.findByName('HST').name).toBe('Hubble Space Telescope');
+    expect(search.findByName('Aqua').type).toBe('satellite');
+    expect(search.findByName('Envisat').type).toBe('satellite');
     expect(search.search('space station').map(({ name }) => name)).toContain('Tiangong');
     expect(Object.keys(GROUPS)).toContain('starlink');
 });

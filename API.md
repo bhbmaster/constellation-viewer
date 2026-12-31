@@ -30,6 +30,8 @@ Positions are J2000: right ascension (`ra`) in hours, declination (`dec`) in deg
 
 Display options are the boolean properties `showConstellations`, `showPlanets`, `showMoon`, `showStarNames`, `showGrid`, `showDeepSky` (also black holes), `showOrbits`, `showHorizon` and `animated`.
 
+Flight preferences are `speedUnits` (`metric` or `imperial`) and `speedDisplay` (`hud`, `panel` or `off`). Both stay local to the browser. [Units.js](src/utils/Units.js) exports `flightSpeed(starMap.space.speed, starMap.speedUnits)`, which converts AU/s into three strings. `value` and `unit` form the primary reading. `light` is the grouped multiple of light speed, blank below 0.001 c. `formatSpeed` takes the same arguments and returns plain text for panels.
+
 ```javascript
 // Where was Mars on 1 July 2018?
 starMap.setDate(new Date('2018-07-01T00:00:00Z'));
@@ -76,6 +78,10 @@ Between 1800 and 2100 the Moon is within a few arcseconds of NASA's positions an
 
 ## Satellites
 
+`starMap.satellites.browse('last-30-days')` opens the catalog in the Satellites panel. Search results match names or NORAD IDs in the selected group. `starMap.discover.open('launch')` opens Launch Live. The Starship tracker checks for new positions only when the user enables monitoring in the visible tracker.
+
+`starMap.discover.open('weather')` displays the cloud map. `starMap.sky.setCloudCover({width, height, data})` accepts an immutable, single-channel `Uint8Array` with north at the top and 180° W on the left. Pass `null` to restore built-in clouds. EarthWeather manages this automatically during flight.
+
 `starMap.satellites` is a `Satellites` (`src/space/Satellites.js`). `start()` loads the orbits of the stations, `show(group)` one of `GROUPS`. Both ask CelesTrak at most once in some hours and keep a copy in the browser's cache. `bodies(date, earth)` returns the stations in the form of `SolarSystem.getSystem`, and `seenFrom(name, place, date)` where one stands in the sky.
 
 `Orbit` in `src/space/Sgp4.js` is the SGP4 model: `at(time)` gives position (km) and velocity (km/s). It leaves out the pull of the Moon and Sun, which matters for orbits longer than 225 minutes. `Lookout.find(from, to)` in `src/space/Passes.js` returns the passes over a place, and `watchPass` in `src/components/SatellitePanel.js` plays one.
@@ -107,6 +113,16 @@ A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at:
 `explore.add({ id, label, title, hint, render(body), onClose })` adds a button and its panel. `render` fills the panel each time it opens and on `explore.refresh()`. `explore.refreshLater()` does the same once time stands still, for lists that take long to make. `starMap.onChange(listener)` is called when the time or the home base changes.
 
 `main.css` has three layouts: one for large windows, one for phones held upright and one for phones on their side. `SMALL` and `UPRIGHT` in `src/utils/Dom.js` name the same window sizes for the code. `keepPanelsApart()` in `src/components/PanelRoom.js` folds panels that would cover each other when the window changes, and opens them again once they fit. Sizes under `(pointer: coarse)` are for fingers. `--top`, `--right`, `--bottom` and `--left` keep panels clear of the camera and the round corners of a phone.
+
+## Discover ([Discover.js](src/features/Discover.js))
+
+`starMap.discover.open()` opens the catalog. Use `starMap.discover.open('worlds')` for Exoplanets or `starMap.discover.close()` to dismiss the dialog. See the [field guide](docs/field-guide.md) for the tools available.
+
+To add a tool, include its setup function in the `setupDiscover` list in [main.js](src/main.js) and import its CSS in [main.css](src/styles/main.css). Setup receives an API with `map`, `explore`, `player` and `challenges`.
+
+- Call `api.register({ id, title, description, group, open })` with a unique ID and a group of `Explore`, `Observe`, `Fly`, `Play` or `Tools`.
+- `open(body, context)` receives a fresh container and the optional context passed to `api.open(id, context)`. Return a cleanup function to stop animation and remove listeners. Async tools can resolve to that function. Discover runs it immediately if the user has already left.
+- `api.notify(text)` shows a temporary message. `api.achieve(id, title)` records an award once per ID.
 
 ## Help (`src/components/Help.js`)
 

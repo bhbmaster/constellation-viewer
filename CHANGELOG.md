@@ -5,6 +5,29 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.14.0] - 2026-12-30
+
+### Added
+- A transparent speed display appears while you fly. **Settings → Flight** lets you choose metric or imperial units, move the reading to the info panel or turn it off. Even at billions of times light speed, the multiplier appears in full.
+- Separate buttons toggle fullscreen and hide the controls. Tap the sky or press **H** to bring the controls back. Settings also offers themes and minimal controls.
+- **Discover** brings tools, games and sky objects into one search. Press **⌘K** or **Ctrl+K** to open it. Right-click or touch and hold an object for shortcuts. Revisit destinations with `[` and `]`.
+- Save favorites and observing notes in **My observatory**. Try telescope and light pollution previews, measure distances, rotate constellations in 3D or find light that left a star around your birthday.
+- Explore 6,488 exoplanets in 4,877 systems. Trace spacecraft, comet and asteroid paths, plan a journey or pin a galaxy map during flight.
+- Record and share a cinematic tour with captions, or let the screensaver take you sightseeing.
+- Compare sizes, explore the universe timeline and simulate gravity, galaxy encounters and supernovae. Try the daily challenge and earn achievements in the new games. The [field guide](docs/field-guide.md) walks through the activities.
+- **Launch Live** lists SpaceX launch windows and webcast links. The experimental tracker shows Starship and Super Heavy when public feeds provide positions. A separate simulated flight lets you practice anytime.
+- **Offline access** saves a copy of the viewer with optional high-resolution maps. Live updates still need a connection.
+
+### Changed
+- High-speed light trails follow your direction of travel, including sideways and backward flight. The 4× boost produces longer streaks.
+- **Satellites** now covers 18 CelesTrak groups, including recent launches. Search a group by name or NORAD number.
+- Earth’s clouds use an optional hourly forecast with fine detail and shadows. Built-in clouds cover other dates and gaps in the forecast.
+
+### Fixed
+- The speed display accounts for pinches, slides and orbit gestures. A sustained boost keeps the camera within the range of saved views and tours.
+- Expired satellite data no longer sends the camera to an invalid position. The Starship tracker keeps the selected mission and updates the watch prompt as the window approaches.
+- Shared tours get distinct names when a saved recording already has that title. Rover maps reopen on the selected Martian day.
+
 ## [3.13.0] - 2026-12-30
 
 ### Added

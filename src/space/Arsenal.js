@@ -427,7 +427,7 @@ export class Arsenal {
         const { name } = WEAPONS[weapon];
         const lightSpeeds = range / LIGHT_YEAR * 31557600 / flight;
         const speed = lightSpeeds > 100
-            ? ` at ${Number(lightSpeeds.toPrecision(2)).toLocaleString('en-US', { notation: 'compact', compactDisplay: 'long' })} times the speed of light`
+            ? ` at ${Math.round(lightSpeeds).toLocaleString('en-US')} times the speed of light`
             : '';
         const flew = `${name}: ${formatDistance(range)}${speed}.`;
         if (weapon === 'twister') return `${flew} The stars will never line up again.`;

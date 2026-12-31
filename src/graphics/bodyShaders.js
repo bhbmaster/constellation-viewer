@@ -60,6 +60,8 @@ uniform float u_radius, u_flat, u_time, u_sunSize, u_boost, u_pixels;
 uniform sampler2D u_earth; // red: land, green: dry land, blue: city lights
 uniform sampler2D u_map, u_night, u_clouds; // photos of the ground, of city lights and of clouds
 uniform float u_mapped, u_nightMapped, u_cloudMapped; // how far each has faded in, 0 to 1
+uniform sampler2D u_weather; // linear cloud cover fraction at each location
+uniform int u_hasWeather;
 uniform vec4 u_shades[4]; // nearby bodies that may cast a shadow: position and radius
 
 vec3 earthAt(vec3 p) {
@@ -79,6 +81,67 @@ vec3 mapAt(sampler2D image, vec3 p) {
     vec3 c = textureGrad(image, mapPlace(p), mapDx, mapDy).rgb;
     return c * c * (0.3 * c + 0.7); // close to the exact curve from screen colour to light
 }
+
+// Intersect a ray from the ground with a thin cloud layer. Distances are in Earth
+// radii. This also gives the long shadows of clouds when the Sun is on the horizon.
+vec3 cloudLayer(vec3 p, vec3 direction, float h) {
+    float mu = max(dot(p, direction), 0.0);
+    return normalize(p + direction * (sqrt(mu * mu + h * (2.0 + h)) - mu));
+}
+
+// The photo is a grayscale mask, so use its raw values rather than the gamma
+// conversion for light. The forecast, when supplied, stays locked to geography.
+float cloudsAt(vec3 p, float drift, float detail, float fallback) {
+    vec2 uv = mapPlace(p);
+    vec2 photoUV = uv + vec2(drift, 0.0);
+    float photo = mix(fallback, textureGrad(u_clouds, photoUV, mapDx, mapDy).r, u_cloudMapped);
+    if (u_hasWeather == 1) {
+        float forecast = textureGrad(u_weather, uv, mapDx, mapDy).r;
+        // Break up uniform forecast cells with just the small-scale structure
+        // of the bundled clouds. A clear forecast must stay clear.
+        float wide = textureLod(u_clouds, photoUV, 4.0).r;
+        float wisps = (photo - wide) * u_cloudMapped + detail;
+        return clamp(forecast * (0.58 + 0.87 * wisps), 0.0, 1.0);
+    }
+    return smoothstep(0.14, 0.91, photo + detail * 0.42);
+}
+
+// Sample separate low and high layers along the view, then look toward the Sun
+// for the shadow on the surface. The same layers move in front of city lights.
+float earthClouds(inout vec3 light, vec3 p, vec3 look, float facing, float sun, float shadow, float footprint) {
+    vec3 eye = vec3(dot(look, u_axisX), dot(look, u_axisY), dot(look, u_axisZ));
+    vec3 source = vec3(dot(u_light, u_axisX), dot(u_light, u_axisY), dot(u_light, u_axisZ));
+    vec3 low = cloudLayer(p, eye, 0.00050); // roughly 3 km above the ground
+    vec3 high = cloudLayer(p, eye, 0.00158); // roughly 10 km
+    // Winds shear the detail across latitude bands. Keep the displacement
+    // bounded so the photo never winds around the poles into long strands.
+    float drift = 0.0035 * sin(u_time * 0.012 + 16.0 * p.z) + 0.0008 * sin(u_time * 0.018 - 40.0 * p.z);
+    float detail = 0.0;
+    if (footprint < 0.006) {
+        vec3 moving = low + vec3(-p.y, p.x, 0.0) * drift * 6.28;
+        detail = (fbm(moving * 190.0, 4) - 0.47) * (1.0 - smoothstep(0.001, 0.006, footprint));
+    }
+    // While the photo loads, generate the broad pattern once for all three rays.
+    float fallback = 0.0;
+    if (u_cloudMapped < 1.0 && u_hasWeather == 0) {
+        vec3 q = p * 3.1 + fbm(p * 3.0, 4) * 1.5;
+        fallback = smoothstep(0.38, 0.78, fbm(q, 5) + 0.06 * exp(-sq(p.z * 6.0)));
+    }
+    float base = cloudsAt(low, drift, detail, fallback);
+    float top = cloudsAt(high, drift * 1.18, detail, fallback);
+    float thickness = mix(base, top, 0.38);
+    float cover = min(0.985, thickness * (1.0 + (1.0 - thickness) * sq(1.0 - facing)));
+    float above = cloudsAt(cloudLayer(p, source, 0.00105), drift, detail, fallback);
+    light *= 1.0 - 0.58 * above;
+    // The cloud tops see sunlight a little past sunset. The sides facing away
+    // from the Sun are cooler and darker than the illuminated upper surface.
+    float relief = clamp(0.84 + 0.46 * (top - above) + 0.32 * detail, 0.48, 1.16);
+    vec3 tint = mix(vec3(0.68, 0.79, 0.98), vec3(1.0, 0.99, 0.97), smoothstep(0.17, 0.84, relief));
+    float day = smoothstep(-0.13, 0.85, sun) * (0.72 + 0.28 * max(sun, 0.0));
+    light = mix(light, tint * day * shadow * relief, cover);
+    return cover;
+}
+
 float craters(vec3 p) {
     vec3 cell = floor(p), f = fract(p);
     float height = 0.0;
@@ -332,22 +395,7 @@ void main() {
         float water = mix(smoothstep(0.5, 0.2, earthAt(p).r), smoothstep(0.008, 0.03, surface.b - surface.r) * smoothstep(0.30, 0.12, surface.r), u_mapped);
         vec3 halfway = normalize(u_light + look);
         light += vec3(1.0, 0.86, 0.62) * water * (0.10 * pow(max(dot(normal, halfway), 0.0), 70.0) + 0.16 * pow(max(dot(normal, halfway), 0.0), 600.0)) * sunlight * step(0.0, sun);
-        vec3 drift = vec3(p.x * cos(u_time * 0.002) - p.y * sin(u_time * 0.002), p.x * sin(u_time * 0.002) + p.y * cos(u_time * 0.002), p.z);
-        vec3 q = drift * 2.6 + fbm(drift * 3.0, 5) * 1.3;
-        float cover = smoothstep(0.50, 0.80, fbm(q, 8) + 0.07 * exp(-sq(p.z * 6.0)) + 0.05 * exp(-sq((abs(p.z) - 0.8) * 6.0)));
-        if (u_cloudMapped > 0.0) {
-            float a = u_time * 0.0004;
-            vec3 c = vec3(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a), p.z);
-            float real = mapAt(u_clouds, c).r;
-            real = smoothstep(0.02, 0.75, real) * (1.0 + 0.5 * smoothstep(400.0, 2000.0, u_pixels) * (fbm(c * 130.0, 5) - 0.5));
-            // Clouds throw shadows on the ground, away from the Sun
-            vec3 toSun = vec3(dot(u_light, u_axisX), dot(u_light, u_axisY), dot(u_light, u_axisZ));
-            vec3 s = normalize(p + (toSun - p * dot(toSun, p)) * 0.006);
-            float above = mapAt(u_clouds, vec3(s.x * cos(a) - s.y * sin(a), s.x * sin(a) + s.y * cos(a), s.z)).r;
-            light *= 1.0 - 0.45 * smoothstep(0.05, 0.6, above) * u_cloudMapped;
-            cover = mix(cover, clamp(real, 0.0, 1.0), u_cloudMapped);
-        }
-        light = mix(light, vec3(0.95) * lit * sunlight, cover * 0.92);
+        float cover = earthClouds(light, p, look, facing, sun, shadow, t * length(ray) / u_focal);
         vec3 lamps = vec3(1.0, 0.58, 0.22) * earthAt(p).b * (0.10 + 1.6 * smoothstep(0.42, 0.72, fbm(p * 220.0, 4)) * (0.4 + 1.4 * smoothstep(0.4, 0.7, fbm(p * 1500.0, 4)))) * 1.3;
         if (u_nightMapped > 0.0) {
             vec3 photo = mapAt(u_night, p);
@@ -683,24 +731,48 @@ void main() {
     color = vec4(light * cover, cover);
 }`;
 
-/** Light trails that rush past during fast flight */
-export const WARP_FRAGMENT = `${HEADER}${NOISE}
-in vec2 v_uv;
-out vec4 color;
-uniform vec2 u_resolution, u_focus; // the point we fly toward, in pixels from the middle
-uniform float u_strength, u_travel;
+/** One strip per passing light. Only the strips need shading during a fast flight. */
+export const WARP_VERTEX = `${HEADER}${NOISE}${CAMERA}
+uniform vec3 u_right, u_up, u_forward, u_drift, u_shutter;
+uniform float u_strength, u_ratio;
+out vec3 v_light;
+out vec2 v_local;
+out float v_length;
 void main() {
-    vec2 p = ((v_uv - 0.5) * u_resolution - u_focus) / u_resolution.y;
-    float r = length(p), a = atan(p.y, p.x);
-    vec3 light = vec3(0.0);
-    for (int layer = 0; layer < 3; layer++) {
-        float lanes = 70.0 + 60.0 * float(layer), lane = floor((a / 6.2831853 + 0.5) * lanes);
-        float seed = hash(vec3(lane, float(layer), 4.0));
-        float side = abs(fract((a / 6.2831853 + 0.5) * lanes) - 0.5) * 6.2831853 * r / lanes;
-        float along = fract(0.35 / max(r, 0.02) * 0.25 + u_travel * (0.6 + seed) + seed * 9.0);
-        float trail = smoothstep(0.55, 1.0, along) * smoothstep(1.0, 0.97, along);
-        light += mix(vec3(0.45, 0.65, 1.0), vec3(1.0, 0.85, 0.7), seed) * trail * step(0.45, seed)
-            * exp(-side * side * 2.0e5 / (1.0 + r * 6.0)) * smoothstep(0.03, 0.35, r);
-    }
-    color = vec4(light * u_strength, 0.0);
+    float id = float(gl_InstanceID);
+    vec3 seed = vec3(hash(vec3(id, 1, 2)), hash(vec3(id, 3, 4)), hash(vec3(id, 5, 6)));
+    vec3 point = fract(seed - u_drift) - 0.5;
+    vec3 p = vec3(dot(point, u_right), dot(point, u_up), dot(point, u_forward));
+    // Fade out before a point wraps to the opposite side or crosses the eye.
+    float fade = smoothstep(0.09, 0.16, p.z) * (1.0 - smoothstep(0.32, 0.5, length(p)));
+    if (fade == 0.0) { gl_Position = vec4(2, 2, 2, 1); return; }
+
+    // Project both ends of a short exposure. Nearby lights sweep farther across the view.
+    vec3 past = p + u_shutter;
+    vec2 head = p.xy / p.z * u_focal;
+    vec2 delta = past.xy / max(0.01, past.z) * u_focal - head;
+    float span = length(delta);
+    vec2 along = delta / max(span, 0.001);
+    float bright = sq(sq(hash(vec3(id, 7, 8))));
+    float width = max(0.8, u_ratio * (0.65 + 0.60 * bright));
+    v_length = min(span, 0.32 * u_focal) / width;
+    float end = float(gl_VertexID & 1), side = float(gl_VertexID >> 1) * 2.0 - 1.0;
+    v_local = vec2(mix(-2.0, v_length, end), side * 2.0);
+    vec2 at = head + (along * v_local.x + vec2(-along.y, along.x) * v_local.y) * width;
+    gl_Position = vec4(at * 2.0 / u_resolution, 0.0, 1.0);
+
+    float warm = sq(hash(vec3(id, 9, 10)));
+    vec3 tint = mix(vec3(0.38, 0.66, 1.0), vec3(1.0, 0.80, 0.61), warm);
+    v_light = tint * (0.13 + 1.6 * bright) * fade * u_strength * smoothstep(0.0, 0.03 * u_focal, span);
+}`;
+
+export const WARP_FRAGMENT = `${HEADER}
+in vec3 v_light;
+in vec2 v_local;
+in float v_length;
+out vec4 color;
+void main() {
+    float tail = 1.0 - clamp(v_local.x / max(v_length, 0.01), 0.0, 1.0);
+    float core = exp(-1.8 * (sq(v_local.y) + sq(min(v_local.x, 0.0))));
+    color = vec4(v_light * core * (0.65 * sq(tail) + 0.70 * exp(-sq(v_local.x * 0.44))), 0.0);
 }`;

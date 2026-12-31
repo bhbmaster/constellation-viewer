@@ -1,0 +1,52 @@
+.sat-catalog {
+    margin: 3px 0 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+.sat-catalog select, .sat-catalog input {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    margin: 4px 0;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--floor);
+    color: var(--text);
+    color-scheme: dark;
+    padding: 7px 10px;
+    font: inherit;
+}
+.sat-catalog summary {
+    padding-block: 8px;
+    color: var(--accent);
+    cursor: pointer;
+}
+.sat-catalog small, .sat-results span {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.sat-catalog small { display: block; margin-top: 6px; }
+.sat-results {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+}
+.sat-results button, .sat-pages {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    min-height: 38px;
+    font-size: 13px;
+    padding: 6px 9px;
+}
+.sat-results button[aria-pressed=true] { border-color: var(--accent); }
+.sat-results strong, .sheet .sat-tracked button { white-space: normal; overflow-wrap: anywhere; }
+.sat-results span { flex: none; }
+.sat-pages { padding: 6px 0 0; }
+.sat-pages button { font-size: 20px; width: 40px; min-height: 36px; padding: 0; }
+@media (pointer: coarse) {
+    .sat-catalog select, .sat-catalog input { font-size: 16px; }
+    .sat-results button, .sat-pages button, .sat-tracked button { min-height: 42px; }
+}

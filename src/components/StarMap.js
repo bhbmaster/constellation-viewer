@@ -375,6 +375,7 @@ export class StarMap {
 
     /** A tap that brings the controls back must not also change the selection. */
     revealPanels() {
+        if (this.discover?.contextOpen?.()) return true;
         if (!document.body.classList.contains('no-panels')) return false;
         document.body.classList.remove('no-panels');
         return true;
@@ -665,6 +666,16 @@ export class StarMap {
             ].filter(Boolean).join('\n');
         }
         setText('selectedObject', details);
+        if (object !== this.displayedObject) {
+            this.displayedObject = object;
+            const info = document.querySelector('.info-text');
+            if (info) info.scrollTop = 0;
+            if (object && this.animated) {
+                document.getElementById('selectedObject')?.animate?.(
+                    [{ opacity: 0.4, transform: 'translateY(-3px)' }, { opacity: 1, transform: 'none' }],
+                    { duration: 180, easing: 'ease-out' });
+            }
+        }
         const actions = document.querySelector('.object-actions');
         if (actions) actions.hidden = !object;
         const zoomButton = document.getElementById('zoomToObject');
@@ -673,6 +684,8 @@ export class StarMap {
             zoomButton.textContent = this.space.active ? 'Fly there' : 'Zoom in';
         }
         setText('followingObject', this.followingObject ? `Following: ${this.followingObject.name || 'star'}` : '');
+        this.observatory?.record();
+        this.weather?.sync();
     }
 
     /** True bearing and geometric height from home, including the Moon's near-field parallax. */
@@ -763,6 +776,21 @@ export class StarMap {
             ...bodies, ...satellites, ...holes.filter(at => !isHidden(at, bodies)), ...far.filter(at => !isHidden(at, [...bodies, ...holes]))
         ];
         const chosen = pick(seen, x, y);
+        // The small-moon preference in pick can favor a faint neighbor even
+        // when a tap lands exactly on a bright star in a crowded field.
+        if (chosen?.object.type === 'star') {
+            let nearest = 1.5;
+            let center;
+            for (const mark of seen) {
+                if (mark.object.type !== 'star') continue;
+                const distance = Math.hypot(mark.x - x, mark.y - y);
+                if (distance < nearest) {
+                    nearest = distance;
+                    center = mark;
+                }
+            }
+            if (center) return center.object;
+        }
         const edge = chosen ? Math.hypot(chosen.x - x, chosen.y - y) - chosen.pixels : Infinity;
         if (edge <= 0 || this.zoom < 4 || !this.sky.available || !this.sky.faintBuffer || this.arsenal.isDamaged) {
             return chosen?.object ?? null;
@@ -858,8 +886,15 @@ export class StarMap {
             return;
         }
         if (!this.system().some(({ name }) => name === object.name)) {
+            // A cached catalog can outlast the orbit. Only move the clock and
+            // camera if there is still a position to fly to today.
+            const now = new Date();
+            if (!this.satellites.seenFrom(object.name, this.homeBase, now)) {
+                this.showNotice('No current orbit for this satellite. Reconnect or try again later.', 8000);
+                return;
+            }
             this.stopPlayback();
-            this.setDate(new Date(), true);
+            this.setDate(now, true);
             this.showNotice('The clock went back to now, because orbits of satellites are only known for a few weeks.', 8000);
         } else this.showNotice('');
         this.space.visit(object);
@@ -1168,6 +1203,9 @@ export class StarMap {
 
         this.project = CoordinateUtils.createProjector(this.viewCenter, this.zoom, this.size);
         this.objects = this.findObjects();
+        // Hide the same stars in the chart, the labels and the click targets.
+        const { pollution } = this.sky;
+        if (pollution) this.objects.stars = this.objects.stars.filter(star => star.mag <= pollution.limit);
 
         const richSky = this.sky.available;
         if (richSky) {
@@ -1176,7 +1214,7 @@ export class StarMap {
             this.ctx.clearRect(0, 0, this.size.width, this.size.height);
         } else {
             if (!this.sky.isExact) this.recordFrame?.();
-            this.ctx.fillStyle = CONSTANTS.CANVAS.BACKGROUND_COLOR;
+            this.ctx.fillStyle = pollution?.background ?? CONSTANTS.CANVAS.BACKGROUND_COLOR;
             this.ctx.fillRect(0, 0, this.size.width, this.size.height);
         }
 
@@ -1188,6 +1226,7 @@ export class StarMap {
         this.eraseVoids();
         this.drawSolarSystemObjects();
         if (this.satellites.isOn) this.drawSatellites();
+        this.drawSmallBodies?.();
         if (this.showHorizon) this.drawHorizon();
         this.drawSelection();
         this.drawLabels();
@@ -1663,6 +1702,9 @@ export class StarMap {
     drawLabels() {
         const { ctx } = this;
         const placed = [];
+        const hud = this.space.hud.bounds;
+        if (hud && this.space.active && !this.sky.isExact) placed.push(hud);
+        const opacity = this.space.active && !this.sky.isExact ? this.space.labelOpacity : 1;
         const compact = Math.min(this.size.width, this.size.height) < 540;
         const gap = compact ? 6 : 2;
         if (this.withoutNames) return;
@@ -1670,6 +1712,8 @@ export class StarMap {
         this.labels.sort((a, b) => a.priority - b.priority);
 
         for (const label of this.labels) {
+            const alpha = label.text === this.selectedObject?.name ? 1 : opacity;
+            if (alpha < 0.01) continue;
             const isInHole = holes.some(({ x, y, radius, core }) =>
                 Math.hypot(label.x - this.size.width / 2 - x, this.size.height / 2 - label.y - y) < radius * core * 1.05);
             if (isInHole) continue;
@@ -1687,6 +1731,7 @@ export class StarMap {
             if (y === undefined) continue;
 
             placed.push(boxAt(y));
+            ctx.globalAlpha = alpha;
             ctx.textAlign = 'left';
             // A soft dark edge keeps text readable over the Milky Way
             ctx.strokeStyle = 'rgba(2, 4, 14, 0.7)';
@@ -1696,5 +1741,6 @@ export class StarMap {
             ctx.fillStyle = label.color;
             ctx.fillText(label.text, left, y);
         }
+        ctx.globalAlpha = 1;
     }
 }

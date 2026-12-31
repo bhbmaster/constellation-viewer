@@ -1,0 +1,183 @@
+.missions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+    gap: 16px 24px;
+    max-width: 1120px;
+    margin: 0 auto;
+}
+
+.missions-header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.missions-header select {
+    flex: 0 1 410px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 17px;
+    font-weight: 650;
+    padding: 9px;
+}
+
+.missions-header span,
+.missions h3 {
+    color: var(--accent);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    margin: 0;
+}
+
+.missions-screen {
+    align-self: start;
+    min-width: 0;
+    background: #071128;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 0 14px 14px;
+}
+
+.missions-screen canvas {
+    display: block;
+    width: calc(100% + 28px);
+    height: clamp(250px, 47vh, 560px);
+    height: clamp(250px, 47dvh, 560px);
+    margin: 0 -14px;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 1px solid var(--line);
+    background: radial-gradient(ellipse at 70% 30%, #12274b, #050a19 80%);
+}
+
+.missions-screen[data-kind="rover"] canvas {
+    background: radial-gradient(ellipse at 65% 30%, #4c2a26, #190f19 90%);
+}
+
+.missions-date,
+.missions-ends {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+}
+
+.missions-date {
+    margin: 14px 0 6px;
+    flex-wrap: wrap;
+}
+
+.missions-date input[type=date] {
+    max-width: 100%;
+    font-size: 16px;
+}
+
+.missions-date strong,
+.missions-date span,
+.missions-readouts strong {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+
+.missions-date strong,
+.missions-readouts strong {
+    color: var(--text);
+    font-size: 17px;
+}
+
+.missions-date span,
+.missions-ends,
+.missions-readouts,
+.missions small,
+.missions-info {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.missions-ends {
+    margin: 0 0 12px;
+    font-size: 12px;
+}
+
+.missions input[type="range"] {
+    display: block;
+    margin: 0;
+    height: 28px;
+    width: 100%;
+    accent-color: var(--accent);
+}
+
+.missions-notes {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    gap: 12px;
+}
+
+.missions p {
+    margin: 0;
+}
+
+.missions-readouts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-block: 1px solid var(--line);
+    padding: 12px 0;
+    gap: 8px;
+}
+
+.missions-buttons {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.missions-buttons button,
+.missions-visit button {
+    min-height: 40px;
+    margin: 0;
+}
+
+.missions-buttons button[aria-current="step"] {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.missions-visit {
+    display: grid;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.missions-buttons a {
+    font-size: 13px;
+    color: var(--accent);
+    margin-right: 6px;
+    text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+    .missions {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+    .missions-header span {
+        display: none;
+    }
+    .missions-header select {
+        flex: 1;
+    }
+    .missions-screen canvas {
+        height: clamp(210px, 35vh, 335px);
+        height: clamp(210px, 35dvh, 335px);
+    }
+    .missions-buttons button {
+        flex: auto;
+    }
+    .missions-date strong {
+        font-size: 15px;
+    }
+}

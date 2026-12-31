@@ -17,6 +17,21 @@ import { setupSound } from './audio/Sound.js';
 import { setupTonight } from './components/Tonight.js';
 import { setupTours } from './components/Tours.js';
 import { setupWeapons } from './components/WeaponPanel.js';
+import { setupDiscover } from './features/Discover.js';
+import { setupStars } from './features/Stars.js';
+import { setupScale } from './features/Scale.js';
+import { setupWorlds } from './features/Worlds.js';
+import { setupComets } from './features/Comets.js';
+import { setupMissions } from './features/Missions.js';
+import { setupLaunchLive } from './features/LaunchLive.js';
+import { setupWeather } from './features/EarthWeather.js';
+import { setupGravity } from './features/Gravity.js';
+import { setupTravel } from './features/Travel.js';
+import { setupObservatory } from './features/Observatory.js';
+import { setupOptics } from './features/Optics.js';
+import { setupCinema } from './features/Cinema.js';
+import { setupGames } from './features/Games.js';
+import { setupOffline } from './features/Offline.js';
 
 function showError(message) {
     const box = document.createElement('div');
@@ -48,6 +63,10 @@ try {
     setupShare(starMap, explore);
     starMap.sound = setupSound(starMap, explore, player, challenges);
     setupHelp(starMap, explore, player, challenges);
+    setupDiscover(starMap, explore, player, challenges, [
+        setupObservatory, setupStars, setupWorlds, setupComets, setupScale, setupOptics,
+        setupTravel, setupLaunchLive, setupMissions, setupWeather, setupGames, setupGravity, setupOffline, setupCinema
+    ]);
     Object.assign(window, { starMap, player, challenges }); // handy in the browser console
 } catch (error) {
     console.error('Failed to initialize star map:', error);
