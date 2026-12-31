@@ -5,6 +5,16 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.18.0] - 2026-12-31
+
+### Added
+- **Discover → Closer night sky** brings 21 planets, moons, stars and deep sky objects over a mountain lake. Place Saturn at the Moon’s distance, animate an approach, drag an object across the sky and compare its angular width with the Moon.
+- **Settings → Field of view** adjusts sky map zoom and the free-flight lens. Use **Preview** to see changes over the scene on desktop or phone. The browser remembers the flight setting.
+
+### Changed
+- **What if?** links directly to the new experiment. Search Discover for **what if night sky** or an object such as **Andromeda closer**.
+- Shared flight links and cinematic recordings preserve the camera angle without replacing the recipient’s preference. Earlier links and recordings keep their original framing.
+
 ## [3.17.0] - 2026-12-31
 
 ### Added

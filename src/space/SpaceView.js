@@ -12,7 +12,7 @@ import { PLACED_DEEP_SKY } from '../data/Distances.js';
 import { CLOUD_JETS, HOLE_EXTRAS, SPINNING_STARS } from '../data/Wonders.js';
 import { FIGURES, MOVING_STARS, findMovingStar, starPosition } from '../data/StarMotion.js';
 import { CoordinateUtils } from '../utils/CoordinateUtils.js';
-import { CONSTANTS } from '../utils/Constants.js';
+import { CONSTANTS, DEFAULT_FLIGHT_FOV, validFlightFov } from '../utils/Constants.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { TimeUtils } from '../utils/TimeUtils.js';
 import { readStarKey, starKey } from '../utils/ViewLink.js';
@@ -30,7 +30,7 @@ import { lookOf } from '../graphics/deepSkyShapes.js';
 import { trail } from '../graphics/SkyRenderer.js';
 
 const FONT = '"Avenir Next", "Segoe UI", Inter, system-ui, sans-serif';
-const VIEW_SHARE = 0.95; // focal length as a share of the shorter side of the window: about 55 degrees
+const VIEW_SHARE = 0.95; // original projection, 55.517° across the shorter side
 const AMBIENT_INTERVAL = 1000 / 31;
 // Far beyond the last catalog galaxy. Leave headroom under the 10^16 AU
 // coordinate limit of saved views and tours, even after link rounding.
@@ -129,6 +129,7 @@ export class SpaceView {
         this.path = null; // places on Earth along which the shadow of the Moon runs: [{latitude, longitude}]
         this.guests = null; // function that returns more to draw: {bodies, lines}, such as the rocks of a challenge
         this.isLocked = false; // the view cannot be moved
+        this.viewFov = null; // temporary framing from a shared view or a cinematic tour
         this.isFast = false; // the 4× button for fingers
         this.pointers = new Map(); // fingers and buttons that are down
         this.pressed = new Set(); // what the keys and buttons that are down do
@@ -181,13 +182,14 @@ export class SpaceView {
 
     /**
      * Go straight to a place in space
-     * @param {Object} view - {position: AU from the anchor or the Sun, rotation, anchor: name of a body, star, black hole or deep sky object, or null}
+     * @param {Object} view - Position in AU from the optional anchor or the Sun, camera rotation and optional fov in degrees
      * @param {Object|null} target - What to circle around
      */
-    jumpTo({ position, rotation, anchor }, target) {
+    jumpTo({ position, rotation, anchor, fov }, target) {
         this.enter();
         if (!this.active) return;
         this.stopDrifting();
+        this.viewFov = validFlightFov(fov) ? fov : null;
         this.updateWorld();
         const center = anchor && this.body(anchor)?.position;
         const key = readStarKey(anchor);
@@ -219,6 +221,7 @@ export class SpaceView {
         if (!this.active) return;
         this.stopDrifting();
         this.target = null;
+        this.viewFov = null;
         this.telescope = new Telescope(place, object, field, aim);
         this.map.selectedObject = object;
         this.updateWorld();
@@ -231,6 +234,7 @@ export class SpaceView {
         if (!this.active) return;
         this.dismissHint?.();
         this.active = false;
+        this.viewFov = null;
         cancelAnimationFrame(this.loop);
         document.body.classList.remove('in-space');
         this.pressed.clear();
@@ -261,8 +265,8 @@ export class SpaceView {
         const near = [...HOLES, ...CLOUDS, ...(star ? [star] : [])].map(thing => ({ thing, distance: length(camera.toward(thing.position)) }))
             .filter(({ thing, distance }) => distance < length(thing.position) * 1e-4).sort((a, b) => a.distance - b.distance);
         const from = anchor ?? near[0]?.thing;
-        if (!from) return { rotation, position: camera.position, anchor: undefined };
-        return { rotation, position: scale(camera.toward(from.position), -1), anchor: from.name };
+        const position = from ? scale(camera.toward(from.position), -1) : camera.position;
+        return { rotation, position, anchor: from?.name, fov: this.viewFov };
     }
 
     /** Soften the cut between the map and space */
@@ -546,10 +550,10 @@ export class SpaceView {
         }
         const narrow = this.map.size.width < this.map.size.height ? 1.35 : 1; // narrow screens need more room
         const offset = scale(side, radius * share * narrow);
-        const slope = lift * this.map.size.height / (Math.min(this.map.size.width, this.map.size.height) * VIEW_SHARE);
         const getWay = () => {
             const way = camera.toward(this.locate(object).position);
             // Look below it, by the same angle all the way there
+            const slope = lift * this.map.size.height / this.focal();
             return lift ? add(way, scale(normalize(cross(way, cross(up, way))), -length(way) * slope)) : way;
         };
 
@@ -960,9 +964,17 @@ export class SpaceView {
 
     // ---------------------------------------------------------------- Drawing
 
+    get flightFov() {
+        if (this.isLocked || this.map.challenge) return DEFAULT_FLIGHT_FOV;
+        return this.viewFov ?? this.map.flightFov ?? DEFAULT_FLIGHT_FOV;
+    }
+
     focal() {
-        if (this.telescope) return focalFor(this.telescope.field, Math.min(this.map.size.width, this.map.size.height));
-        return Math.min(this.map.size.width, this.map.size.height) * VIEW_SHARE;
+        const side = Math.min(this.map.size.width, this.map.size.height);
+        if (this.telescope) return focalFor(this.telescope.field, side);
+        const angle = this.flightFov;
+        if (angle === DEFAULT_FLIGHT_FOV) return side * VIEW_SHARE;
+        return focalFor(angle, side);
     }
 
     /** Draw the picture and collect labels in the map's list */

@@ -61,6 +61,12 @@ flowchart TD
 4. [SkyRenderer](../src/graphics/SkyRenderer.js) and [SpaceRenderer](../src/graphics/SpaceRenderer.js) draw the scene. [BodyRenderer](../src/graphics/BodyRenderer.js) handles planets and moons, [DeepSkyRenderer](../src/graphics/DeepSkyRenderer.js) nebulae and galaxies, and [WonderRenderer](../src/graphics/WonderRenderer.js) neutron stars, close pairs and jets. StarMap draws labels and selection marks over the scene. The HTML controls remain separate from both canvases.
 5. **Details** reads the selection. For Saturn, it looks up the body in the modeled solar system. For a catalog star, it reads the matching profile row. The in-flight readout measures distance from the camera. The profile keeps the catalog distance from the Sun.
 
+### Field of view
+
+The field angle spans the shorter side of the view. [SkyAngle](../src/components/SkyAngle.js) converts the stereographic map zoom to degrees and back. [SpaceView](../src/space/SpaceView.js) uses a perspective projection. Its focal length also controls picking and dragging. Settings saves the preferred free-flight angle on the device. The telescope keeps its own lens.
+
+[Closer night sky](../src/features/CloserSky.js) has independent controls. [CloserModel](../src/features/CloserModel.js) takes a snapshot of the solar system and combines it with stellar parallax, radii and catalog estimates for extended objects. [CloserView](../src/features/CloserView.js) projects each angular width into pixels. Separate Canvas 2D layers let the object move without redrawing the landscape on every frame.
+
 ### Flight speed and motion
 
 [CruiseControl](../src/space/CruiseControl.js) keeps the camera moving forward or backward as the player steers. The [cruise slider](../README.md#fly-through-space), buttons and keyboard share a stepped scale from 0.2× to 100×, with finer control at low speeds.

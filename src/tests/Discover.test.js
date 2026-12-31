@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { Explore } from '../components/Explore.js';
 import { setupSearch } from '../components/SearchBox.js';
 import { setupComets } from '../features/Comets.js';
+import { setupCloserSky } from '../features/CloserSky.js';
 import { setupDiscover } from '../features/Discover.js';
 import { setupEclipseLab } from '../features/EclipseLab.js';
 import { setupGames } from '../features/Games.js';
@@ -97,6 +98,42 @@ test('search combines words across fields and accepts compact designations and e
     expect(cards()).toHaveLength(1);
     press('Enter', input);
     expect(query('[aria-label="Experiment"]').value).toBe('twins');
+});
+
+test('What if opens gravity first and remembers the selected scenario after a closer sky visit', () => {
+    setupCloserSky(api);
+    setupGravity(api);
+    const input = command('what if');
+    expect(cards().map(card => card.dataset.tool)).toEqual(['what-if']);
+    search(input, 'what if two suns');
+    press('Enter', input);
+    const button = [...document.querySelectorAll('.gravity-row button')].find(b => b.textContent === 'Closer night sky');
+    button.click();
+    expect(query('.closer-picker select').value).toBe('Saturn');
+    query('.discovery-back').click();
+    expect(query('[aria-label="Experiment"]').value).toBe('binary');
+    query('.discovery-back').click();
+    const again = query('.discovery-filter input');
+    search(again, 'What if Andromeda closer');
+    press('Enter', again);
+    expect(query('.closer-picker select').value).toBe('M31');
+});
+
+test('generic sky searches show the tool once and named searches open an individual object', () => {
+    setupCloserSky(api);
+    setupGravity(api);
+    const input = command('');
+    for (const term of ['sky', 'distance', 'closer', 'What if night sky', 'What if closer night sky']) {
+        search(input, term);
+        expect(cards('[data-tool=closer-sky]').map(button => button.dataset.key)).toEqual(['closer-sky']);
+    }
+    press('Enter', input);
+    expect(query('.closer-picker select').value).toBe('Saturn');
+    query('.discovery-back').click();
+    const again = query('.discovery-filter input');
+    search(again, 'What if Jupiter night sky');
+    press('Enter', again);
+    expect(query('.closer-picker select').value).toBe('Jupiter');
 });
 
 test('Enter prefers an exact tool title over matching entries and still opens a named preset directly', () => {

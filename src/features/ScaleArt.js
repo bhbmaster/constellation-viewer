@@ -46,7 +46,7 @@ export function sky(ctx, w, h, blue = true) {
     }
 }
 
-function star(ctx, x, y, r, shade, texture) {
+export function drawStar(ctx, x, y, r, shade, texture) {
     glow(ctx, x, y, r * 1.65, shade + 'bb', shade + '99', shade + '47', shade + '17');
     disk(ctx, x, y, r, shade);
     if (texture) {
@@ -72,9 +72,8 @@ function star(ctx, x, y, r, shade, texture) {
 }
 
 /** Orthographic projection. Use the same equirectangular maps as the flight renderer. */
-export function textureOf(image) {
+export function textureOf(image, size = 512) {
     const surface = document.createElement('canvas');
-    const size = 512;
     const ctx = surface.getContext('2d');
     surface.width = size * 2;
     surface.height = size;
@@ -113,7 +112,7 @@ function body(ctx, x, y, r, item, texture) {
         disk(ctx, x, y, r, '#000000');
     } else if (item.kind === 'star' || item.kind === 'sun') {
         const hue = { 'Sirius A': '#8bcfff', Betelgeuse: '#ec4d25', Sun: '#ffb747' }[item.name];
-        star(ctx, x, y, r, hue, texture);
+        drawStar(ctx, x, y, r, hue, texture);
     } else {
         if (texture) ctx.drawImage(texture, x - r, y - r, r * 2, r * 2);
         else disk(ctx, x, y, r, item.kind === 'moon' ? '#ccbeb5' : '#6b95d7');
@@ -290,7 +289,7 @@ export function drawEra(ctx, w, h, scene) {
         }
         flare(ctx, x, h * 0.5, s * 0.27, '#ff9233');
     } else if (scene === 'giant') {
-        star(ctx, x - s * 0.39, y, s * 0.57, '#fc5929');
+        drawStar(ctx, x - s * 0.39, y, s * 0.57, '#fc5929');
         disk(ctx, x + s * 0.32, y, s * 0.033, '#a0bce2');
     } else if (scene === 'pair') {
         for (let i = 0; i < 2; i++) {

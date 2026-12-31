@@ -13,7 +13,7 @@ test('the app starts and offers all of its features', async () => {
         'worlds', 'depth', 'daily', 'birthday', 'comets', 'size', 'timeline', 'collision', 'supernova',
         'observatory', 'measure', 'telescope', 'pollution', 'travel', 'minimap', 'missions', 'cinema',
         'screensaver', 'guess', 'lost', 'photo-game', 'hunt', 'slingshot', 'builder', 'what-if', 'awards', 'offline',
-        'launch', 'weather', 'flyby', 'eclipse-lab', 'orrery'
+        'launch', 'weather', 'flyby', 'eclipse-lab', 'orrery', 'closer-sky'
     ]));
     expect([...document.querySelectorAll('.explore button')].map(button => button.textContent)).toEqual(['Tonight', 'Events', 'Tours', 'Satellites', 'Point', 'Share', 'Help']);
     complain.mockRestore();

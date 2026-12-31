@@ -14,6 +14,44 @@ describe('sharing catalog stars', () => {
 
     const faint = { ra: 4.2, dec: 10, motionRa: 1, motionDec: 2, parallax: 20, mag: 6, bv: 0.5 };
 
+    test('a shared flight temporarily restores its framing without replacing the saved lens', () => {
+        const key = 'constellation-viewer.flightFov';
+        const input = $('flightFov');
+        const slide = degrees => {
+            input.value = degrees;
+            input.dispatchEvent(new Event('input'));
+            input.dispatchEvent(new Event('change'));
+        };
+        const settings = $('settings');
+        settings.showModal = () => { settings.open = true; };
+        settings.close = () => { settings.open = false; };
+        slide(20);
+        map.visit(map.findObject({ type: 'planet', name: 'Jupiter' }));
+        const lens = map.space.focal();
+        const link = writeView(describeView(map));
+        map.space.leave();
+        slide(110);
+        expect(openLink(map, link)).toBe(true);
+        expect(map.space.focal()).toBeCloseTo(lens);
+        expect(describeView(map).space.fov).toBe(20);
+        $('settingsButton').click();
+        expect(input.value).toBe('20');
+        expect($('flightFovValue').value).toBe('20°');
+        $('closeSettings').click();
+        expect(localStorage.getItem(key)).toBe('110');
+        map.space.leave();
+        $('settingsButton').click();
+        expect(input.value).toBe('110');
+        $('closeSettings').click();
+        openLink(map, '#at=1,2,3&turn=0,0,0,1');
+        expect(map.space.flightFov).toBe(55.5);
+        expect(localStorage.getItem(key)).toBe('110');
+        slide(60);
+        expect(map.space.flightFov).toBe(60);
+        expect(localStorage.getItem(key)).toBe('60');
+        localStorage.removeItem(key);
+    });
+
     test('a shared link waits for its faint star on first load', async () => {
         map.sky.faintReady = Promise.resolve().then(() => { map.sky.faintStars = [faint]; });
         expect(openLink(map, '#map=4.2,10,10&object=star:faint:0')).toBe(true);

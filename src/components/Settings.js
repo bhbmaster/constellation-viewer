@@ -1,5 +1,7 @@
 // Device preferences stay here. Temporary changes from a shared view or tour never overwrite them.
 import { LINK_OPTIONS } from '../utils/ViewLink.js';
+import { validFlightFov } from '../utils/Constants.js';
+import { setupSkyAngle } from './SkyAngle.js';
 
 const $ = id => document.getElementById(id);
 const key = name => `constellation-viewer.${name}`;
@@ -61,15 +63,81 @@ function frameCounter(map) {
     };
 }
 
+// Keep the flight lens across visits. The map angle follows the current map zoom.
+function setupFlightAngle(map) {
+    const input = $('flightFov');
+    const saved = Number(read(input.id));
+    if (validFlightFov(saved)) input.value = saved;
+    map.flightFov = input.valueAsNumber;
+    const sync = () => {
+        input.value = map.space.viewFov ?? map.flightFov;
+        const label = input.value + '°';
+        input.setAttribute('aria-valuetext', label);
+        $('flightFovValue').value = label;
+    };
+    const update = () => {
+        map.space.viewFov = null;
+        map.flightFov = input.valueAsNumber;
+        sync();
+        map.requestRender();
+    };
+    sync();
+    $('settingsButton').addEventListener('click', sync);
+    input.addEventListener('input', update);
+    input.addEventListener('change', () => save(input.id, input.value));
+    $('flightFovReset').addEventListener('click', () => {
+        input.value = input.defaultValue;
+        update();
+        save(input.id, input.value);
+    });
+}
+
+// Reuse the same sliders in a compact dialog so a phone can show the live sky.
+function setupAnglePreview(map, dialog) {
+    const preview = $('previewFov');
+    const done = $('doneFov');
+    const body = dialog.querySelector('.settings-body');
+    let scrollTop = 0;
+    const restore = () => {
+        if (!dialog.dataset.preview) return;
+        delete dialog.dataset.preview;
+        preview.textContent = 'Preview';
+        done.hidden = true;
+        body.scrollTop = scrollTop;
+    };
+    dialog.addEventListener('close', restore);
+    $('settingsButton').addEventListener('click', () => {
+        restore();
+        preview.hidden = Boolean(map.space.telescope || map.space.isLocked || map.challenge);
+    });
+    preview.addEventListener('click', () => {
+        if (dialog.dataset.preview) {
+            restore();
+            preview.focus();
+            return;
+        }
+        const view = map.space.active ? 'flight' : 'map';
+        scrollTop = body.scrollTop;
+        dialog.dataset.preview = view;
+        preview.textContent = '‹ Settings';
+        done.hidden = false;
+        $(view + 'Fov').focus();
+    });
+    done.addEventListener('click', () => dialog.close());
+}
+
 export function setupSettings(map) {
     const dialog = $('settings');
     if (!dialog) return;
+    setupAnglePreview(map, dialog);
     $('settingsButton').addEventListener('click', event => {
         event.preventDefault(); // leave Find & fly in its current state
         map.stopKeys();
         dialog.showModal();
     });
     $('closeSettings').addEventListener('click', () => dialog.close());
+    setupSkyAngle(map);
+    setupFlightAngle(map);
     dialog.addEventListener('click', event => {
         if (event.target !== dialog) return;
         const box = dialog.getBoundingClientRect();

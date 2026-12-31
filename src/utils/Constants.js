@@ -1,3 +1,7 @@
+// Legacy flight links and recordings used this lens before angles were adjustable.
+export const DEFAULT_FLIGHT_FOV = 55.5;
+export const validFlightFov = angle => Number.isFinite(angle) && angle >= 20 && angle <= 110 && Number.isInteger(angle * 2);
+
 // Application constants
 export const CONSTANTS = {
     CANVAS: {
