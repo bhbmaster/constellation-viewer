@@ -5,6 +5,17 @@ All notable changes to the Constellation Viewer project will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.0] - 2026-12-30
+
+### Added
+- Adjust cruise speed from **0.2× to 100×** while flying forward or backward. Drag the slider, tap **−** or **+**, or use the arrow keys with the slider focused. The **4×** flight pad button still works as a quick preset.
+- On phones, use one thumb for speed and the other to steer. The slider sits above **Stop** in both portrait and landscape.
+
+### Changed
+- **Hold speed** is the new default for cruise. It keeps your actual speed through turns and open space until you move the slider or brake. Choose **Settings → Flight → Cruise mode → Adaptive** for automatic acceleration on departure and slower approaches.
+- High-speed flight checks for surfaces along the way. Star trails grow stronger as you increase the speed.
+- Reversing cruise now cancels forward motion immediately.
+
 ## [3.15.0] - 2026-12-30
 
 ### Added

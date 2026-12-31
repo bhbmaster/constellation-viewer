@@ -2,7 +2,7 @@
 // SpaceRenderer. StarMap owns the date, the display options and the selected object.
 import { BODIES } from '../components/SolarSystem.js';
 import { FlightHud } from '../components/FlightHud.js';
-import { CruiseControl } from './CruiseControl.js';
+import { CruiseControl, MAX_CRUISE_PACE } from './CruiseControl.js';
 import { magnitudeOf } from './Passes.js';
 import { GROUPS } from './Satellites.js';
 import { SpaceCamera } from './SpaceCamera.js';
@@ -738,7 +738,8 @@ export class SpaceView {
             this.cruise.adjust(action === 'closer' ? 1 : -1);
             return true;
         }
-        if (repeat && (action === 'forward' || action === 'back')) return true;
+        // A held cruise key must not start manual flight after an automatic stop.
+        if (repeat && ['forward', 'back', 'closer', 'farther'].includes(action)) return true;
         // These may have gone down or up while another window had the keyboard
         for (const [isDown, name] of [[shift, 'boost'], [option, 'careful']]) {
             if (isDown) this.pressed.add(name);
@@ -846,7 +847,7 @@ export class SpaceView {
     }
 
     /** Move and turn according to the pressed keys. Returns whether anything moved. */
-    applyKeys(seconds) {
+    applyKeys(seconds, now = performance.now()) {
         const has = name => (this.pressed.has(name) ? 1 : 0);
         const { pace } = this;
         const roll = has('rollRight') - has('rollLeft');
@@ -873,12 +874,37 @@ export class SpaceView {
             this.velocity = [0, 0, 0];
             return isTurned;
         }
-        // A slide or pinch may have used up part of the clearance between frames.
-        if (this.gestureStart) this.nearest = this.findNearest();
-        const speed = this.flightRoom * 1.1 * pace;
-        this.camera.move(...scale(this.velocity, speed * seconds));
-        this.limitFlight();
+        if (this.cruise.active) this.flyCruise(seconds, now, amount);
+        else {
+            if (this.gestureStart) this.nearest = this.findNearest(this.camera.position, now);
+            this.camera.move(...scale(this.velocity, this.flightRoom * 1.1 * pace * seconds));
+            this.limitFlight();
+        }
         return true;
+    }
+
+    /** Steering changes the heading without adding to the locked speed. */
+    flyCruise(seconds, now, amount) {
+        const heading = scale(this.velocity, 1 / amount);
+        const locked = this.cruise.speed;
+        const rate = 1.1 * this.pace * amount;
+        // One frame at 100× can cross an entire star. Spend at most 35% of
+        // current clearance per step. In very dense regions discard excess
+        // time instead of skipping a surface or delaying the next input.
+        for (let i = 0; i < 256 && seconds > 0; i++) {
+            this.nearest = this.findNearest(this.camera.position, now);
+            if (i) {
+                this.avoidCollision();
+                if (!this.cruise.active) break;
+            }
+            const room = this.flightRoom;
+            const step = Math.min(seconds, locked === null ? 0.35 / rate : 0.35 * room / locked);
+            const speed = locked ?? rate * this.cruise.flightRoom(room, step);
+            this.camera.move(...scale(heading, speed * step));
+            this.limitFlight();
+            if (!this.cruise.active) break;
+            seconds -= step;
+        }
     }
 
     // ---------------------------------------------------------------- Animation
@@ -900,7 +926,7 @@ export class SpaceView {
         this.updateWorld(); // being carried along by the clock does not count as speed
         const { position, rest } = this.camera;
         const rush = this.journey ? this.journey.advance(now) : this.camera.stepFlight(seconds);
-        const moved = this.applyKeys(seconds) || rush > 0 || Boolean(gesture);
+        const moved = this.applyKeys(seconds, now) || rush > 0 || Boolean(gesture);
         this.gestureStart = null; // any wheel movement from applyKeys is already in this frame
         const isShooting = [this.map.arsenal.step(now), this.meteors?.step(now)].some(Boolean);
         if (moved && !this.telescope) {
@@ -913,14 +939,17 @@ export class SpaceView {
         const wasMoving = this.speed > 0;
         // Ignore the last few bits of drift when pressing against the outer limit.
         this.speed = seconds > 0 && !(this.atLimit && travelled < 16) ? travelled / seconds : 0;
+        // Keep rounding noise from flickering in the last digits of a large light-speed multiple.
+        const locked = this.cruise.speed;
+        if (locked !== null && Math.abs(this.speed - locked) < locked * 1e-12) this.speed = locked;
         if (this.speed > 0) this.warpDirection = scale(motion, -1 / travelled);
-        const boost = !rush && this.pace === 4;
+        const boost = !rush && this.pace >= 4;
         if (this.map.speedDisplay === 'hud' && !this.telescope && !this.isLocked) {
             this.hud.update(now, this.speed, this.map.speedUnits, boost, this.cruise.direction);
         } else this.hud.hide();
         // Light trails show once we outrun light by a wide margin, on the way between stars
         const fast = this.map.animated && this.nearest && this.speed > this.nearest.distance * 0.3 && this.nearest.distance > 200;
-        const strength = boost ? 0.7 : Math.min(1, 0.35 + rush);
+        const strength = boost ? 0.7 + 0.3 * Math.log(this.pace / 4) / Math.log(MAX_CRUISE_PACE / 4) : Math.min(1, 0.35 + rush);
         this.warp += ((fast ? strength : 0) - this.warp) * Math.min(1, seconds * 4);
         const stopped = wasMoving && !this.speed && this.map.speedDisplay === 'panel';
         if (moved || stopped || isShooting || this.warp > 0.01 || (this.map.animated && now - this.lastDraw > AMBIENT_INTERVAL - 4)) {

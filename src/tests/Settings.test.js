@@ -61,6 +61,18 @@ test('only explicit choices persist, and resetting layers leaves other settings 
     expect(map.selectedTimezone).toBe('UTC');
 });
 
+test('the cruise mode persists without restarting flight', () => {
+    expect(map.cruiseMode).toBe('fixed');
+    change('cruiseMode', 'adaptive');
+    closePage(map);
+    map = openPage();
+    expect(map.cruiseMode).toBe('adaptive');
+    expect($('cruiseMode').value).toBe('adaptive');
+    expect(map.space.cruise.active).toBe(false);
+    change('cruiseMode', 'fixed');
+    expect(map.cruiseMode).toBe('fixed');
+});
+
 test('storage can be blocked', () => {
     jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
     click('showFps');

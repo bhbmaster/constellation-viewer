@@ -110,7 +110,13 @@
                             <option value="off">Off</option>
                         </select>
                     </label>
-                    <p class="speed-guide">Use Cruise in space to fly hands-free. Adjust the pace with − and +. The display switches to astronomical units or light-years per second at high speeds.</p>
+                    <label class="field">Cruise mode
+                        <select id="cruiseMode">
+                            <option value="fixed">Hold speed</option>
+                            <option value="adaptive">Adaptive</option>
+                        </select>
+                    </label>
+                    <p class="speed-guide">Hold speed keeps your current speed until you adjust it. Adaptive speeds up in open space and slows near objects. Both modes brake at surfaces.</p>
                 </section>
                 <section>
                     <h3>Time &amp; navigation</h3>
@@ -319,6 +325,10 @@
     </div>
     <div id="cruiseControls" role="group" aria-label="Cruise control">
         <button id="cruiseSlower" type="button" aria-label="Slower cruise" title="Slower (−)" aria-keyshortcuts="-" hidden>−</button>
+        <div class="cruise-slider">
+            <input id="cruiseSpeed" type="range" min="0" step="1" aria-label="Cruise speed" hidden>
+            <span class="cruise-scale" aria-hidden="true"><span>0.2×</span><span>10×</span><span>100×</span></span>
+        </div>
         <button id="cruiseToggle" type="button" aria-label="Cruise control" aria-keyshortcuts="C" aria-pressed="false" title="Cruise control (C)">
             <span class="cruise-start">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -390,7 +400,7 @@
                             <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move the sky</td><td>Fly forward, left, back and right</td></tr>
                             <tr><td><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></td><td>Move the sky</td><td>Turn</td></tr>
                             <tr><td><kbd>C</kbd></td><td></td><td>Start or stop cruise. <kbd>Esc</kbd> also brakes.</td></tr>
-                            <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Zoom. <kbd>0</kbd> shows the whole sky.</td><td>Adjust cruise speed, or move closer or farther when flying manually</td></tr>
+                            <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Zoom. <kbd>0</kbd> shows the whole sky.</td><td>Adjust cruise speed, or move closer or farther when flying manually. With the slider focused, use arrows to step or Home and End for the limits.</td></tr>
                             <tr><td><kbd>R</kbd> <kbd>F</kbd></td><td></td><td>Rise and sink</td></tr>
                             <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td></td><td>Roll</td></tr>
                         </tbody>
@@ -424,8 +434,8 @@
                             <tr><td>Tap</td><td>Show name, brightness and distance</td><td>The same</td></tr>
                             <tr><td>Tap twice</td><td>Follow an object, or zoom in on empty sky</td><td>Fly to an object</td></tr>
                             <tr><td>Slide or twist with two fingers</td><td></td><td>Slide and roll</td></tr>
-                            <tr><td>Flight buttons</td><td></td><td>Fly, rise, sink and roll. 4× switches to a higher speed until you tap it again.</td></tr>
-                            <tr><td>Cruise</td><td></td><td>Fly hands-free. Drag to steer, tap ↑ or ↓ on the pad to change direction and use − or + for speed. Tap Stop to brake.</td></tr>
+                            <tr><td>Flight buttons</td><td></td><td>Fly, rise, sink and roll. Tap 4× to jump to that speed and tap again for 1×.</td></tr>
+                            <tr><td>Cruise</td><td></td><td>Drag the sky to steer and slide from 0.2× to 100× as you fly. Tap ↑ or ↓ on the pad to change direction. Tap Stop to brake.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -462,8 +472,8 @@
                     <p>Take off from your home base and fly anywhere: past the Moon, through the rings of Saturn, or out of the Milky Way until all of it fits on your screen.</p>
                     <ul>
                         <li>Click or tap something twice, or pick it under <strong>Places to visit</strong>, to fly there.</li>
-                        <li>Tap <strong>Cruise</strong> or press <kbd>C</kbd> to keep flying. Use <kbd>W</kbd> or <kbd>S</kbd> to switch between forward and reverse. Adjust your pace from 0.2× to 4× with − and +.</li>
-                        <li>You slow down near moons and can cross thousands of light-years per second between galaxies. The speed display appears while you fly. Choose metric or imperial units, move it to the info panel or turn it off in <strong>Settings → Flight</strong>.</li>
+                        <li>Tap <strong>Cruise</strong> or press <kbd>C</kbd> to hold your speed. Use <kbd>W</kbd> or <kbd>S</kbd> for forward or reverse. Slide from 0.2× to 100× or use − and + for one step at a time. For automatic speed changes with distance, choose <strong>Adaptive</strong> under Settings → Flight → Cruise mode.</li>
+                        <li>Both cruise modes brake at surfaces. The speed display appears while you fly. Choose metric or imperial units, move it to the info panel or turn it off in <strong>Settings → Flight</strong>.</li>
                         <li>Use the corners icon to enter or leave fullscreen. The crossed-out eye hides the controls. Tap the sky or press <kbd>H</kbd> to bring them back.</li>
                         <li><kbd>G</kbd> or <strong>Back to the sky map</strong> brings you home.</li>
                     </ul>
