@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On phones, use one thumb for speed and the other to steer. The slider sits above **Stop** in both portrait and landscape.
 
 ### Changed
-- High-speed flight checks for surfaces several times per frame and eases acceleration in open space. Star trails grow stronger as you increase the speed.
+- **Hold speed** is the new default for cruise. It keeps your actual speed through turns and open space until you move the slider or brake. Choose **Settings → Flight → Cruise mode → Adaptive** for automatic acceleration on departure and slower approaches.
+- High-speed flight checks for surfaces along the way. Star trails grow stronger as you increase the speed.
 - Reversing cruise now cancels forward motion immediately.
 
 ## [3.15.0] - 2026-12-30

@@ -110,7 +110,13 @@
                             <option value="off">Off</option>
                         </select>
                     </label>
-                    <p class="speed-guide">Tap Cruise and slide from 0.2× to 100× as you fly. Use − and + for finer control. The display switches to astronomical units or light-years per second at high speeds.</p>
+                    <label class="field">Cruise mode
+                        <select id="cruiseMode">
+                            <option value="fixed">Hold speed</option>
+                            <option value="adaptive">Adaptive</option>
+                        </select>
+                    </label>
+                    <p class="speed-guide">Hold speed keeps your current speed until you adjust it. Adaptive speeds up in open space and slows near objects. Both modes brake at surfaces.</p>
                 </section>
                 <section>
                     <h3>Time &amp; navigation</h3>
@@ -466,8 +472,8 @@
                     <p>Take off from your home base and fly anywhere: past the Moon, through the rings of Saturn, or out of the Milky Way until all of it fits on your screen.</p>
                     <ul>
                         <li>Click or tap something twice, or pick it under <strong>Places to visit</strong>, to fly there.</li>
-                        <li>Tap <strong>Cruise</strong> or press <kbd>C</kbd> to keep flying. Use <kbd>W</kbd> or <kbd>S</kbd> to switch between forward and reverse. Slide from 0.2× to 100× or use − and + to adjust one step at a time. You still slow down near objects.</li>
-                        <li>You slow down near moons and can cross thousands of light-years per second between galaxies. The speed display appears while you fly. Choose metric or imperial units, move it to the info panel or turn it off in <strong>Settings → Flight</strong>.</li>
+                        <li>Tap <strong>Cruise</strong> or press <kbd>C</kbd> to hold your speed. Use <kbd>W</kbd> or <kbd>S</kbd> for forward or reverse. Slide from 0.2× to 100× or use − and + for one step at a time. For automatic speed changes with distance, choose <strong>Adaptive</strong> under Settings → Flight → Cruise mode.</li>
+                        <li>Both cruise modes brake at surfaces. The speed display appears while you fly. Choose metric or imperial units, move it to the info panel or turn it off in <strong>Settings → Flight</strong>.</li>
                         <li>Use the corners icon to enter or leave fullscreen. The crossed-out eye hides the controls. Tap the sky or press <kbd>H</kbd> to bring them back.</li>
                         <li><kbd>G</kbd> or <strong>Back to the sky map</strong> brings you home.</li>
                     </ul>

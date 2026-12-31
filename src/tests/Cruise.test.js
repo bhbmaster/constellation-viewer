@@ -133,10 +133,60 @@ test('the live slider, keys, step buttons and 4× preset share one throttle', ()
     expect(slider.value).toBe(normal);
 });
 
-test('100× accelerates mid-flight and reverses without drifting farther forward', () => {
-    click('cruiseToggle');
+test('fixed cruise captures manual speed and holds it through turns and sideways input', () => {
+    expect($('cruiseMode').value).toBe('fixed');
+    press('s');
     tick(240);
     const speed = space.speed;
+    expect(speed).toBeGreaterThan(0);
+    press('c');
+    release('c');
+    release('s');
+    const z = camera.position[2];
+    tick(320);
+    expect((camera.position[2] - z) / speed).toBeCloseTo(0.32, 6);
+    const heading = camera.axes.forward;
+    press('d');
+    press('ArrowLeft');
+    tick(320);
+    expect(dot(heading, camera.axes.forward)).toBeLessThan(1);
+    expect(dot(space.warpDirection, camera.axes.forward)).toBeGreaterThan(-0.99);
+    expect(space.speed / speed).toBeCloseTo(1, 6);
+    release('ArrowLeft');
+    release('d');
+    tick(240);
+    expect(space.speed / speed).toBeCloseTo(1, 6);
+});
+
+test('from rest the slider multiplies the initial speed even far from the starting point', () => {
+    click('cruiseToggle');
+    tap('back');
+    const speed = space.speed;
+    expect(speed).toBeGreaterThan(0);
+    const z = camera.position[2];
+    const slider = $('cruiseSpeed');
+    const normal = slider.value;
+    slide(slider.max);
+    tick(320);
+    expect(space.speed / speed).toBeCloseTo(100, 6);
+    expect((camera.position[2] - z) / speed).toBeCloseTo(100 * 0.32, 6);
+    slide(normal);
+    tick(240);
+    expect(space.speed / speed).toBeCloseTo(1, 6);
+    tap('forward');
+    expect(cruise.direction).toBe(1);
+    expect(space.speed / speed).toBeCloseTo(1, 6);
+});
+
+test('adaptive cruise slows on approach, accepts 100× and reverses without forward drift', () => {
+    startAt(8 * space.body('Sun').radius);
+    change('cruiseMode', 'adaptive');
+    click('cruiseToggle');
+    tick(480);
+    const approach = space.speed;
+    tick(400);
+    const speed = space.speed;
+    expect(speed).toBeLessThan(approach);
     slide($('cruiseSpeed').max);
     tick(16);
     expect(space.speed).toBeGreaterThan(speed * 4);
@@ -152,7 +202,8 @@ test('100× accelerates mid-flight and reverses without drifting farther forward
     expect(cruise.direction).toBe(-1);
 });
 
-test('a stalled 100× frame brakes on the near side of the Sun', () => {
+test.each(['fixed', 'adaptive'])('a stalled 100× frame brakes on the near side of the Sun in %s cruise', mode => {
+    change('cruiseMode', mode);
     const { radius } = space.body('Sun');
     startAt(8 * radius);
     click('cruiseToggle');
@@ -168,7 +219,27 @@ test('a stalled 100× frame brakes on the near side of the Sun', () => {
     expect(space.speed).toBe(0);
 });
 
+test('fixed 100× brakes on a grazing collision with Sirius and flies past a near miss', () => {
+    const { position, radius } = space.locate({ type: 'star', name: 'Sirius' });
+    const approach = offset => {
+        camera.standAt(position, [offset * radius, 0, 1000]);
+        space.render();
+        click('cruiseToggle');
+        slide($('cruiseSpeed').max);
+        tick();
+    };
+    approach(1);
+    expect(cruise.active).toBe(false);
+    expect(camera.toward(position)[2]).toBeLessThan(0);
+    expect(length(camera.toward(position)) / radius).toBeCloseTo(1.15);
+    approach(1.3);
+    expect(cruise.active).toBe(true);
+    expect(camera.toward(position)[2]).toBeGreaterThan(0);
+    expect((camera.toward(position)[2] + 1000) / cruise.speed).toBeCloseTo(0.064, 6);
+});
+
 test('100× in open space leaves time to throttle down before the edge', () => {
+    change('cruiseMode', 'adaptive');
     startAt(1e11);
     press('s');
     press('c');
@@ -194,9 +265,7 @@ test('plus and minus change the actual pace only while cruising, with no stray z
     press('+', document.body, { shiftKey: true });
     tick(16);
     expect(cruise.pace).toBe(1.5);
-    // Allow for acceleration and changing clearance. Shift must not jump to 4×.
-    expect(space.speed / speed).toBeGreaterThan(1.2);
-    expect(space.speed / speed).toBeLessThan(2);
+    expect(space.speed / speed).toBeCloseTo(1.5, 6);
     release('+');
     release('Shift');
     for (const key of ['-', '_', '-', '-']) {

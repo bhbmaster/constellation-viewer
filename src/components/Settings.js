@@ -105,6 +105,7 @@ export function setupSettings(map) {
     choice('skyTheme', value => { document.documentElement.dataset.theme = value; });
     choice('speedUnits', value => { map.speedUnits = value; });
     choice('speedDisplay', value => { map.speedDisplay = value; });
+    choice('cruiseMode', value => { map.cruiseMode = value; });
     for (const name of LINK_OPTIONS) toggle(name, map[name], value => { map[name] = value; });
     $('resetLayers').addEventListener('click', () => {
         for (const name of LINK_OPTIONS) {

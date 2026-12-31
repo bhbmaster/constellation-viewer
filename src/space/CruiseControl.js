@@ -12,6 +12,7 @@ export class CruiseControl {
         this.direction = 0;
         this.pace = 1;
         this.room = null;
+        this.baseSpeed = null;
         this.panel = document.getElementById('cruiseControls');
         this.button = document.getElementById('cruiseToggle');
         this.slower = document.getElementById('cruiseSlower');
@@ -41,6 +42,11 @@ export class CruiseControl {
         return this.direction !== 0;
     }
 
+    /** Speed in AU/s, or null for distance-based flight. */
+    get speed() {
+        return this.baseSpeed === null ? null : this.baseSpeed * this.pace;
+    }
+
     toggle(boost = false) {
         if (this.active) return this.stop();
         const { space } = this;
@@ -54,6 +60,15 @@ export class CruiseControl {
         const held = Number(space.pressed.has('forward')) - Number(space.pressed.has('back'));
         const direction = held || (space.velocity[2] < -0.01 ? -1 : 1);
         const pace = boost ? 4 : space.pace;
+        // Lock the actual speed, including partial acceleration or coasting.
+        // At rest, sample the local flight scale once at takeoff.
+        if (space.map.cruiseMode !== 'adaptive') {
+            if (space.speed > 0) this.baseSpeed = space.speed / pace;
+            else {
+                space.nearest = space.findNearest();
+                this.baseSpeed = 1.1 * space.flightRoom;
+            }
+        }
         space.release();
         space.push = 0;
         for (const action of ['forward', 'back', 'closer', 'farther']) space.pressed.delete(action);
@@ -84,6 +99,7 @@ export class CruiseControl {
         space.push = 0;
         space.hud.hide();
         this.room = null;
+        this.baseSpeed = null;
         this.set(0, 1);
     }
 

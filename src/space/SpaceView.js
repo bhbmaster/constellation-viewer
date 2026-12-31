@@ -874,22 +874,37 @@ export class SpaceView {
             this.velocity = [0, 0, 0];
             return isTurned;
         }
-        // At 100× a single frame can cross an entire star. Advance by at most
-        // 35% of local clearance at a time, including any sideways motion.
-        const travel = 1.1 * pace * seconds;
-        const steps = pace > 4 ? Math.max(1, Math.ceil(travel * amount / 0.35)) : 1;
-        for (let i = 0; i < steps; i++) {
-            if (i || pace > 4 || this.gestureStart) this.nearest = this.findNearest(this.camera.position, now);
+        if (this.cruise.active) this.flyCruise(seconds, now, amount);
+        else {
+            if (this.gestureStart) this.nearest = this.findNearest(this.camera.position, now);
+            this.camera.move(...scale(this.velocity, this.flightRoom * 1.1 * pace * seconds));
+            this.limitFlight();
+        }
+        return true;
+    }
+
+    /** Steering changes the heading without adding to the locked speed. */
+    flyCruise(seconds, now, amount) {
+        const heading = scale(this.velocity, 1 / amount);
+        const locked = this.cruise.speed;
+        const rate = 1.1 * this.pace * amount;
+        // One frame at 100× can cross an entire star. Spend at most 35% of
+        // current clearance per step. In very dense regions discard excess
+        // time instead of skipping a surface or delaying the next input.
+        for (let i = 0; i < 256 && seconds > 0; i++) {
+            this.nearest = this.findNearest(this.camera.position, now);
             if (i) {
                 this.avoidCollision();
                 if (!this.cruise.active) break;
             }
-            const room = this.cruise.active ? this.cruise.flightRoom(this.flightRoom, seconds / steps) : this.flightRoom;
-            this.camera.move(...scale(this.velocity, room * travel / steps));
+            const room = this.flightRoom;
+            const step = Math.min(seconds, locked === null ? 0.35 / rate : 0.35 * room / locked);
+            const speed = locked ?? rate * this.cruise.flightRoom(room, step);
+            this.camera.move(...scale(heading, speed * step));
             this.limitFlight();
             if (!this.cruise.active) break;
+            seconds -= step;
         }
-        return true;
     }
 
     // ---------------------------------------------------------------- Animation
@@ -924,6 +939,9 @@ export class SpaceView {
         const wasMoving = this.speed > 0;
         // Ignore the last few bits of drift when pressing against the outer limit.
         this.speed = seconds > 0 && !(this.atLimit && travelled < 16) ? travelled / seconds : 0;
+        // Keep rounding noise from flickering in the last digits of a large light-speed multiple.
+        const locked = this.cruise.speed;
+        if (locked !== null && Math.abs(this.speed - locked) < locked * 1e-12) this.speed = locked;
         if (this.speed > 0) this.warpDirection = scale(motion, -1 / travelled);
         const boost = !rush && this.pace >= 4;
         if (this.map.speedDisplay === 'hud' && !this.telescope && !this.isLocked) {

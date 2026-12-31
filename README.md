@@ -69,17 +69,19 @@ Open the gear beside **Find & fly**, or press **,** on a keyboard. Changes take 
 
 ### Fly through space
 
-For a long run, visit **Earth** or the **Sun** and fly backward to watch it recede. Hold **S**, press **C**, then let go. On a phone, tap **Cruise**, then the down arrow on the flight pad. Drag the slider to **100×** as you head into open space.
+Visit **Earth** or the **Sun** and fly backward to watch it recede. Hold **S** until you reach a speed you like, press **C**, then let go. On a phone, tap **Cruise**, then the down arrow on the flight pad.
 
 <img src="docs/images/flight-speed.jpg" alt="Cruising past the Milky Way with the speed in light-years per second" width="75%"> <img src="docs/images/flight-phone.jpg" alt="Cruise controls beside the flight pad on a phone" width="22%">
 
-Tap **Cruise** or press **C** to keep flying without holding a button. You start forward from rest. If you're already flying forward or backward, cruise keeps that direction and any 4× boost.
+**Hold speed** is the default. Cruise holds your current speed through turns and keeps you flying forward or backward. From rest, you start forward at a speed based on the space around you.
+
+For long trips between stars, choose **Settings → Flight → Cruise mode → Adaptive**. You'll speed up as you reach open space and slow down near objects. Only your choice of mode carries over to the next session.
 
 - Drag to steer. Tap **W** or **S** to fly forward or backward, or use the up and down arrows on the flight pad.
-- Adjust the slider from **0.2×** to **100×** as you fly. The steps are finer at low speeds. Even at the same setting, you slow down near a moon and speed up between stars.
+- Adjust the slider from **0.2×** to **100×** as you fly. In fixed mode, going from **1×** to **2×** doubles your speed. The steps are finer at low speeds.
 - Use **−** and **+** to move one step at a time. With the slider focused, arrow keys step through speeds and **Home** and **End** jump to the minimum and maximum.
 - Tap **4×** on the flight pad to jump to **4×** from any other speed. Tap it again to return to **1×**.
-- Tap **Stop** or press **C** or **Esc** to brake. Starting another flight or switching tabs also ends cruise.
+- Tap **Stop** or press **C** or **Esc** to brake. Cruise stops automatically near a surface or at the edge of the flight area. Starting another flight or switching tabs also ends cruise.
 
 #### Places to explore
 
