@@ -4,6 +4,8 @@
 
 Open **Discover** to browse tools, games and sky objects. To jump straight to search, press **⌘K** on Mac or **Ctrl+K** on Windows and Linux. Type `Saturn` or `Measure`, use the arrow keys to highlight a result and press Enter.
 
+**More picks** swaps the featured cards. Swipe sideways on a phone to see the rest. **Surprise me** opens an activity, sometimes with an experiment or encounter already selected. Search for `two suns`, `67P`, `annular solar eclipse` or `Orbit of Saturn` to go straight to a specific view. Use **‹ Discover** to return to your results.
+
 Right-click or touch and hold an object for shortcuts. Use **Previous view** and **Next view** or `[` and `]` to revisit destinations without changing the clock. On a narrow screen, look for these commands under **Discover → Tools**.
 
 For a quieter view, turn on **Minimal controls** in **Settings → Appearance**. Reopen **Discover → Tools → Settings** to switch back. **Immersive mode** hides the controls and enters full screen where available. Tap the sky or press **H** to exit.
@@ -35,7 +37,7 @@ The search uses light arriving on Earth **today**, regardless of the map’s clo
 
 ## Observe from home
 
-Set **Home base on Earth** in **Find & fly**, press **Now** and open **Tonight**. Pick a target that will be high in the sky at a convenient hour.
+Set **Home base on Earth** in **Find & fly**, press **Now** and open **Tonight**. Pick a target that will be high in the sky at a convenient hour. Play the sky clock forward or backward to compare nights. The gold line follows the clock between sunset and sunrise.
 
 **Telescope.** Choose the Pleiades (`M45`) and switch between **Naked eye**, **Binoculars** and **Backyard telescope**. How many stars fit in each view? Enter your own optics under **Custom telescope**, or set the size and rotation of a **Camera sensor**. The chart approximates framing using catalog stars through magnitude 8 and simplified illustrations of planets and nebulae.
 
@@ -97,9 +99,17 @@ The planner measures elapsed time on Earth for a straight flight to a viewpoint 
 
 Probe tracks interpolate between JPL Horizons samples and predictions. Rover markers stay at each NASA waypoint until the next recorded stop. A sol is one Martian day. Apollo paths illustrate the sequence of events with schematic distances.
 
-**Comets & asteroids.** Compare Halley’s 1910 and 1986 visits with its projected 2061 return. Drag to rotate the orbit. For a shorter encounter, try Apophis in 2029. Select **Closest to Earth**, then **Plot on sky**. This sets the sky clock and draws a track for the encounter window. Reopen the tool to **Clear sky track**.
+## Follow an orbit
 
-Tracks use JPL Horizons samples. Positions are relative to Earth’s center and omit light travel time, so a close pass may look different from your location. Comet tails are illustrative.
+**Comets & asteroids.** Switch between 17 comet visits and 14 asteroid flybys. Search by name, ID or year, then step through the matches with the arrows. Compare Halley’s 1910 and 1986 visits with its projected 2061 return. For a much closer pass, search `2020 VT4`, select **Closest to Earth** and compare the distances from Earth’s center and surface.
+
+Drag to rotate the path. **Plot on sky** sets the sky clock and draws a track for the encounter window. Reopen the tool to **Clear sky track**. Positions between [JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html) samples are interpolated. Future passes are predictions. Object symbols and comet tails are illustrative.
+
+Positions are relative to Earth’s center and omit light travel time, so a close pass may look different from your location.
+
+**Solar system clock.** Select **Outer planets** and choose Saturn. Press **Next close approach** to jump to a local minimum in its modeled distance from Earth. Press **One orbit later** to see how Earth has moved. Select Earth for **Next perihelion**, its closest point to the Sun. Playback runs in either direction and uses UTC. The clock uses the viewer’s planetary model and enlarges the planets for visibility.
+
+**Eclipse lab.** Start with **Total**, select **Midpass** and move the Moon farther away. Watch the coverage change as a bright ring appears. Drag the Moon off center for a partial eclipse or choose **Play pass** to watch it cross the Sun. This model uses circular disks and a straight path with the Sun at 1 AU. It illustrates eclipse geometry. Use **Events** for dates.
 
 ## Record a flight
 
@@ -114,7 +124,9 @@ For a hands-free tour, open **Screensaver**, choose whether to show facts or pla
 
 ## Experiment with gravity
 
-**What if?** Replace the Sun with a black hole of the same mass. Toggle **Show original system at the same time** and compare the orbits. Repeat after giving Jupiter ten times its mass, putting Saturn in Earth’s orbit or giving Earth a second moon. These experiments use gravity in one plane, with simplified starting positions and velocities.
+**What if?** Browse 16 experiments with the arrows or the grouped menu. Start with **Replace the Sun with a black hole**. Turn on **Overlay original paths as dotted lines** and check how a change in light affects the planets when the mass stays the same.
+
+Try **Give Earth two suns**, **Turn the Moon into another Earth** or **Deflect an asteroid**. Use **Step** to advance both versions together and watch their positions diverge. The experiments use simplified starting conditions and gravity in one plane. Open **About this model** for assumptions and sources.
 
 **Build a solar system.** Keep four planets in orbit for five years. Tap the chart to position the marker, set **Launch speed** to 100% of circular and choose **Add planet**. Spread the planets out and watch for close encounters. Colliding bodies merge, and objects that cross the outer ring leave the simulation. Adding or losing a planet restarts the timer.
 
@@ -136,6 +148,7 @@ Open **Daily challenge** for a puzzle that changes each local day. Finish on con
 | Cosmic scavenger hunt | Match four clues to objects in the collection. Choose a find on the results screen to visit it. |
 | Lost in space | Recover the beacon and get back to Earth. The map is schematic. Budget one fuel per light-year, rounded up for each jump. |
 | Space photographer | Match a staged portrait. Drag your frame or use the arrows. Adjust zoom until the match reaches 90%, then choose **Take shot**. |
+| Flyby challenge | Compare two paths at the same scale. Look for the smaller gap to Earth or the longer distance traveled in four minutes. Replay either encounter and use **‹ Game** to return to your score. Get all five right for **Flyby expert**. |
 | Gravity slingshot | Adjust launch angle and speed to bend the probe’s path around a moving planet and through the gate. Aim for the center for a better score. |
 
 Check **Achievements** after a perfect round, a three-day streak or five different Discover activities in one visit. Scores and awards stay in this browser.

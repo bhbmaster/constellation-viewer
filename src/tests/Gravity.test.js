@@ -1,7 +1,8 @@
 import { jest } from '@jest/globals';
 import { setupGravity } from '../features/Gravity.js';
 import { LEVELS } from '../features/GravitySlingshot.js';
-import { addPlanet, advance, newSystem, DURATION } from '../features/GravitySystem.js';
+import { addPlanet, advance, centerOf, newSystem, DURATION } from '../features/GravitySystem.js';
+import { KM } from '../utils/Units.js';
 
 const position = ({ bodies }, index) => [bodies[index].x - bodies[0].x, bodies[index].y - bodies[0].y];
 const momentum = ({ bodies }) => ['vx', 'vy'].map(key => bodies.reduce((sum, p) => sum + p[key] * p.mass, 0));
@@ -23,6 +24,56 @@ describe('the gravity sandbox', () => {
         advance(original, 90);
         advance(changed, 90);
         expect(changed.bodies.slice(1)).toEqual(original.bodies.slice(1));
+    });
+
+    test('two suns and two Earths orbit a shared midpoint without moving the camera onto one partner', () => {
+        for (const mode of ['binary', 'twins']) {
+            const experiment = newSystem(mode);
+            const separation = Math.hypot(...position(experiment, 1));
+            advance(experiment, mode === 'binary' ? 10 : 3);
+            const [a, b] = experiment.bodies;
+            const { x, y } = centerOf(experiment);
+            expect(Math.hypot(...position(experiment, 1)) / separation).toBeCloseTo(1, 3);
+            expect(a.x - x).toBeCloseTo(x - b.x, 10);
+            expect(a.y - y).toBeCloseTo(y - b.y, 10);
+            expect(a.trail.length).toBeGreaterThan(1);
+        }
+    });
+
+    test('radial free fall ends on impact and preserves the path even during a fast frame', () => {
+        const fall = newSystem('fall');
+        for (let i = 0; i < 10 && fall.bodies.length > 1; i++) advance(fall, 30);
+        expect(fall.event).toBe('Sun absorbed Earth.');
+        expect(fall.day).toBeCloseTo(64.6, 0);
+        expect(fall.paths[0].trail.length).toBeGreaterThan(5);
+    });
+
+    test('an asteroid on a collision course misses Earth with the sideways push', () => {
+        const missed = newSystem('deflect'), hit = newSystem('deflect', true);
+        let closest = Infinity;
+        for (let i = 0; i < 130; i++) {
+            advance(missed, 1 / 1440);
+            advance(hit, 1 / 1440);
+            closest = Math.min(closest, Math.hypot(...position(missed, 1)) / KM);
+        }
+        expect(hit.event).toContain('absorbed Asteroid');
+        expect(closest).toBeGreaterThan(6378);
+        expect(closest).toBeLessThan(16000);
+        expect(missed.day).toBeCloseTo(hit.day, 9);
+    });
+
+    test('the growing Sun absorbs Venus and a slowed comet follows an ellipse', () => {
+        const giant = newSystem('giant'), comet = newSystem('comet');
+        let closest = Infinity;
+        for (let i = 0; i < 365; i++) {
+            advance(giant, 1);
+            advance(comet, 1);
+            closest = Math.min(closest, Math.hypot(...position(comet, 1)));
+        }
+        expect(giant.event).toBe('Sun absorbed Venus.');
+        expect(giant.bodies.map(p => p.name)).toEqual(['Sun', 'Earth', 'Mars']);
+        expect(closest).toBeCloseTo(1.8 * 0.36 ** 2 / (2 - 0.36 ** 2), 2);
+        expect(Math.hypot(...position(comet, 1))).toBeGreaterThan(1.75);
     });
 
     test.each([['moons', 1], ['jupiter', 2], ['saturn', 1]])('%s produces measurable drift relative to the control', (mode, i) => {
@@ -110,6 +161,43 @@ describe('gravity controls', () => {
         click('Collide galaxies');
         click('Supernova');
         expect(api.open.mock.calls).toEqual([['collision'], ['supernova']]);
+    });
+    test('all searchable experiments open directly, render, step both paths and release their animation', () => {
+        const tool = tools.get('what-if');
+        expect(new Set(tool.entries.map(item => item.context.scenario)).size).toBe(16);
+        for (const { context, title } of tool.entries) {
+            body.replaceChildren();
+            close = tool.open(body, context);
+            expect(body.querySelector('[aria-label="Experiment"]').value).toBe(context.scenario);
+            expect(body.querySelector('.gravity-picker strong').textContent).toBe(title);
+            body.querySelector('input[type=checkbox]').click();
+            click('Step');
+            jest.advanceTimersByTime(32);
+            expect(stats()).toContain('Original overlay');
+            expect(stats()).not.toMatch(/NaN|Infinity|· 0 days/);
+            close();
+            expect(jest.getTimerCount()).toBe(0);
+        }
+    });
+    test('the experiment arrows wrap, an impact stops playback and Replay restarts it', () => {
+        close = tools.get('what-if').open(body, { scenario: 'builder' });
+        const scene = body.querySelector('[aria-label="Experiment"]');
+        expect(scene.value).toBe('hole');
+        body.querySelector('[aria-label="Previous experiment"]').click();
+        expect(scene.value).toBe('visitor');
+        body.querySelector('[aria-label="Next experiment"]').click();
+        expect(scene.value).toBe('hole');
+        set('Experiment', 'fall');
+        set('Simulation speed', '20');
+        click('Play');
+        jest.advanceTimersByTime(600);
+        expect(body.querySelector('.gravity-result').textContent).toBe('Sun absorbed Earth.');
+        expect(jest.getTimerCount()).toBe(0);
+        click('Replay');
+        jest.advanceTimersByTime(64);
+        expect(body.querySelector('.gravity-result').textContent).toBe('');
+        expect(stats()).toContain('Earth shift');
+        click('Pause');
     });
     test('a hit moves to the next gate and awards points with reduced motion enabled', () => {
         close = tools.get('slingshot').open(body);

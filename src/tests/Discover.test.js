@@ -1,18 +1,30 @@
 import { jest } from '@jest/globals';
 import { Explore } from '../components/Explore.js';
 import { setupSearch } from '../components/SearchBox.js';
+import { setupComets } from '../features/Comets.js';
 import { setupDiscover } from '../features/Discover.js';
+import { setupEclipseLab } from '../features/EclipseLab.js';
+import { setupGames } from '../features/Games.js';
+import { setupGravity } from '../features/Gravity.js';
 import { setupObservatory } from '../features/Observatory.js';
+import { setupOrrery } from '../features/Orrery.js';
+import { setupStars } from '../features/Stars.js';
+import { setupWorlds } from '../features/Worlds.js';
 import { $, change, click, closePage, openPage, press } from './page.js';
 
 let map, api;
 const query = selector => document.querySelector(selector);
+const cards = (selector = '') => [...document.querySelectorAll('.discover-card' + selector)];
+const pick = name => [...document.querySelectorAll('.discovery-picks button')].find(b => b.textContent === name).click();
+const search = (input, text) => {
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+};
 const command = text => {
     press('k', document.body, { metaKey: true });
     const input = query('.discovery-filter input');
     expect(document.activeElement).toBe(input);
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
+    search(input, text);
     return input;
 };
 
@@ -48,6 +60,102 @@ test('command search supports keyboard selection, back, escape and saved awards'
     expect(document.activeElement.dataset.tool).toBe('awards');
     $('discovery').dispatchEvent(new Event('cancel', { cancelable: true }));
     expect($('discovery').open).toBe(false);
+});
+
+test('search opens individual Halley returns and Back restores the exact card and scroll position', () => {
+    setupComets(api);
+    const input = command('1P / Hálley');
+    const matches = cards('[data-tool=comets]');
+    expect(matches).toHaveLength(3);
+    query('.discovery-results').scrollTop = 112;
+    press('ArrowUp', input);
+    expect(matches.at(-1).classList.contains('highlight')).toBe(true);
+    press('Enter', input);
+    expect(query('.comets-select select').value).toBe('halley2061');
+    query('.discovery-back').click();
+    expect(query('.discovery-filter input').value).toBe('1P / Hálley');
+    expect(query('.discovery-results').scrollTop).toBe(112);
+    expect(document.activeElement.textContent).toContain('2061');
+    cards('[data-tool=comets]').find(b => b.textContent.includes('1910')).click();
+    expect(query('.comets-select select').value).toBe('halley1910');
+    query('.discovery-back').click();
+    expect(document.activeElement.textContent).toContain('1910');
+});
+
+test('search combines words across fields and accepts compact designations and experiment keywords', () => {
+    setupComets(api);
+    setupGravity(api);
+    const input = command('flyby 2023BU');
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0].textContent).toContain('2023 BU');
+    search(input, '2023BU Jupiter');
+    expect(cards()).toHaveLength(0);
+    expect(query('.discovery-results').textContent).toContain('No matches');
+    press('Enter', input);
+    expect(document.activeElement).toBe(input);
+    search(input, 'BARYCENTER · moon');
+    expect(cards()).toHaveLength(1);
+    press('Enter', input);
+    expect(query('[aria-label="Experiment"]').value).toBe('twins');
+});
+
+test('Enter prefers an exact tool title over matching entries and still opens a named preset directly', () => {
+    setupOrrery(api);
+    setupEclipseLab(api);
+    const input = command('Solar system clock');
+    expect(cards('[data-tool=orrery]').length).toBeGreaterThan(1);
+    press('Enter', input);
+    expect(query('.orrery h3').textContent).toBe('Mars');
+    query('.discovery-back').click();
+    const restored = query('.discovery-filter input');
+    search(restored, 'Orbit of Saturn');
+    press('Enter', restored);
+    expect(query('.orrery h3').textContent).toBe('Saturn');
+    query('.discovery-back').click();
+    search(query('.discovery-filter input'), 'ring of fire');
+    query('[data-tool=eclipse-lab]').click();
+    expect(query('#discovery canvas').getAttribute('aria-label')).toContain('Annular eclipse');
+});
+
+test('More picks cycles through featured tools without duplicates and preserves the chosen set on Back', () => {
+    [setupComets, setupGravity, setupEclipseLab, setupWorlds, setupStars, setupGames].forEach(setup => setup(api));
+    const featured = () => cards('.featured').map(button => button.dataset.tool);
+    const catalog = () => cards().map(button => button.dataset.tool).sort();
+    click('discoverButton');
+    const first = featured();
+    expect(first).toEqual(['what-if', 'comets', 'eclipse-lab']);
+    expect(catalog()).toEqual([...api.tools.keys()].sort());
+    const secondCard = cards('.featured')[1];
+    secondCard.parentElement.scrollLeft = 280;
+    secondCard.click();
+    query('.discovery-back').click();
+    expect(document.activeElement).toBe(cards('.featured')[1]);
+    expect(document.activeElement.parentElement.scrollLeft).toBe(280);
+    pick('More picks');
+    expect(featured()).toEqual(['worlds', 'depth', 'daily']);
+    expect(document.activeElement).toBe(cards('.featured')[0]);
+    expect(document.activeElement.parentElement.scrollLeft).toBe(0);
+    expect(catalog()).toEqual([...api.tools.keys()].sort());
+    query('[data-tool=comets]').click();
+    query('.discovery-back').click();
+    expect(featured()).toEqual(['worlds', 'depth', 'daily']);
+    pick('More picks');
+    expect(featured()).toEqual(first);
+});
+
+test('Surprise me opens an individual entry and skips the last tool even on an identical random draw', () => {
+    setupComets(api);
+    setupGravity(api);
+    jest.spyOn(Math, 'random').mockReturnValue(0.99);
+    click('discoverButton');
+    query('.featured').parentElement.scrollLeft = 190;
+    pick('Surprise me');
+    expect(query('[aria-label="Experiment"]').value).toBe(api.tools.get('what-if').entries.at(-1).context.scenario);
+    query('.discovery-back').click();
+    expect(document.activeElement.textContent).toBe('Surprise me');
+    expect(query('.featured').parentElement.scrollLeft).toBe(190);
+    pick('Surprise me');
+    expect(query('.comets-select select').value).toBe(api.tools.get('comets').entries.at(-1).context.encounter);
 });
 
 test('returning from a tool disposes it, even if its data arrives later', async () => {

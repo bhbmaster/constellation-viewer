@@ -121,6 +121,8 @@ A tour in `src/data/Tours.js` is `{ id, title, text, stops }`, and a stop `{ at:
 To add a tool, include its setup function in the `setupDiscover` list in [main.js](src/main.js) and import its CSS in [main.css](src/styles/main.css). Setup receives an API with `map`, `explore`, `player` and `challenges`.
 
 - Call `api.register({ id, title, description, group, open })` with a unique ID and a group of `Explore`, `Observe`, `Fly`, `Play` or `Tools`.
+- To make individual activities searchable, include an `entries` array on the tool. Each entry supplies `title`, `description`, optional `keywords` and a `context` passed to the tool. For example, `starMap.discover.open('what-if', { scenario: 'binary' })` opens the two-sun experiment.
+- For a round trip to another tool, pass `returnTo: { id, label, context }` in its context. The back button reopens the parent with the supplied state. [Flyby challenge](src/features/Flyby.js) uses this to retain the score and round across encounter replays.
 - `open(body, context)` receives a fresh container and the optional context passed to `api.open(id, context)`. Return a cleanup function to stop animation and remove listeners. Async tools can resolve to that function. Discover runs it immediately if the user has already left.
 - `api.notify(text)` shows a temporary message. `api.achieve(id, title)` records an award once per ID.
 

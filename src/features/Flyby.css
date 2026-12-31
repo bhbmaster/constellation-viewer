@@ -1,0 +1,29 @@
+.flyby-game {max-width: 840px; margin: 0 auto; padding: clamp(0px, 4vh, 40px) 0; text-align: center}
+#discovery [data-view=flyby] ~ .sky-toast {top: 64px; bottom: auto}
+.flyby-progress, .flyby-links {display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center}
+.flyby-progress {justify-content: space-between; color: var(--accent); border-bottom: 1px solid var(--line); padding: 0 4px 12px}
+.flyby-game h3 {font-size: clamp(20px, 4vw, 31px); margin: 24px 0 4px; line-height: 1.25; color: var(--text); letter-spacing: -.025em}
+.flyby-game p {color: var(--muted); margin: 4px 0 16px; text-wrap: balance}
+.flyby-pair {display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(8px, 2vw, 20px)}
+.flyby-pair button {
+    --glow: #7ddffd; display: grid; grid-template-rows: 1fr auto auto; align-items: center;
+    color: #eef9ff; font-size: clamp(14px, 2vw, 18px); padding: 14px 0 0; overflow: hidden;
+    background: radial-gradient(ellipse at 20% 60%, #152d4a, #060d20 84%); border-radius: 18px; line-height: 1.3;
+}
+.flyby-pair button:nth-child(2) {--glow:#ffc587; background: radial-gradient(ellipse at 20% 60%, #38223a, #100e23 84%)}
+.flyby-pair strong {padding-inline: 8px; overflow-wrap: anywhere}
+.flyby-pair svg {display: block; width: 100%; color: var(--glow)}
+.flyby-pair span {color: var(--glow); background:#ffffff0a; padding: 12px 4px; font-variant-numeric: tabular-nums; font-size: clamp(12px,2vw,16px)}
+.flyby-pair button:disabled {opacity: 1; cursor: default}
+.flyby-pair button:is(:enabled:hover, :focus-visible) {border-color: var(--glow)}
+.flyby-pair button.winner {border-color: #6df3bd; box-shadow: 0 0 0 1px #6df3bd,0 0 20px #61e1b21c}
+.flyby-pair .winner span {color: #8bfad0; background:#1a443b}
+.flyby-result:not(:empty) {display: grid; justify-items: center; gap: 12px; margin: 22px 0}
+.flyby-links button {font-size: 13px; color: var(--accent)}
+.flyby-game .flyby-note {font-size: 12px; margin: 20px auto; max-width: 64ch}
+@media(max-width: 550px), (max-height: 500px) {
+    .flyby-game {padding: 0}
+    .flyby-game h3 {margin-top: 13px}
+    .flyby-pair svg {margin: 10px 0}
+    .flyby-result:not(:empty) {margin: 14px 0}
+}
